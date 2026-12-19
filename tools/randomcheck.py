@@ -300,6 +300,18 @@ class Generator:
         arguments = ", ".join(self.literal(p) for p in f.params)
         return f'test "{f.name} {i}" {{ expect {f.name}({arguments}) }}'
 
+    def sort_test(self, i):
+        """Sorts Ints with a few Strings among them. The error names the first pair the sort
+        compares that doesn't, so it shows the order of the comparisons."""
+        r = self.rng
+        size = r.choice([r.randint(2, 12), r.randint(13, 70), r.randint(71, 200)])
+        items = [r.randint(0, size * 2) for _ in range(size)]
+        turn = r.randint(0, size)
+        items = self.pick(items, sorted(items), sorted(items)[::-1], sorted(items[:turn]) + sorted(items[turn:])[::-1])
+        for _ in range(r.randint(1, 3)):
+            items[r.randrange(size)] = '"s"'
+        return f'test "sort {i}" {{ [{", ".join(map(str, items))}].sort() }}'
+
     # MARK: An app core. The field names are also names of host methods, and `get` is a case.
 
     FIELDS = {"n": INT, "state": INTS, "send": STR, "get": OPT}
@@ -397,6 +409,7 @@ class Generator:
         tests = [self.function_test(f, i) for f in self.functions for i in range(3)]
         core, effects = self.core()
         tests += [self.app_test(effects, i) for i in range(count)]
+        tests += [self.sort_test(i) for i in range(count)]
         return "\n\n".join(out + [core] + tests) + "\n", len(tests)
 
 

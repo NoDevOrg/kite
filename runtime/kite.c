@@ -1005,7 +1005,9 @@ static V sorted(KData *items, V *keys, int line, int col) {
   }
   Run runs[64];
   int count = 0;
-  for (int64_t start = 0; start < n; start = runs[count - 1].end) {
+  // Swift sorts a list this short by insertion alone, without looking for a run first.
+  if (n <= shortest) insertion_sort(&s, order, 0, 1, n);
+  for (int64_t start = n <= shortest ? n : 0; start < n; start = runs[count - 1].end) {
     Run run = next_run(&s, order, start, n);
     if (run.end < n && run.end - start < shortest) {
       int64_t end = start + shortest < n ? start + shortest : n;

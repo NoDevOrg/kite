@@ -249,6 +249,9 @@ test "sort meets the same first pair" {
 fn mixed(count: Int, step: Int, marks: List<Int>) -> List<Int> {
   range(0, count).map(i -> if marks.contains(i) { "s" } else { i * step % 101 })
 }
+test "sort a short list that falls" { [8, 5, "a", 3].sort() }
+test "sort_by keys that fall" { [1, 2, 3].sort_by(x -> if x == 3 { "c" } else { 0 - x }) }
+test "sort 63 items that fall" { mixed(63, 100, [40]).sort() }
 test "sort 63 items" { mixed(63, 37, [62]).sort() }
 test "sort 64 items" { mixed(64, 37, [40]).sort() }
 test "sort 100 items" { mixed(100, 59, [99]).sort() }
