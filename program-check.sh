@@ -128,7 +128,7 @@ echo "program-check: $(sum programs cycles apps rollback) fixture tests, $(sum "
 status=0
 ./language --json > language.actual || status=$?
 jq -e --arg message "the next failed update doesn't mention \"ran out of steps\"
-+ actual   update(spin) failed and was rolled back: while loop at 162:7 hit its cap of 1000000000 iterations" \
++ actual   update(spin) failed and was rolled back: while loop at 164:7 hit its cap of 1000000000 iterations" \
   '.passed == 8 and .failed == 1 and .failures[0].message == $message
     and .failures[0].test == "a runaway update runs out of steps and is rolled back"' language.actual >/dev/null ||
   fail "language.kite should fail only its runaway test, at the loop's cap"

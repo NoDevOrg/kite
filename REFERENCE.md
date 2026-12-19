@@ -10,6 +10,7 @@ Kite is a small language for app logic. A program is one `.kite` file of `type`,
     --max-failures N               # show N failures in full, then group the rest (default 20)
     --json                         # every result as JSON, for tools
 ./kite emit-program file.kite      # print the program and its tests as C, to compile with runtime/kite.c
+./kite dump-tokens file.kite       # print the file's tokens, one per line
 ```
 
 `emit-program` compiles everything on this page. Compiled programs have no step or memory budget, so an update that only the step budget would stop keeps running. They count Strings in Unicode code points, and their `lower()` and `is_alnum()` know only ASCII.
@@ -136,8 +137,10 @@ Values are immutable, but `xs = xs.append(v)`, `xs = xs.set(i, v)`, `xs[i] = v` 
 | | `sort()` | ascending: Ints, Strings, Bools, and Lists or tuples of those at any depth, compared element by element |
 | | `sort_by(f)` | stable sort by the key `f(x)` returns; a tuple key sorts by several fields |
 | | `contains(v)`, `join(sep)`, `enumerated()` | Bool; one String from a list of Strings; list of `(index, item)` |
+| | `decode_utf8()` | one String from a list of UTF-8 bytes; **traps on an item that isn't an Int from 0 to 255** |
 | String | `count`, `chars()` | Int; list of one-character Strings. Strings can't be indexed: use `s.chars()[i]` |
 | | `slice(a, b)` | characters `a..<b`, clamped |
+| | `bytes()` | list of the String's UTF-8 bytes, as Ints from 0 to 255 |
 | | `lower()`, `is_alnum()`, `to_int()` | String; Bool (letter or digit); `Option<Int>` |
 | Int | `to_string()` | String |
 | Dict | `count`, `get(k)`, `has(k)` | Int; `Option<V>`; Bool |
@@ -145,6 +148,24 @@ Values are immutable, but `xs = xs.append(v)`, `xs = xs.set(i, v)`, `xs[i] = v` 
 | | `keys()`, `values()`, `entries()` | lists in insertion order; `entries()` gives `(key, value)` tuples |
 | Set | `count`, `has(x)`, `items()` | Int; Bool; list in insertion order |
 | | `add(x)`, `remove(x)` | new set |
+
+To cut a String at byte offsets, take its bytes, slice them and decode the slice. `decode_utf8()` puts the character `�` (U+FFFD) where the bytes aren't valid UTF-8.
+
+```
+// The part of a line before its first comma.
+fn before_comma(line: String) -> String {
+  let bytes = line.bytes()
+  var end = 0
+  while end < bytes.count && bytes[end] != 44, max bytes.count { end = end + 1 }
+  bytes.slice(0, end).decode_utf8()
+}
+
+test "cutting at a byte" {
+  expect before_comma("né,36") == "né"
+  expect "né".bytes() == [110, 195, 169]
+  expect [110, 195].decode_utf8() == "n�"
+}
+```
 
 ## Tests
 

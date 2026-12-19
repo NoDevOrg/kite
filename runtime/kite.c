@@ -822,7 +822,8 @@ const KBuiltin k_dict = {"dict", run_dict}, k_empty_set = {"set", run_set};
   X(with) X(then) X(map) X(filter) X(send) X(expect_effect) X(respond) X(expect_failure) \
   X(at) X(slice) X(reverse) X(fold) X(sort) X(sort_by) X(contains) X(join) \
   X(chars) X(lower) X(is_alnum) X(to_int) X(to_string) X(get) X(has) X(keys) X(values) \
-  X(enumerated) X(entries) X(or) X(or_err) X(first) X(last) X(any) X(all) X(sum) X(items)
+  X(enumerated) X(entries) X(or) X(or_err) X(first) X(last) X(any) X(all) X(sum) X(items) \
+  X(bytes) X(decode_utf8)
 
 #define ID(name) M_##name,
 typedef enum { M_unresolved, METHODS(ID) M_unknown } Method;
@@ -1140,6 +1141,52 @@ static V join(KData *list, const Call *c) {
   return joined;
 }
 
+// How many bytes of `bytes` form one valid character at its start. If none do, returns 0 and sets
+// `bad` to the size of the part that one U+FFFD stands for: the longest start of a character that
+// isn't finished, or a single byte.
+static int character_size(const unsigned char *bytes, size_t size, int *bad) {
+  unsigned char first = bytes[0], low = 0x80, high = 0xBF;
+  int length = first < 0x80 ? 1 : first < 0xC2 ? 0 : first < 0xE0 ? 2 : first < 0xF0 ? 3 : first < 0xF5 ? 4 : 0;
+  // The second byte has a smaller range after these, which rules out overlong forms, surrogates
+  // and anything past U+10FFFF.
+  if (first == 0xE0) low = 0xA0;
+  if (first == 0xED) high = 0x9F;
+  if (first == 0xF0) low = 0x90;
+  if (first == 0xF4) high = 0x8F;
+  int i = 1;
+  for (; i < length; i++) {
+    if ((size_t)i >= size || bytes[i] < low || bytes[i] > high) break;
+    low = 0x80, high = 0xBF;
+  }
+  *bad = i;
+  return i == length ? length : 0;
+}
+
+static V decode_utf8(const KData *list, const Call *c) {
+  need_args(c, 0);
+  size_t size = (size_t)list->count;
+  unsigned char *bytes = allocate(size);
+  for (size_t i = 0; i < size; i++) {
+    V item = list->items[i];
+    if (item.kind != K_INT || item.i < 0 || item.i > 255) {
+      trap(c->line, c->col, "decode_utf8 needs a list of bytes, Ints from 0 to 255, found %v", item);
+    }
+    bytes[i] = (unsigned char)item.i;
+  }
+  Buffer out = {0};
+  for (size_t i = 0; i < size;) {
+    int bad, length = character_size(bytes + i, size - i, &bad);
+    if (length) add_bytes(&out, (const char *)bytes + i, (size_t)length);
+    else add_text(&out, "\xEF\xBF\xBD");
+    i += (size_t)(length ? length : bad);
+  }
+  free(bytes);
+  check_size((int64_t)out.size, "this String", c->line, c->col);
+  V text = string_of(out.bytes, out.size);
+  free(out.bytes);
+  return text;
+}
+
 static V sum(const KData *list, const Call *c) {
   need_args(c, 0);
   int64_t total = 0;
@@ -1235,6 +1282,7 @@ static V list_method(V receiver, Method m, const Call *c) {
     }
     return k_bool(false);
   case M_join: return join(list, c);
+  case M_decode_utf8: return decode_utf8(list, c);
   default: no_method(receiver, c);
   }
 }
@@ -1258,6 +1306,13 @@ static V string_method(V receiver, Method m, const Call *c) {
       for (end = i + 1; end < s->size && !starts_character(s->bytes[end]);) end++;
       push(out, string_of(s->bytes + i, (size_t)(end - i)));
     }
+    return data_value(out);
+  }
+  case M_bytes: {
+    need_args(c, 0);
+    check_size(s->size, "this list", c->line, c->col);
+    KData *out = new_data(K_LIST, s->size);
+    for (int64_t i = 0; i < s->size; i++) push(out, k_int((unsigned char)s->bytes[i]));
     return data_value(out);
   }
   case M_slice: {
@@ -1996,8 +2051,33 @@ static double now_milliseconds(void) {
   return (double)t.tv_sec * 1e3 + (double)t.tv_nsec / 1e6;
 }
 
-static void *run_tests(void *passed) {
+// Work for the thread with the large stack.
+typedef struct {
+  void (*run)(void *context);
+  void *context;
+} Work;
+
+static void *run_work(void *argument) {
+  const Work *work = argument;
   stack_floor = (char *)__builtin_frame_address(0) - (STACK_BYTES - STACK_RESERVE);
+  work->run(work->context);
+  return NULL;
+}
+
+// Runs `run(context)` on a thread with a 1 GB stack and waits for it.
+static void on_large_stack(void (*run)(void *context), void *context) {
+  Work work = {run, context};
+  pthread_attr_t attributes;
+  pthread_t thread;
+  if (pthread_attr_init(&attributes) || pthread_attr_setstacksize(&attributes, STACK_BYTES) ||
+      pthread_create(&thread, &attributes, run_work, &work) || pthread_join(thread, NULL)) {
+    fputs("kite: can't start a thread with a 1 GB stack\n", stderr);
+    exit(3);
+  }
+  pthread_attr_destroy(&attributes);
+}
+
+static void run_tests(void *passed) {
   double started = now_milliseconds();
   Outcome *outcomes = allocate((size_t)k_test_count * sizeof *outcomes);
   int64_t failed = 0;
@@ -2011,7 +2091,6 @@ static void *run_tests(void *passed) {
   for (int i = 0; i < k_test_count; i++) free(outcomes[i].message.bytes);
   free(outcomes);
   *(bool *)passed = failed == 0;
-  return NULL;
 }
 
 // Reads an Int the way Swift's `Int(String)` does: an optional sign and decimal digits.
@@ -2041,19 +2120,83 @@ static bool parse_options(int argc, char **argv) {
   return true;
 }
 
-int main(int argc, char **argv) {
+// MARK: Calls from C
+
+typedef struct {
+  KFn *function;
+  const KText *arguments;
+  int count;
+  KText *result;
+  KStatus status;
+} CallFromC;
+
+// Hands `text` to the caller, which frees its bytes. They end in a NUL that `size` leaves out.
+static void give(KText *result, Buffer *text) {
+  result->size = text->size;
+  add_bytes(text, "", 1);
+  result->bytes = text->bytes;
+}
+
+// Runs the call and takes the String out of what it returns. Nothing here may change a local
+// between setjmp and a trap.
+static void run_call(void *context) {
+  CallFromC *c = context;
+  outcome = (Outcome){0};
+  depth = 0;
+  jmp_buf end;
+  trap_target = &end;
+  if (setjmp(end) == 0) {
+    V *s = allocate((size_t)(c->count + 2) * sizeof *s);
+    s[0] = k_dup(k_fn(c->function));
+    s[1] = k_unit();
+    for (int i = 0; i < c->count; i++) s[2 + i] = string_of(c->arguments[i].bytes, c->arguments[i].size);
+    call(s, c->count, NULL, 0, 0, 0);
+    bool failed = k_is_variant(s[0], &kc_err), wrapped = failed || k_is_variant(s[0], &kc_ok);
+    V text = wrapped ? s[0].data->items[0] : s[0];
+    if (text.kind != K_STR) trap(0, 0, "a function called from C returned %v, not a String or a Result of Strings", s[0]);
+    Buffer bytes = {0};
+    add_bytes(&bytes, text.str->bytes, (size_t)text.str->size);
+    give(c->result, &bytes);
+    c->status = failed ? K_RETURNED_ERR : K_RETURNED;
+    k_drop(&s[0]);
+    free(s);
+  } else {
+    Buffer message = {0};
+    if (outcome.line) {
+      add_bytes(&message, k_path.bytes, (size_t)k_path.size);
+      add_text(&message, ":");
+      add_int(&message, outcome.line);
+      add_text(&message, ":");
+      add_int(&message, outcome.col);
+      add_text(&message, ": ");
+    }
+    add_bytes(&message, outcome.message.bytes, outcome.message.size);
+    free(outcome.message.bytes);
+    give(c->result, &message);
+    c->status = K_TRAPPED;
+  }
+  trap_target = NULL;
+  end_apps();
+}
+
+KStatus k_call_strings(KFn *function, const KText *arguments, int count, KText *result) {
+  CallFromC c = {function, arguments, count, result, K_TRAPPED};
+  on_large_stack(run_call, &c);
+  return c.status;
+}
+
+// MARK: The program's main
+
+int k_test_main(int argc, char **argv) {
   if (!parse_options(argc, argv)) {
     printf("usage: %s [--json] [--quiet] [--max-failures N]\n", argv[0]);
     return 2;
   }
   bool passed = false;
-  pthread_attr_t attributes;
-  pthread_t thread;
-  if (pthread_attr_init(&attributes) || pthread_attr_setstacksize(&attributes, STACK_BYTES) ||
-      pthread_create(&thread, &attributes, run_tests, &passed) || pthread_join(thread, NULL)) {
-    fputs("kite: can't start a thread with a 1 GB stack\n", stderr);
-    return 3;
-  }
-  pthread_attr_destroy(&attributes);
+  on_large_stack(run_tests, &passed);
   return passed ? 0 : 1;
 }
+
+#ifndef KITE_NO_MAIN
+int main(int argc, char **argv) { return k_test_main(argc, argv); }
+#endif
