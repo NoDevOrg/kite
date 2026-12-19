@@ -107,6 +107,8 @@ group() {
   line=$(python3 "$root/tools/$tool.py" "$@") || { echo "$line" >&2; fail "$tool.py ${*:2} fails"; }
   echo "bootstrap-check: $label, $line"
 }
+ties=$(python3 "$root/tools/diagcheck.py" ties) || fail "diagcheck.py ties fails"
+echo "bootstrap-check: checker, $ties"
 group lexcheck "lexer" ./driver files "$files"
 group lexcheck "lexer" ./driver errors
 group lexcheck "lexer" ./driver edges
