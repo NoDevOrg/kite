@@ -313,6 +313,27 @@ Removing the first key of a Dict again and again takes time with the square of t
 
 **What the checks don't cover.** Text that isn't ASCII in the methods of Strings, where the builds differ on purpose. The exact size at which Swift's memory budget ends. Values nested deeper than a test can build in 10,000,000 steps. Windows, and 32-bit machines, which the runtime doesn't support.
 
+## CI
+
+Pull request 12 at commit `19015c7`. All 18 jobs passed, and the longest took 5m46s. "Before" is the pull request below it, where `front` was one job of 9m41s on Linux.
+
+| Job | Before | Now |
+|---|---|---|
+| Linux lexer and parser, plain / with sanitizers | in `front` | 4m33s / 5m41s |
+| Linux checker, plain / with sanitizers | in `front` | 3m15s / 4m03s |
+| Linux emitter, plain / with sanitizers | 6m31s as one job | 3m47s / 5m14s |
+| Linux interpreter, with files 3 / with sanitizers | | 5m15s / 4m42s |
+| Linux interpreter, files 1 / files 2 | | 3m36s / 4m16s |
+| Linux programs | 4m00s | 5m46s |
+| Linux seed, no Swift, GCC / Clang | 1m47s / 1m18s | 2m26s / 1m54s |
+| macOS lexer, parser and checker | 4m07s | 4m53s |
+| macOS emitter / interpreter | 2m20s / | 2m44s / 3m26s |
+| macOS programs / seed | 1m52s / 20s | 1m46s / 26s |
+
+The first run had one job for the interpreter and one for the lexer and the checker, and they took 14m03s and 8m49s on Linux. The comparison of whole files alone needs 459 seconds of processor time on the machine of the table above, because eight of the eleven sets of flags run every test of the heavy fixtures. So the sets of flags are split between three parts, and a run without a sanitized part doesn't build the driver with sanitizers.
+
+The logs of the Linux jobs together have the same 77 summary lines of `bootstrap-check.sh` as a full run on one machine, apart from sizes of C, which has paths in it. The two seed jobs on Linux searched the container for Swift and found none, and ran `kite test` on 8 programs with 544 tests and on the 789 of `algocheck.py`.
+
 ## Code review
 
 gpt-6.2-sol reviewed the change in two rounds with `sol-loop` and approved it in the second.
