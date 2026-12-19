@@ -264,4 +264,24 @@ void k_expect_op(V *s, KOp op, int op_line, int op_col, KStr *source, int line, 
 void k_expect_true(V *s, KStr *source, int line, int col);
 _Noreturn void k_expect_value(V *s, KStr *source, int line, int col);
 
+// Calling a compiled program from C. A program has a `KFn kv_<name>` for each of its top-level
+// functions, which the caller declares with `extern`. Build kite.c with -DKITE_NO_MAIN to leave
+// out the `main` that runs the program's tests. `k_test_main` is what that one calls.
+typedef struct {
+  char *bytes;
+  size_t size;
+} KText;
+
+typedef enum {
+  K_RETURNED,  // a String, or ok of one
+  K_RETURNED_ERR,  // err of a String
+  K_TRAPPED,  // `result` is the message, after the place in the Kite source
+} KStatus;
+
+// Calls `function` with copies of `count` Strings. Their bytes go in as they are, so the function
+// has to read text that may not be valid UTF-8 with `bytes()`. Free `result->bytes` when done with
+// it. Only one call can run at a time. What a trapped call held stays in memory.
+KStatus k_call_strings(KFn *function, const KText *arguments, int count, KText *result);
+int k_test_main(int argc, char **argv);
+
 #endif

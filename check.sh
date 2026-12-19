@@ -34,3 +34,4 @@ check todos 3
 ./fold-check.sh
 ./rules-check.sh
 ./program-check.sh
+./bootstrap-check.sh

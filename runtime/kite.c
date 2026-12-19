@@ -2051,8 +2051,33 @@ static double now_milliseconds(void) {
   return (double)t.tv_sec * 1e3 + (double)t.tv_nsec / 1e6;
 }
 
-static void *run_tests(void *passed) {
+// Work for the thread with the large stack.
+typedef struct {
+  void (*run)(void *context);
+  void *context;
+} Work;
+
+static void *run_work(void *argument) {
+  const Work *work = argument;
   stack_floor = (char *)__builtin_frame_address(0) - (STACK_BYTES - STACK_RESERVE);
+  work->run(work->context);
+  return NULL;
+}
+
+// Runs `run(context)` on a thread with a 1 GB stack and waits for it.
+static void on_large_stack(void (*run)(void *context), void *context) {
+  Work work = {run, context};
+  pthread_attr_t attributes;
+  pthread_t thread;
+  if (pthread_attr_init(&attributes) || pthread_attr_setstacksize(&attributes, STACK_BYTES) ||
+      pthread_create(&thread, &attributes, run_work, &work) || pthread_join(thread, NULL)) {
+    fputs("kite: can't start a thread with a 1 GB stack\n", stderr);
+    exit(3);
+  }
+  pthread_attr_destroy(&attributes);
+}
+
+static void run_tests(void *passed) {
   double started = now_milliseconds();
   Outcome *outcomes = allocate((size_t)k_test_count * sizeof *outcomes);
   int64_t failed = 0;
@@ -2066,7 +2091,6 @@ static void *run_tests(void *passed) {
   for (int i = 0; i < k_test_count; i++) free(outcomes[i].message.bytes);
   free(outcomes);
   *(bool *)passed = failed == 0;
-  return NULL;
 }
 
 // Reads an Int the way Swift's `Int(String)` does: an optional sign and decimal digits.
@@ -2096,19 +2120,83 @@ static bool parse_options(int argc, char **argv) {
   return true;
 }
 
-int main(int argc, char **argv) {
+// MARK: Calls from C
+
+typedef struct {
+  KFn *function;
+  const KText *arguments;
+  int count;
+  KText *result;
+  KStatus status;
+} CallFromC;
+
+// Hands `text` to the caller, which frees its bytes. They end in a NUL that `size` leaves out.
+static void give(KText *result, Buffer *text) {
+  result->size = text->size;
+  add_bytes(text, "", 1);
+  result->bytes = text->bytes;
+}
+
+// Runs the call and takes the String out of what it returns. Nothing here may change a local
+// between setjmp and a trap.
+static void run_call(void *context) {
+  CallFromC *c = context;
+  outcome = (Outcome){0};
+  depth = 0;
+  jmp_buf end;
+  trap_target = &end;
+  if (setjmp(end) == 0) {
+    V *s = allocate((size_t)(c->count + 2) * sizeof *s);
+    s[0] = k_dup(k_fn(c->function));
+    s[1] = k_unit();
+    for (int i = 0; i < c->count; i++) s[2 + i] = string_of(c->arguments[i].bytes, c->arguments[i].size);
+    call(s, c->count, NULL, 0, 0, 0);
+    bool failed = k_is_variant(s[0], &kc_err), wrapped = failed || k_is_variant(s[0], &kc_ok);
+    V text = wrapped ? s[0].data->items[0] : s[0];
+    if (text.kind != K_STR) trap(0, 0, "a function called from C returned %v, not a String or a Result of Strings", s[0]);
+    Buffer bytes = {0};
+    add_bytes(&bytes, text.str->bytes, (size_t)text.str->size);
+    give(c->result, &bytes);
+    c->status = failed ? K_RETURNED_ERR : K_RETURNED;
+    k_drop(&s[0]);
+    free(s);
+  } else {
+    Buffer message = {0};
+    if (outcome.line) {
+      add_bytes(&message, k_path.bytes, (size_t)k_path.size);
+      add_text(&message, ":");
+      add_int(&message, outcome.line);
+      add_text(&message, ":");
+      add_int(&message, outcome.col);
+      add_text(&message, ": ");
+    }
+    add_bytes(&message, outcome.message.bytes, outcome.message.size);
+    free(outcome.message.bytes);
+    give(c->result, &message);
+    c->status = K_TRAPPED;
+  }
+  trap_target = NULL;
+  end_apps();
+}
+
+KStatus k_call_strings(KFn *function, const KText *arguments, int count, KText *result) {
+  CallFromC c = {function, arguments, count, result, K_TRAPPED};
+  on_large_stack(run_call, &c);
+  return c.status;
+}
+
+// MARK: The program's main
+
+int k_test_main(int argc, char **argv) {
   if (!parse_options(argc, argv)) {
     printf("usage: %s [--json] [--quiet] [--max-failures N]\n", argv[0]);
     return 2;
   }
   bool passed = false;
-  pthread_attr_t attributes;
-  pthread_t thread;
-  if (pthread_attr_init(&attributes) || pthread_attr_setstacksize(&attributes, STACK_BYTES) ||
-      pthread_create(&thread, &attributes, run_tests, &passed) || pthread_join(thread, NULL)) {
-    fputs("kite: can't start a thread with a 1 GB stack\n", stderr);
-    return 3;
-  }
-  pthread_attr_destroy(&attributes);
+  on_large_stack(run_tests, &passed);
   return passed ? 0 : 1;
 }
+
+#ifndef KITE_NO_MAIN
+int main(int argc, char **argv) { return k_test_main(argc, argv); }
+#endif
