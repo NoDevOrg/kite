@@ -61,8 +61,9 @@ type RunClosure {
 // that a lambda reads and a statement assigns. `plain` says that there are none of either.
 type RunScopes { early: Set<String>, shared: Set<String>, plain: Bool }
 
-// `updates` is how many steps one update can take.
-type RunLimits { failures: Int, steps: Int, memory: Int, items: Int, updates: Int }
+// `updates` is how many steps one update can take. `record` says that an `expect` writes its value into the
+// source.
+type RunLimits { failures: Int, steps: Int, memory: Int, items: Int, updates: Int, record: Bool }
 
 // What every test of a program shares.
 type RunProgram {
@@ -77,9 +78,13 @@ type RunProgram {
   methods: Set<String>
 }
 
+// Text that replaces the bytes of the source from one offset up to another.
+type RunEdit { from: Int, to: Int, text: String }
+
 // What lives on from one test to the next: the place of the last call, assignment, `expect` or large value,
-// and how many items were built since Swift's interpreter would have looked at its memory.
-type RunMeter { last: Loc, unsampled: Int }
+// and how many items were built since Swift's interpreter would have looked at its memory. When recording, also
+// the edits, and what the source will say for each `expect` that ran, by its `insert_at`.
+type RunMeter { last: Loc, unsampled: Int, edits: List<RunEdit>, settled: Dict<Int, String> }
 
 // A test that ended. An empty message is a pass.
 type RunResult { name: String, message: String, loc: Loc }
@@ -125,27 +130,42 @@ type RunLoop { nodes: Int, vals: Int, counts: Int }
 
 // What `kite test` prints. `form` is `text`, `quiet` or `json`, and the limits are numbers. It's `ok` if
 // every test passes. The text ends where the time goes, and the JSON has a NUL there.
-fn dump_tests(path: String, source: String, form: String, failures: String, steps: String, memory: String, items: String, updates: String) -> Result<String, String> {
-  let own = match parse(source) {
-    ok(program) -> program
-    err(e) -> { return err(run_diagnostics(path, form, [e])) }
-  }
-  let program = check_merge(own).or(own)
-  let size = source.bytes().count
-  let found = check(program, size)
-  if found.count > 0 { return err(run_diagnostics(path, form, found)) }
+//
+// With `record`, which is empty if not, the size of that in bytes and a newline come first. After it come the
+// edits in the order of the source, each as `FROM TO SIZE`, a newline and SIZE bytes of text.
+fn dump_tests(path: String, source: String, form: String, failures: String, steps: String, memory: String, items: String, updates: String, record: String) -> Result<String, String> {
   let limits = RunLimits {
     failures: failures.to_int().or(20)
     steps: steps.to_int().or(10000000)
     memory: memory.to_int().or(256)
     items: items.to_int().or(1000000)
     updates: updates.to_int().or(1000000)
+    record: record != ""
   }
+  let (passed, report, edits) = run_source(path, source, form, limits)
+  var text = report
+  if limits.record {
+    let parts = edits.sort_by(edit -> edit.from).map(edit -> [edit.from, edit.to, edit.text.bytes().count].map(n -> n.to_string()).join(" ") + "\n" + edit.text)
+    text = report.bytes().count.to_string() + "\n" + report + parts.join("")
+  }
+  if passed { ok(text) } else { err(text) }
+}
+
+// Whether every test passes, the report, and the edits.
+fn run_source(path: String, source: String, form: String, limits: RunLimits) -> (Bool, String, List<RunEdit>) {
+  let own = match parse(source) {
+    ok(program) -> program
+    err(e) -> { return (false, run_diagnostics(path, form, [e]), []) }
+  }
+  let program = check_merge(own).or(own)
+  let size = source.bytes().count
+  let found = check(program, size)
+  if found.count > 0 { return (false, run_diagnostics(path, form, found), []) }
   let (c, _) = check_declarations(program, size)
   let (p, bodies) = run_prepare(c, program, limits, size)
-  let results = run_tests(p, program.tests, bodies)
-  let text = if form == "json" { run_json(path, results) } else { run_text(path, form == "quiet", limits.failures, results) }
-  if results.all(result -> result.message == "") { ok(text) } else { err(text) }
+  let (results, edits) = run_tests(p, program.tests, bodies)
+  let text = if form == "json" { run_json(path, results, edits.count) } else { run_text(path, form == "quiet", limits.failures, results, edits.count) }
+  (results.all(result -> result.message == ""), text, edits)
 }
 
 fn run_diagnostics(path: String, form: String, found: List<SourceError>) -> String {
@@ -181,15 +201,15 @@ fn run_prepare(c: Checker, program: Program, limits: RunLimits, size: Int) -> (R
   (p, bodies)
 }
 
-fn run_tests(p: RunProgram, tests: List<TestDecl>, bodies: List<RunClosure>) -> List<RunResult> {
-  var meter = RunMeter { last: Loc { line: 1, col: 1 }, unsampled: 0 }
+fn run_tests(p: RunProgram, tests: List<TestDecl>, bodies: List<RunClosure>) -> (List<RunResult>, List<RunEdit>) {
+  var meter = RunMeter { last: Loc { line: 1, col: 1 }, unsampled: 0, edits: [], settled: dict() }
   var results = []
   for (i, t) in tests.enumerated() {
     let (result, after) = run_test(p, t, bodies[i], meter)
     results = results.append(result)
     meter = after
   }
-  results
+  (results, meter.edits)
 }
 
 fn run_globals(c: Checker) -> Dict<String, RunValue> {
@@ -395,6 +415,8 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
   let most = 9223372036854775807
   var last = meter.last
   var unsampled = meter.unsampled
+  var edits = meter.edits
+  var settled = meter.settled
   var steps = 0
   var built = 1
   // 1 MB is 21845 items and a bit. A small limit still leaves room for a small test, as in Swift, which doesn't
@@ -788,6 +810,7 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
             }
             st_return(_, _) -> { mode = 4 }
             st_expect(x) -> {
+              var actual = value
               if step == 0 {
                 match run_other_side(x) {
                   some(right) -> {
@@ -803,6 +826,7 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
               } else {
                 let left = vals[vals.count - 1]
                 vals = vals.drop_last()
+                actual = left
                 if x.asserts {
                   // Swift evaluates the comparison of the two results as an expression with two names.
                   if steps + 3 >= deadline {
@@ -827,6 +851,23 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
                   }
                 } else if !run_equal(left, value) {
                   wrong = "expect " + x.source + " failed\n" + run_diff(run_pretty(value, "", 0, 60), run_pretty(left, "", 0, 60))
+                }
+              }
+              if p.limits.record && !x.asserts {
+                let text = run_snapshot(x, actual)
+                match settled.get(x.insert_at) {
+                  // The first run of this `expect` settled what the source will say.
+                  some(first) -> { wrong = if first == text { "" } else { run_unsettled(x, first, text) } }
+                  none -> {
+                    let (from, to) = x.replace.or((x.insert_at, x.insert_at))
+                    // An `expect` inside the right side of another one has bytes in common with it. The first edit
+                    // stays, and the other `expect` fails.
+                    if wrong == "" || !edits.any(edit -> edit.from < to && from < edit.to) {
+                      settled = settled.set(x.insert_at, text)
+                      if wrong != "" { edits = edits.append(RunEdit { from: from, to: to, text: " == " + text }) }
+                      wrong = ""
+                    }
+                  }
                 }
               }
               if wrong != "" {
@@ -1664,7 +1705,7 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
     wrong = run_app_errors(queues, failures)
     place = t.loc
   }
-  (RunResult { name: t.name, message: wrong, loc: place }, RunMeter { last: last, unsampled: unsampled })
+  (RunResult { name: t.name, message: wrong, loc: place }, RunMeter { last: last, unsampled: unsampled, edits: edits, settled: settled })
 }
 
 // The message for an app that still has effects or failed updates, the first one's first, or nothing.
@@ -1974,6 +2015,15 @@ fn run_expect(x: Expect, value: RunValue) -> String {
   }
   "expect " + x.source + " has nothing to compare with. Its value is\n  " + run_pretty(value, "  ", 2, 80) +
     "\nadd == and the value you expect, or run kite test --record to write this one into the file"
+}
+
+// The value of an `expect` as the source gets it.
+fn run_snapshot(x: Expect, value: RunValue) -> String {
+  run_pretty(value, x.indent, run_width(x.indent) + run_width(x.source) + 11, 80)
+}
+
+fn run_unsettled(x: Expect, first: String, now: String) -> String {
+  "expect " + x.source + " gives different values, and --record can write only one\n  first: " + first + "\n  now:   " + now
 }
 
 // Operators
@@ -3034,6 +3084,16 @@ fn run_quote(text: String) -> String {
   out.append(34).decode_utf8()
 }
 
+// How many characters a text has. As in `run_quote`, a carriage return and a newline are one.
+fn run_width(text: String) -> Int {
+  let bytes = text.bytes()
+  if !bytes.contains(13) { return text.count }
+  // Every byte but those that continue a character.
+  var count = 0
+  for (i, b) in bytes.enumerated() { if (b < 128 || b > 191) && !(b == 10 && i > 0 && bytes[i - 1] == 13) { count = count + 1 } }
+  count
+}
+
 // Like `run_render`, but a list or a record that would go past `width` has a line for each item. `column` is where the value
 // starts.
 fn run_pretty(value: RunValue, indent: String, column: Int, width: Int) -> String {
@@ -3049,7 +3109,7 @@ fn run_pretty(value: RunValue, indent: String, column: Int, width: Int) -> Strin
       do_pretty(next, around, start) -> {
         let flat = run_render(next)
         let inner = around + "  "
-        let pieces = if start + flat.count <= width { [] } else {
+        let pieces = if start + run_width(flat) <= width { [] } else {
           match next {
             val_list(items, _) -> {
               var lines = []
@@ -3160,7 +3220,7 @@ fn run_drops(words: List<Int>, k: Int, m: Int) -> Bool {
 
 // The reports
 
-fn run_text(path: String, quiet: Bool, failures: Int, results: List<RunResult>) -> String {
+fn run_text(path: String, quiet: Bool, failures: Int, results: List<RunResult>, written: Int) -> String {
   var out = []
   if !quiet {
     for result in results { if result.message == "" { out = out.append("ok    " + result.name + "\n") } }
@@ -3171,6 +3231,7 @@ fn run_text(path: String, quiet: Bool, failures: Int, results: List<RunResult>) 
     for line in run_lines(result.message) { out = out.append("      " + line + "\n") }
   }
   if failed.count > failures { out = out.append(run_groups(path, failures, failed.slice(failures, failed.count))) }
+  if written > 0 { out = out.append("wrote " + written.to_string() + " snapshot(s) into " + path + "\n") }
   let passed = results.count - failed.count
   out = out.append(passed.to_string() + " passed, " + failed.count.to_string() + " failed in ")
   out.join("")
@@ -3208,7 +3269,7 @@ fn run_call_text(headline: String) -> String {
   if i < bytes.count { bytes.slice(0, i).decode_utf8() } else { "" }
 }
 
-fn run_json(path: String, results: List<RunResult>) -> String {
+fn run_json(path: String, results: List<RunResult>, written: Int) -> String {
   let failed = results.filter(result -> result.message != "")
   let objects = failed.map(result -> [
     "    {",
@@ -3227,7 +3288,7 @@ fn run_json(path: String, results: List<RunResult>) -> String {
     "  \"file\" : " + check_json_text(path) + ",",
     "  \"milliseconds\" : " + [0].decode_utf8() + ",",
     "  \"passed\" : " + (results.count - failed.count).to_string() + ",",
-    "  \"snapshots_written\" : 0",
+    "  \"snapshots_written\" : " + written.to_string(),
     "}",
     "",
   ].join("\n")
@@ -3237,7 +3298,7 @@ fn run_json(path: String, results: List<RunResult>) -> String {
 fn run_report(source: String) -> String { run_limited(source, "text", "20", "10000000", "256", "1000000") }
 
 fn run_limited(source: String, form: String, failures: String, steps: String, memory: String, items: String) -> String {
-  match dump_tests("a", source, form, failures, steps, memory, items, "20") {
+  match dump_tests("a", source, form, failures, steps, memory, items, "20", "") {
     ok(text) -> text
     err(text) -> text
   }
@@ -3339,4 +3400,15 @@ test "interpreter: a failed update is rolled back" {
     " expect app.state == 4 }") == "ok    a\n1 passed, 0 failed in "
   expect run_split(run_report(core + "test \"a\" { start(1).send(0) }"))[2] ==
     "        update(0) failed and was rolled back: division by zero (at 1:50)"
+}
+
+test "interpreter: recording" {
+  let source = "test \"a\" { expect 1 + 1 expect 2 == 3 }\ntest \"b\" { for i in [1, 2] { expect i == 1 } }"
+  let report = match dump_tests("a", source, "text", "20", "1000", "256", "100", "20", "yes") { ok(text) -> text, err(text) -> text }
+  expect run_split(report) == [
+    "180", "ok    a", "FAIL  b  (a:2:30)", "      expect i gives different values, and --record can write only one",
+    "        first: 1", "        now:   2", "wrote 2 snapshot(s) into a", "1 passed, 1 failed in 23 23 5", " == 232 37 5", " == 2",
+  ]
+  expect run_width("a\tb") == 3
+  expect run_width([97, 13, 10, 10, 13].decode_utf8()) == 4
 }

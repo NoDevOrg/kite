@@ -1,13 +1,24 @@
 // The `kite` that is written in Kite. `dump-tokens <file>`, `dump-ast <file>`, `check <file> [--json]`,
-// `test <file> [flags]` and `emit-program <file>` have the output and exit status of the Swift-built kite. build.sh compiles this
-// with seed/compiler.c, the C for the parts in this folder, and with runtime/kite.c.
-#define _POSIX_C_SOURCE 200809L  // for clock_gettime
+// `test <file> [flags]`, `watch <file>` and `emit-program <file>` have the output and exit status of the Swift-built
+// kite. build.sh compiles this with seed/compiler.c, the C for the parts in this folder, and with runtime/kite.c.
+#define _XOPEN_SOURCE 700  // POSIX, with realpath and SIGXFSZ
+#define _DARWIN_C_SOURCE  // st_mtimespec
+#include <errno.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <time.h>
+#include <unistd.h>
 
 #include "kite.h"
+
+#ifdef __APPLE__
+#define MODIFIED(file) (file).st_mtimespec
+#else
+#define MODIFIED(file) (file).st_mtim
+#endif
 
 extern KFn kv_dump_tokens, kv_dump_ast, kv_dump_diagnostics, kv_dump_diagnostics_json, kv_check_unreadable, kv_dump_program, kv_dump_tests;
 static const struct {
@@ -24,7 +35,7 @@ static const struct {
   {"emit-program", NULL, &kv_dump_program, NULL, false, true},
 };
 enum { COMMANDS = sizeof commands / sizeof *commands };
-static const char *const swift_only[] = {"watch", "emit-c", "emit-header", "emit-swift", "emit-ts"};
+static const char *const swift_only[] = {"emit-c", "emit-header", "emit-swift", "emit-ts"};
 
 // Reads a whole file into memory that the caller frees. Returns false if it can't.
 static bool read_file(const char *path, KText *text) {
@@ -60,8 +71,8 @@ static int print_usage(const char *program) {
   fprintf(stderr,
           "usage: %s dump-tokens|dump-ast|emit-program <file.kite>\n"
           "       %s check <file.kite> [--json]\n"
-          "       %s test <file.kite> [--json] [--quiet] [--max-failures N]\n"
-          "       %*s [--max-steps N] [--max-memory MB] [--max-items N]\n",
+          "       %s test <file.kite> [--json] [--quiet] [--record] [--max-failures N]\n"
+          "       %*s [--max-steps N] [--max-update-steps N] [--max-memory MB] [--max-items N]\n",
           program, program, program, (int)strlen(program) + 17, "");
   return 2;
 }
@@ -83,67 +94,178 @@ static bool read_number(const char *text, int64_t *number) {
 }
 
 enum { MAX_FAILURES, MAX_STEPS, MAX_MEMORY, MAX_ITEMS, MAX_UPDATE_STEPS, LIMITS };
+typedef struct {
+  char *path;
+  int64_t limits[LIMITS];
+  bool json, quiet, record;
+} Options;
+static const Options defaults = {.limits = {20, 10000000, 256, 1000000, 1000000}};
 
-// `kite test`. The report has no time: the text ends where it goes, and the JSON has a NUL there.
-static int test(int argc, char **argv, double started) {
+// Reads `kite test <file> [flags]`. Returns false for wrong usage.
+static bool parse_options(int argc, char **argv, Options *options) {
   static const char *const flags[LIMITS] = {"--max-failures", "--max-steps", "--max-memory", "--max-items", "--max-update-steps"};
-  int64_t limits[LIMITS] = {20, 10000000, 256, 1000000, 1000000};
-  bool json = false, quiet = false;
-  const char *refused = NULL;
-  if (argc < 3) return print_usage(argv[0]);
+  if (argc < 3) return false;
+  *options = defaults;
+  options->path = argv[2];
   for (int i = 3; i < argc; i++) {
     int limit = 0;
     while (limit < LIMITS && strcmp(argv[i], flags[limit]) != 0) limit++;
     if (limit < LIMITS) {
-      if (i + 1 == argc || !read_number(argv[++i], &limits[limit])) return print_usage(argv[0]);
-    } else if (strcmp(argv[i], "--json") == 0) json = true;
-    else if (strcmp(argv[i], "--quiet") == 0) quiet = true;
-    else if (strcmp(argv[i], "--record") == 0) refused = argv[i];
-    else return print_usage(argv[0]);
+      if (i + 1 == argc || !read_number(argv[++i], &options->limits[limit])) return false;
+    } else if (strcmp(argv[i], "--json") == 0) options->json = true;
+    else if (strcmp(argv[i], "--quiet") == 0) options->quiet = true;
+    else if (strcmp(argv[i], "--record") == 0) options->record = true;
+    else return false;
   }
-  char *path = argv[2];
-  if (refused) {
-    fprintf(stderr, "kite: test %s needs the kite that is built with Swift for now, see README.md\n", refused);
-    return 2;
+  return true;
+}
+
+// Writes and closes a new file that takes the place of the one that `old` describes. Sets errno if it can't.
+static bool fill_file(int file, KText text, const struct stat *old) {
+  size_t done = 0;
+  while (done < text.size) {
+    ssize_t count = write(file, text.bytes + done, text.size - done);
+    if (count >= 0) done += (size_t)count;
+    else if (errno != EINTR) break;
   }
+  // Only root can give a file away, so a new owner is no error.
+  if (done == text.size && fchown(file, old->st_uid, old->st_gid)) errno = 0;
+  bool filled = done == text.size && fchmod(file, old->st_mode & 07777) == 0 && fsync(file) == 0;
+  int reason = errno;
+  if (close(file) == 0) errno = reason;
+  else if (filled) filled = false;
+  else errno = reason;
+  return filled;
+}
+
+// Replaces a file in one step, so that nobody ever sees half of it. Sets errno if it can't, and then the file
+// is as it was. A link stays a link.
+static bool replace_file(const char *path, KText text) {
+  struct stat old;
+  char *target = realpath(path, NULL);
+  // A rename would also replace a file that nobody may write to.
+  if (!target || stat(target, &old) || access(target, W_OK)) {
+    free(target);
+    return false;
+  }
+  if (!S_ISREG(old.st_mode)) {
+    free(target);
+    errno = EINVAL;
+    return false;
+  }
+  static const char name[] = ".kite-XXXXXX";
+  size_t folder = (size_t)(strrchr(target, '/') + 1 - target);
+  char *temporary = malloc(folder + sizeof name);
+  bool replaced = false;
+  if (temporary) {
+    memcpy(temporary, target, folder);
+    memcpy(temporary + folder, name, sizeof name);
+    int file = mkstemp(temporary);
+    if (file >= 0) {
+      replaced = fill_file(file, text, &old) && rename(temporary, target) == 0;
+      int reason = errno;
+      if (!replaced) unlink(temporary);
+      errno = reason;
+    }
+  }
+  int reason = errno;
+  free(temporary);
+  free(target);
+  errno = reason;
+  return replaced;
+}
+
+// Reads a number and the character after it.
+static size_t read_size(const char **at) {
+  size_t n = 0;
+  while (**at >= '0' && **at <= '9') n = n * 10 + (size_t)(*(*at)++ - '0');
+  (*at)++;
+  return n;
+}
+
+// Puts the edits that dump_tests returned into the source and writes it. Nothing is written without an edit.
+static bool write_snapshots(const char *path, KText source, const char *edits, const char *end) {
+  if (edits == end) return true;
+  KText text = {malloc(source.size + (size_t)(end - edits)), 0};
+  if (!text.bytes) return false;
+  size_t copied = 0;
+  while (edits < end) {
+    size_t from = read_size(&edits), to = read_size(&edits), size = read_size(&edits);
+    memcpy(text.bytes + text.size, source.bytes + copied, from - copied);
+    text.size += from - copied;
+    memcpy(text.bytes + text.size, edits, size);
+    text.size += size;
+    edits += size;
+    copied = to;
+  }
+  memcpy(text.bytes + text.size, source.bytes + copied, source.size - copied);
+  text.size += source.size - copied;
+  bool written = replace_file(path, text);
+  int reason = errno;
+  free(text.bytes);
+  errno = reason;
+  return written;
+}
+
+// `kite test`. The report has no time: the text ends where it goes, and the JSON has a NUL there.
+static int test(const Options *options, double started) {
+  char *path = options->path;
+  int64_t limits[LIMITS];
+  memcpy(limits, options->limits, sizeof limits);
   // Swift keeps the limit in bytes, and bits that don't fit are lost.
   int64_t bytes = (int64_t)((uint64_t)limits[MAX_MEMORY] << 20);
   limits[MAX_MEMORY] = bytes / (1 << 20);
 
-  static char forms[][6] = {"text", "quiet", "json"};
-  char *form = forms[json ? 2 : quiet];
+  static char forms[][6] = {"text", "quiet", "json"}, record[] = "record";
+  char *form = forms[options->json ? 2 : options->quiet];
   char numbers[LIMITS][24];
-  KText arguments[3 + LIMITS] = {{path, strlen(path)}, {NULL, 0}, {form, strlen(form)}}, result;
+  KText arguments[4 + LIMITS] = {{path, strlen(path)}, {NULL, 0}, {form, strlen(form)}}, result;
   for (int i = 0; i < LIMITS; i++) {
     int size = snprintf(numbers[i], sizeof numbers[i], "%lld", (long long)limits[i]);
     arguments[3 + i] = (KText){numbers[i], (size_t)size};
   }
+  arguments[3 + LIMITS] = (KText){record, options->record ? strlen(record) : 0};
   KStatus status;
+  bool framed = false;
   if (read_file(path, &arguments[1])) {
     // The interpreter has its own limit for the program that it runs, and needs room next to it.
     k_set_max_items(1000000000);
-    status = k_call_strings(&kv_dump_tests, arguments, 3 + LIMITS, &result);
-  } else if (json) {
+    status = k_call_strings(&kv_dump_tests, arguments, 4 + LIMITS, &result);
+    framed = options->record && status != K_TRAPPED;
+  } else if (options->json) {
     status = k_call_strings(&kv_check_unreadable, arguments, 1, &result);
   } else {
     printf("%s:1:1: error: can't read %s\n", path, path);
     return 1;
   }
-  free(arguments[1].bytes);
-  if (status == K_TRAPPED) {
-    fwrite(result.bytes, 1, result.size, stderr);
+  double elapsed = milliseconds() - started;
+  // Under --record the report comes with its size, and the edits follow it.
+  KText report = result;
+  bool written = true;
+  if (framed) {
+    const char *at = result.bytes;
+    report.size = read_size(&at);
+    report.bytes = (char *)at;
+    written = write_snapshots(path, arguments[1], at + report.size, result.bytes + result.size);
+  }
+  if (!written) {
+    printf("%s: can't write the snapshots: %s\n", path, strerror(errno));
+    status = K_RETURNED_ERR;
+  } else if (status == K_TRAPPED) {
+    fwrite(report.bytes, 1, report.size, stderr);
     fputs("\n", stderr);
   } else {
-    double elapsed = milliseconds() - started;
-    size_t head = json ? strlen(result.bytes) : result.size;
-    fwrite(result.bytes, 1, head, stdout);
-    if (head < result.size) {
+    const char *gap = options->json ? memchr(report.bytes, 0, report.size) : NULL;
+    size_t head = gap ? (size_t)(gap - report.bytes) : report.size;
+    fwrite(report.bytes, 1, head, stdout);
+    if (gap) {
       printf("%.6f", elapsed);
-      fwrite(result.bytes + head + 1, 1, result.size - head - 1, stdout);
-    } else if (result.bytes[result.size - 1] != '\n') {
+      fwrite(gap + 1, 1, report.size - head - 1, stdout);
+    } else if (report.bytes[report.size - 1] != '\n') {
       printf("%.2f ms\n", elapsed);
     }
   }
+  free(arguments[1].bytes);
   free(result.bytes);
   if (fflush(stdout) || ferror(stdout) || status == K_TRAPPED) return 3;
   return status == K_RETURNED ? 0 : 1;
@@ -151,7 +273,13 @@ static int test(int argc, char **argv, double started) {
 
 int main(int argc, char **argv) {
   double started = milliseconds();
-  if (argc > 1 && strcmp(argv[1], "test") == 0) return test(argc, argv, started);
+  if (argc > 1 && strcmp(argv[1], "test") == 0) {
+    Options options;
+    if (!parse_options(argc, argv, &options)) return print_usage(argv[0]);
+    // At a limit on the size of files, a write fails then, and doesn't end the process.
+    if (options.record) signal(SIGXFSZ, SIG_IGN);
+    return test(&options, started);
+  }
   for (size_t j = 0; argc > 1 && j < sizeof swift_only / sizeof *swift_only; j++) {
     if (strcmp(argv[1], swift_only[j]) == 0) {
       fprintf(stderr, "kite: %s needs the kite that is built with Swift for now, see README.md\n", argv[1]);
