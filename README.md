@@ -90,7 +90,7 @@ The [trials](trials/) directory keeps two exercises in which an agent that had n
 
 ## Compile a whole program
 
-`kite emit-program` prints one C file for a program and its tests. Compile it with the runtime in [runtime/](runtime/), which needs only a C11 compiler, libc and pthreads. After building the CLI, run
+`kite emit-program` prints one C file for a program and its tests. Compile it with the runtime in [runtime/](runtime/), which needs only Clang, libc and pthreads. After building the CLI, run
 
 ```sh
 .build/release/kite emit-program examples/algorithms.kite > /tmp/algorithms.c

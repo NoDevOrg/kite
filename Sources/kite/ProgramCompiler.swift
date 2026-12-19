@@ -76,7 +76,6 @@ private final class ProgramCompiler {
   private let caseNames: Set<String>
   /// Cases without a payload, which are values rather than constructors.
   private let plainCases: Set<String>
-  private let fnNames: Set<String>
   private var frame = Frame(parent: nil, lambdaNames: [])
   /// Labels of the loops around the current statement, innermost last.
   private var loops: [Int] = []
@@ -104,7 +103,6 @@ private final class ProgramCompiler {
     self.path = path
     caseNames = Set(program.enums.flatMap { $0.cases.map(\.name) })
     plainCases = Set(program.enums.flatMap { $0.cases.filter { $0.arity == 0 }.map(\.name) })
-    fnNames = Set(program.fns.map(\.name))
   }
 
   func emit() throws -> String {
@@ -120,7 +118,7 @@ private final class ProgramCompiler {
     }
     for fn in user.fns {
       let code = "kf_\(fn.name)"
-      statics += "KFn \(code)_value = K_FUNCTION(\(code), \(fn.params.count));\n"
+      statics += "KFn kv_\(fn.name) = K_FUNCTION(\(code), \(fn.params.count));\n"
       try function(code, params: fn.params, body: .block(fn.body), frame: Frame(parent: nil, lambdaNames: lambdaNames(fn.body)))
     }
     var tests = ""
@@ -213,12 +211,12 @@ private final class ProgramCompiler {
   }
 
   private func global(_ name: String, _ loc: Loc) throws -> String {
+    // As in the interpreter, a builtin wins over an enum case with its name.
+    if let builtin = ProgramCompiler.builtins[name] { return "k_builtin(&\(builtin))" }
+    if name == "start" || name == "http" { throw unsupported("'\(name)'", loc) }
     if plainCases.contains(name) { return "k_case(&kc_\(name))" }
     if caseNames.contains(name) { return "k_constructor(&kc_\(name))" }
-    if fnNames.contains(name) { return "k_fn(&kf_\(name)_value)" }
-    if let builtin = ProgramCompiler.builtins[name] { return "k_builtin(&\(builtin))" }
-    // That leaves start and http, which need the app host.
-    throw unsupported("'\(name)'", loc)
+    return "k_fn(&kv_\(name))"
   }
 
   /// A pointer to the var `name`. The checker has made sure that it's a var of this function.

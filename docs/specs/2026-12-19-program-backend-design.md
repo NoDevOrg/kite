@@ -15,7 +15,7 @@ The steps after this one port the emitter to Kite and require its output to matc
 ## Decisions
 
 1. **Command (user).** `kite emit-program <file.kite>` prints one C file for the whole program, tests included. The typed modes stay as they are.
-2. **Runtime (user).** `runtime/kite.h` and `runtime/kite.c` are handwritten C11 on libc. The runtime's `main` runs the tests and prints the same text and JSON reports as `kite test`. It takes `--json`, `--quiet` and `--max-failures N` and exits with the same status.
+2. **Runtime (user).** `runtime/kite.h` and `runtime/kite.c` are handwritten C11 on libc, with the Clang extensions the generated code uses too. The runtime's `main` runs the tests and prints the same text and JSON reports as `kite test`. It takes `--json`, `--quiet` and `--max-failures N` and exits with the same status.
 3. **Thin emitter (user).** `ProgramCompiler.swift` builds strings over the AST in source order. It never iterates a dictionary. The runtime owns type checks, method dispatch, equality, rendering, sorting, dicts, sets and traps.
 4. **Values (user).** Values are boxed, dynamically typed and reference counted. A list, dict or set changes in place when its reference count is 1.
 5. **Traps (user).** Messages, lines and columns match the interpreter. A trap ends only its own test, through `longjmp`.
@@ -94,10 +94,11 @@ Run on 2026-12-19 on Linux (aarch64) with Swift 6.4.1 and its clang 21.
 |---|---|---|
 | `./check.sh` | exit 0, typed compiler checks included | macOS and other compilers, which CI runs |
 | Reports on `failures.kite` and `limits.kite` | 250 failing tests give the same JSON. The text report of `failures.kite` matches plain, with `--quiet` and with `--max-failures` 0, 3 and 1000 | Anything the spec lists as a difference |
-| Reports on passing files | 32 fixture tests, 9 in `algorithms.kite`, 3 in `rules.kite` | Programs that use an app |
+| Reports on passing files | 33 fixture tests, 9 in `algorithms.kite`, 3 in `rules.kite` | Programs that use an app |
 | `algocheck.py`, 50 cases, seeds 42 and 7 | 1,959 passed and 0 failed for each seed, through both runners | Traps, since every case passes |
 | Sanitizers | no reports on five files, no leaks in three | `limits.kite` |
 | A function with 1,505 slots that never stops calling itself, built with `-O0`, by hand | traps with `this call ran out of stack`, and the next test passes | It is not part of `check.sh` |
+| Random programs, by hand | 3,600 generated functions with nested loops, lambdas, shadowing, early exits and in-place updates gave the same JSON under the sanitizers | The generator was a throwaway script and is not in the repository |
 | Earlier trial solutions, by hand | four files, 49 tests, same JSON | They are not part of `check.sh` |
 
 Each of these was changed once in a copy of the repository. `program-check.sh` exited 1 every time, and 0 on an unchanged copy.
@@ -116,6 +117,12 @@ Each of these was changed once in a copy of the repository. `program-check.sh` e
 | The script expects a refusal one column off | the refusal check |
 
 One check found a bug while this was written. Swift counts a composed `é` and an `e` with a combining accent as one dictionary key, so the emitter gave both literals the same C constant. `failures.kite` has a test for each spelling, and the emitter now looks literals up by their bytes.
+
+The code review found three more, and each has a test now:
+
+- Functions named `low` and `low_value` got the same C name.
+- An enum case named like a builtin hid the builtin. The interpreter does the opposite.
+- A NUL in a String cut off the failure message.
 
 ## Not in this change
 

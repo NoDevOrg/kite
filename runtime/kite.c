@@ -316,8 +316,8 @@ typedef struct {
 
 static Outcome outcome;
 
-// Ends the running test. In `format`, %s is a C string, %k a KStr, %d an int64_t and %v a
-// value printed as source.
+// Ends the running test. In `format`, %s is a C string, %k a KStr, %b a Buffer, %d an int64_t
+// and %v a value printed as source.
 _Noreturn static void trap(int line, int col, const char *format, ...) {
   Buffer message = {0};
   va_list args;
@@ -331,6 +331,11 @@ _Noreturn static void trap(int line, int col, const char *format, ...) {
     case 's': add_text(&message, va_arg(args, const char *)); break;
     case 'd': add_int(&message, va_arg(args, int64_t)); break;
     case 'v': render(&message, va_arg(args, V)); break;
+    case 'b': {
+      const Buffer *b = va_arg(args, const Buffer *);
+      add_bytes(&message, b->bytes, b->size);
+      break;
+    }
     case 'k': {
       const KStr *s = va_arg(args, const KStr *);
       add_bytes(&message, s->bytes, (size_t)s->size);
@@ -797,8 +802,7 @@ static bool read_field(V v, KName *name, V *out, int line, int col) {
       if (i) add_text(&fields, ", ");
       add_text(&fields, type->fields[i]->text);
     }
-    add_bytes(&fields, "", 1);
-    trap(line, col, "%s has no field '%s'; its fields are %s", type->name, name->text, fields.bytes);
+    trap(line, col, "%s has no field '%s'; its fields are %b", type->name, name->text, &fields);
   }
   bool count = strcmp(name->text, "count") == 0;
   if ((v.kind == K_DICT || v.kind == K_SET) && count) {
@@ -1483,8 +1487,7 @@ void k_expect_equal(V *s, KStr *source, int line, int col) {
   if (!equal(s[0], s[1])) {
     Buffer diff = {0};
     add_diff(&diff, s[1], s[0]);
-    add_bytes(&diff, "", 1);
-    trap(line, col, "expect %k failed\n%s", source, diff.bytes);
+    trap(line, col, "expect %k failed\n%b", source, &diff);
   }
   k_clear(s, 0, 2);
 }
@@ -1506,11 +1509,10 @@ void k_expect_true(V *s, KStr *source, int line, int col) {
 _Noreturn void k_expect_value(V *s, KStr *source, int line, int col) {
   Buffer value = {0};
   pretty(&value, s[0], 2, 2, 80);
-  add_bytes(&value, "", 1);
   trap(line, col,
-       "expect %k has nothing to compare with. Its value is\n  %s"
+       "expect %k has nothing to compare with. Its value is\n  %b"
        "\nadd == and the value you expect, or run kite test --record to write this one into the file",
-       source, value.bytes);
+       source, &value);
 }
 
 // MARK: Reports

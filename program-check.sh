@@ -28,6 +28,8 @@ build() {
   "$kite" emit-program "$1.kite" > "$1.c"
   clang "${cflags[@]}" -O2 "$1.c" "$root/runtime/kite.c" -o "$1"
 }
+# Failures that print a NUL. The file is made here because git would call it binary.
+printf 'test "diff" { expect "a\0b" == "c" }\ntest "bare" { expect "a\0b" }\n' > nul.kite
 passing=(programs cycles algorithms rules)
 tests() { grep -c '^test ' "$1.kite"; }
 
@@ -53,7 +55,7 @@ counts() {
     "$1--json.actual" >/dev/null || fail "$1 should have $2 passed and $3 failed"
 }
 
-for name in failures limits "${passing[@]}"; do start build "$name"; done
+for name in failures limits nul "${passing[@]}"; do start build "$name"; done
 join
 
 for flags in "--json" "" "--quiet" "--max-failures 0" "--max-failures 3" "--max-failures 1000"; do
@@ -62,6 +64,7 @@ done
 join
 # The interpreter needs a bigger budget than its default to reach these limits.
 INTERPRETER="--max-memory 8000 --max-steps 100000000" start same limits --json
+start same nul --json
 for name in "${passing[@]}"; do
   start same "$name" --json
   start same "$name" ""
@@ -69,6 +72,7 @@ done
 join
 counts failures 0 "$(tests failures)"
 counts limits 0 "$(tests limits)"
+counts nul 0 2
 for name in "${passing[@]}"; do counts "$name" "$(tests "$name")" 0; done
 echo "program-check: $(($(tests failures) + $(tests limits))) failing tests report the same messages and places"
 echo "program-check: $(($(tests programs) + $(tests cycles))) fixture tests, $(tests algorithms) of algorithms.kite and $(tests rules) of rules.kite pass in both"

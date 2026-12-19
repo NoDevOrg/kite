@@ -351,6 +351,11 @@ fn from(start: Int) -> Int {
   http
 }
 
+// A builtin wins over a case with its name.
+enum Extreme { min }
+fn low() -> Int { min(1, 2) }
+fn low_value() -> Int { 2 }
+
 fn evaluate(e: Expression) -> Int {
   match e {
     num(n) -> n
@@ -430,6 +435,10 @@ test "? leaves an expression half done" {
   expect checked("x") == err("bad: x")
   expect checked("-4") == err("negative")
   expect [some(1), none].map(o -> { some(o? + 1) }) == [some(2), none]
+}
+
+test "names" {
+  expect low() + low_value() == 3
 }
 
 test "if let" {
