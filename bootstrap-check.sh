@@ -167,7 +167,42 @@ emitted_sanitized() {
   group emitcheck "emitter with sanitizers" ./driver.sanitized typed 10 101
   group emitcheck "emitter with sanitizers" ./driver.sanitized edits 300 2
 }
+# The compiler compiles itself. The Swift emitter makes the C for the first driver, and that driver makes
+# the C for the second one. All the C has to be the same. It holds the path of the source, so each step
+# gets the same path.
+fixed_point() {
+  ./driver emit-program compiler.kite > second.c || fail "the driver doesn't emit the compiler"
+  cmp compiler.gen.c second.c || fail "the Kite emitter's C for the compiler isn't the Swift emitter's"
+  build second -DKITE_NO_MAIN second.c "$root/compiler/main.c" || fail "the Kite emitter's C doesn't build"
+  ./second emit-program compiler.kite > third.c || fail "the driver that the compiler built doesn't emit it"
+  cmp second.c third.c || fail "the compiler changes when it compiles itself"
+  echo "bootstrap-check: the compiler compiles itself to the same $(wc -c < third.c | tr -d ' ') bytes of C, from the Swift emitter, from the driver built with that C, and from the driver built with its own"
+}
+# The examples, compiled by the Kite emitter, report what the interpreter does. One test in language.kite
+# needs a step budget, which compiled programs don't have, so its lines are left blank.
+example() {
+  local name="$1" count="$2"
+  sed '/^test "a runaway update/,/^}/s/.*//' "$root/examples/$name.kite" > "$name.kite"
+  ./driver emit-program "$name.kite" > "$name.c" || fail "the driver doesn't emit $name.kite"
+  build "$name" "$name.c" || fail "the Kite emitter's C for $name.kite doesn't build"
+  "$kite" test "$name.kite" --json > "$name.interpreted.json" || fail "$name.kite fails in the interpreter"
+  "./$name" --json > "$name.compiled.json" || fail "$name.kite fails when compiled"
+  diff <(untimed "$name.interpreted.json") <(untimed "$name.compiled.json") || fail "the two reports on $name.kite differ"
+  jq -e --argjson n "$count" '.passed == $n and .failed == 0 and .snapshots_written == 0' "$name.compiled.json" >/dev/null ||
+    fail "$name.kite should have $count tests"
+}
+# The same numbers as in check.sh, less the runaway test.
+examples() {
+  example algorithms 9
+  example effects 5
+  example language 8
+  example rules 3
+  example todos 3
+  echo "bootstrap-check: 28 tests in the five examples give the same report from the Kite emitter's C and in the interpreter"
+}
 # Side by side, because many groups don't keep every core busy.
+start fixed_point
+start examples
 start plain
 start sanitized
 start emitted

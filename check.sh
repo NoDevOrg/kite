@@ -1,10 +1,18 @@
 #!/usr/bin/env bash
+# Builds kite and runs every check. CI runs the two halves as separate jobs: `./check.sh bootstrap` checks
+# the compiler that is written in Kite, and `./check.sh programs` everything else.
 set -euo pipefail
 cd "$(dirname "$0")"
+part="${1:-all}"
+case "$#:$part" in
+  0:all | 1:bootstrap | 1:programs) ;;
+  *) echo "usage: ./check.sh [bootstrap|programs]" >&2; exit 2 ;;
+esac
 # Put the tools pinned in mise.toml on PATH. The script changes directory later.
 eval "$(mise env -s bash)"
 
 swift build -c release
+if [ "$part" = bootstrap ]; then exec ./bootstrap-check.sh; fi
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 
@@ -33,6 +41,10 @@ check todos 3
 ./arithmetic-check.sh
 ./fold-check.sh
 ./rules-check.sh
+if [ "$part" = programs ]; then
+  ./program-check.sh
+  exit
+fi
 # The two long ones run side by side, because neither keeps every core busy. Each has its own scratch
 # folder, and both finish even if one fails.
 ./program-check.sh &
