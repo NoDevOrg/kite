@@ -134,8 +134,6 @@ static int test(int argc, char **argv, double started) {
   if (status == K_TRAPPED) {
     fwrite(result.bytes, 1, result.size, stderr);
     fputs("\n", stderr);
-  } else if (result.size == 0) {
-    fprintf(stderr, "kite: %s uses an app core, and testing that needs the kite that is built with Swift for now, see README.md\n", path);
   } else {
     double elapsed = milliseconds() - started;
     size_t head = json ? strlen(result.bytes) : result.size;
@@ -147,10 +145,9 @@ static int test(int argc, char **argv, double started) {
       printf("%.2f ms\n", elapsed);
     }
   }
-  bool refuses = status != K_TRAPPED && result.size == 0;
   free(result.bytes);
   if (fflush(stdout) || ferror(stdout) || status == K_TRAPPED) return 3;
-  return refuses ? 2 : status == K_RETURNED ? 0 : 1;
+  return status == K_RETURNED ? 0 : 1;
 }
 
 int main(int argc, char **argv) {
