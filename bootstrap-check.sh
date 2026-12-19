@@ -21,12 +21,13 @@ parts=(lexer parser checker emitter)
 sources=()
 for part in "${parts[@]}"; do
   sources+=("$root/compiler/$part.kite")
-  cat "compiler/$part.kite" >> "$work/compiler.kite"
-  cp "$work/compiler.kite" "$work/up-to-$part.kite"
+  cat "${sources[@]}" > "$work/up-to-$part.kite"
 done
+seed/join.sh "$work"
 cd "$work"
 
 fail() { echo "bootstrap-check: $*" >&2; exit 1; }
+cmp compiler.kite "up-to-$part.kite" || fail "seed/join.sh joins other parts, or in another order"
 
 # Independent steps run side by side. `join` waits for all of them and fails if any did.
 jobs=()
@@ -69,6 +70,12 @@ done
 
 "$kite" emit-program calls.kite > calls.gen.c
 "$kite" emit-program compiler.kite > compiler.gen.c
+# seed-check.sh compares the seed with what the kite built from it prints.
+if [ "$half" != front ]; then
+  cmp "$root/seed/compiler.c" compiler.gen.c ||
+    fail "seed/compiler.c isn't the C that the Swift kite prints for compiler/. Run ./seed/update.sh and commit the seed. If that changes nothing, ProgramCompiler.swift and compiler/emitter.kite print different C"
+  echo "bootstrap-check: the Swift kite prints the committed seed, $(cksum < compiler.gen.c | awk '{ print $2 " bytes, cksum " $1 }')"
+fi
 start build calls -DKITE_NO_MAIN calls.gen.c calls.c
 start sanitize calls.sanitized -DKITE_NO_MAIN calls.gen.c calls.c
 start build tests compiler.gen.c

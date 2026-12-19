@@ -1,7 +1,6 @@
-// Runs the parts of the compiler that are written in Kite. `<driver> dump-tokens <file>`,
-// `<driver> dump-ast <file>`, `<driver> check <file> [--json]` and `<driver> emit-program <file>` have
-// the output and exit status of the `kite` command. Build it with the C that `kite emit-program` prints
-// for the joined parts, and with runtime/kite.c, compiled with -DKITE_NO_MAIN.
+// The `kite` that is written in Kite. `dump-tokens <file>`, `dump-ast <file>`, `check <file> [--json]` and
+// `emit-program <file>` have the output and exit status of the Swift-built kite. build.sh compiles this
+// with seed/compiler.c, the C for the parts in this folder, and with runtime/kite.c.
 #define _POSIX_C_SOURCE 200809L  // for clock_gettime
 #include <stdio.h>
 #include <stdlib.h>
@@ -25,6 +24,7 @@ static const struct {
   {"emit-program", NULL, &kv_dump_program, NULL, false, true},
 };
 enum { COMMANDS = sizeof commands / sizeof *commands };
+static const char *const swift_only[] = {"test", "watch", "emit-c", "emit-header", "emit-swift", "emit-ts"};
 
 // Reads a whole file into memory that the caller frees. Returns false if it can't.
 static bool read_file(const char *path, KText *text) {
@@ -58,6 +58,12 @@ static double milliseconds(void) {
 
 int main(int argc, char **argv) {
   double started = milliseconds();
+  for (size_t j = 0; argc > 1 && j < sizeof swift_only / sizeof *swift_only; j++) {
+    if (strcmp(argv[1], swift_only[j]) == 0) {
+      fprintf(stderr, "kite: %s needs the kite that is built with Swift for now, see README.md\n", argv[1]);
+      return 2;
+    }
+  }
   const char *flag = argc == 4 ? argv[3] : NULL;
   int i = 0;
   while (i < COMMANDS && (argc < 3 || argc > 4 || strcmp(argv[1], commands[i].name) != 0 ||
