@@ -57,7 +57,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v2
       - run: swift --version
-      - run: ./check.sh interpreter interpreter-sanitized interpreter-files-1 interpreter-files-2 interpreter-files-3
+      - run: ./check.sh interpreter interpreter-sanitized interpreter-files-1 interpreter-files-2 interpreter-files-3 interpreter-files-4
 
   macos-host:
     name: macOS test host
@@ -68,6 +68,16 @@ jobs:
       - uses: jdx/mise-action@v2
       - run: swift --version
       - run: ./check.sh host host-sanitized
+
+  macos-record:
+    name: macOS record with sanitizers
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v2
+      - run: swift --version
+      - run: ./check.sh record-sanitized-1 record-sanitized-2
 
   linux:
     name: Linux
@@ -100,12 +110,16 @@ jobs:
           - checker-sanitized
           - emitter
           - emitter-sanitized
-          - interpreter interpreter-files-3
+          - interpreter
           - interpreter-files-1
           - interpreter-files-2
+          - interpreter-files-3
+          - interpreter-files-4
           - interpreter-sanitized
           - host
           - host-sanitized
+          - record-sanitized-1
+          - record-sanitized-2
     steps:
       - uses: actions/checkout@v4
       - run: apt-get update && apt-get install -y --no-install-recommends curl ca-certificates xz-utils python3

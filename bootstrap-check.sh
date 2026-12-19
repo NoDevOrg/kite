@@ -2,17 +2,19 @@
 # Compiles the parts of the compiler that are written in Kite, and compares each with its Swift
 # counterpart. Also checks the calls from C that their drivers make.
 #
-# usage: ./bootstrap-check.sh [<part>|<part>-sanitized|interpreter-files-1|interpreter-files-2|interpreter-files-3]...
+# usage: ./bootstrap-check.sh [<part>|<part>-sanitized|interpreter-files-{1,2,3,4}|record-sanitized-{1,2}]...
 #
 # <part> is lexer, parser, checker, emitter, interpreter or host. `host` is the interpreter on app cores, --record
 # and watch. It runs what it is given, or everything. Every run starts with the steps that they share.
-# `interpreter` leaves out the three that compare whole files, because those are long. Each of the three has its
-# own share of the sets of flags.
+# Two comparisons are long, so they are split. `interpreter-files-1` to `-4` compare whole files, each with its
+# share of the sets of flags. `record-sanitized-1` and `-2` have what `host-sanitized` leaves out, --record
+# with the sanitizers, each on its share of the files.
 set -euo pipefail
 cd "$(dirname "$0")"
 groups=(lexer parser checker emitter interpreter host)
 groups+=(lexer-sanitized parser-sanitized checker-sanitized emitter-sanitized interpreter-sanitized host-sanitized)
-groups+=(interpreter-files-1 interpreter-files-2 interpreter-files-3)
+groups+=(interpreter-files-1 interpreter-files-2 interpreter-files-3 interpreter-files-4)
+groups+=(record-sanitized-1 record-sanitized-2)
 if [ "$#" = 0 ]; then set -- "${groups[@]}"; fi
 for chosen in "$@"; do
   case " ${groups[*]} " in
@@ -218,15 +220,19 @@ hosted() {
   group testcheck "test host" ./driver random 6 60 1
   group watchcheck "test host" ./driver
 }
-interpreted_files() { group testcheck "interpreter" ./driver files "$files" compiler.kite "$1" 3; }
+interpreted_files() { group testcheck "interpreter" ./driver files "$files" compiler.kite "$1" 4; }
 interpreted_sanitized() {
   local name
   for name in fixtures errors steps names; do group testcheck "interpreter with sanitizers (leaks=$leaks)" ./driver.sanitized "$name"; done
 }
 hosted_sanitized() {
   local name
-  for name in rollback updates record writes; do group testcheck "test host with sanitizers (leaks=$leaks)" ./driver.sanitized "$name"; done
+  for name in rollback updates writes; do group testcheck "test host with sanitizers (leaks=$leaks)" ./driver.sanitized "$name"; done
   group testcheck "test host with sanitizers (leaks=$leaks)" ./driver.sanitized random 2 60 101
+}
+# One run of limits.kite takes over a minute here, and it has nothing to record.
+recorded_sanitized() {
+  group testcheck "test host with sanitizers (leaks=$leaks), share $1 of 2" ./driver.sanitized record "$1" 2 fixtures/limits.kite
 }
 # The compiler compiles itself. The Swift emitter makes the C for the first driver, and that driver makes
 # the C for the second one. All the C has to be the same. It holds the path of the source, so each step
@@ -277,8 +283,11 @@ if wants emitter-sanitized; then start emitted_sanitized; fi
 if wants interpreter-sanitized; then start interpreted_sanitized; fi
 if wants host; then start hosted; fi
 if wants host-sanitized; then start hosted_sanitized; fi
-for share in 1 2 3; do
+for share in 1 2 3 4; do
   if wants "interpreter-files-$share"; then start interpreted_files "$share"; fi
+done
+for share in 1 2; do
+  if wants "record-sanitized-$share"; then start recorded_sanitized "$share"; fi
 done
 if wants interpreter; then
   start interpreted

@@ -3,7 +3,8 @@ compiler/main.c with the compiled parts of the compiler. Only the time is left o
 
 usage: python3 tools/testcheck.py <driver> files <count> <joined compiler> <share> <shares>
        python3 tools/testcheck.py <driver> errors|coverage|steps|limits|memory|names|growth|fixtures
-       python3 tools/testcheck.py <driver> rollback|updates|record|writes
+       python3 tools/testcheck.py <driver> rollback|updates|writes
+       python3 tools/testcheck.py <driver> record [<share> <shares> <a file to go without>]
        python3 tools/testcheck.py <driver> random <programs> <functions> <first seed>
        python3 tools/testcheck.py <driver> interpreter <part of the compiler>...
 
@@ -262,34 +263,44 @@ class Recording:
         return [swift for swift, _ in results]
 
 
-def record(driver):
+# Their tests take most of the time, so the shares of `record` get them in turn.
+LONG = ["fixtures/limits.kite", "trials/closure-leak.kite", "trials/2026-12-08-fresh-agent/algorithms/solutions.kite", "fixtures/failures.kite", "fixtures/programs.kite"]
+
+
+def record(driver, share=1, shares=1, without=None):
+    """Records every file of one share. The shares have all of them between them, but the one to go without."""
     recording = Recording(driver)
     given = {name: source.encode() for name, source, _, _, _ in RECORDED}
     given.update({f"wrapped {i}": source.encode() for i, source in enumerate(WRAPPED)})
     given.update({name: read(name) for name in tracked() if not name.endswith("app-limits.kite")})
     given.update({f"rollback {i}": source.encode() for i, (source, _) in enumerate(rollback_cases())})
     given["bytes that aren't text"] = b'// \xff\xfe\ntest "a" { expect 1 }\n'
-    results = dict(zip(given, recording.all([(name, source, ()) for name, source in given.items()])))
-    for name, _, wanted, count, fails in RECORDED:
+    chosen = [name for name in LONG + [name for name in given if name not in LONG] if name != without]
+    chosen = chosen[int(share) - 1::int(shares)]
+    total, given = len(given), {name: given[name] for name in chosen}
+    pinned = [case for case in RECORDED if case[0] in given]
+    # In JSON too, and with budgets that end some tests.
+    flagged = [(name, source, flags) for name, source in given.items() for flags in (("--json",), ("--quiet", "--max-steps", "40"), ("--max-items", "2", "--json"))]
+    first = recording.all([(name, source, ()) for name, source in given.items()] + flagged)
+    results = dict(zip(given, first))
+    for name, _, wanted, count, fails in pinned:
         after, report, _, status = results[name]
         wrote = re.findall(r"^wrote (\d+) snapshot\(s\) into .*\.kite$", report, re.M)
         if (after.decode(), wrote, status) != (wanted, [str(count)] if count else [], int(fails)):
             sys.exit(f"{name}: --record wrote {wrote}, exited with {status} and left\n{after.decode()}\nand not {count}, and\n{wanted}\n{report}")
-    # The same in JSON, and with budgets that end some tests.
-    again = [(f"{name}, recorded", after, ()) for name, (after, _, _, _) in results.items()]
-    flagged = [(name, source, flags) for name, source in given.items() for flags in (("--json",), ("--quiet", "--max-steps", "40"), ("--max-items", "2", "--json"))]
-    both = recording.all(again + flagged)
-    for (name, source, _), (after, report, _, _) in zip(again, both):
+    # A file that stayed as it was would only run the same again.
+    again = [(f"{name}, recorded", after, ()) for name, (after, _, _, _) in results.items() if after != given[name]]
+    for (name, source, _), (after, report, _, _) in zip(again, recording.all(again)):
         # An `expect` inside another one can only be written after it.
         if (after != source or "wrote" in report) and not name.startswith("inside another"):
             sys.exit(f"{name}: a second --record wrote again\n{report}")
-    for (name, source, flags), (after, report, _, _) in zip(flagged, both[len(again):]):
+    for (name, source, flags), (after, report, _, _) in zip(flagged, first[len(given):]):
         if "--json" in flags and (after != source) != bool(re.search(r'"snapshots_written" : [1-9]', report)):
             sys.exit(f"{name} {flags} changed the file or not, and says\n{report}")
     changed = sum(after != given[name] for name, (after, _, _, _) in results.items())
     return (
-        f"--record leaves the same bytes, report and status for {len(given)} files, {changed} of them changed and {len(RECORDED)} pinned, "
-        f"writes nothing the second time, and does the same in {len(flagged)} runs with other flags")
+        f"--record leaves the same bytes, report and status for {len(given)} of {total} files, {changed} of them changed and {len(pinned)} pinned, "
+        f"writes nothing the second time into those, and does the same in {len(flagged)} runs with other flags")
 
 
 def writes(driver):

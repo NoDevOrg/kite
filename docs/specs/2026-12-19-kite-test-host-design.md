@@ -185,7 +185,7 @@ The sentences about app cores, `--record`, `--max-update-steps` and `watch` go a
 
 ## Checked
 
-On Linux arm64 with 20 cores. CI has its own section below.
+On Linux arm64 with 20 cores. "CI" below has the jobs.
 
 **Speed.** The median time that `kite test` reports, of 41 runs or of 5 for the three longest, one at a time. The seed's build is `./build.sh` with GCC 13.
 
@@ -228,12 +228,27 @@ The interpreter was 1.7 to 4 times as slow as Swift's before this change, so not
 
 **What the checks don't cover.** A full disk is stood in for by a limit on the size of files. Nobody pulled the plug after a `rename`. Access lists, hard links and files of another owner are untested. `watch` runs on the local file systems of the machines, not on a network one. The width at which a value with characters of several code points wraps differs from Swift's, as allowed, and isn't compared.
 
+## CI
+
+The new parts are `host`, `host-sanitized`, `record-sanitized-1` and `record-sanitized-2`. The comparison of whole files has 14 sets of flags and not 11, so it is in four parts and not three. Linux has 16 jobs for the compiler in Kite, and macOS has five for everything.
+
+GitHub started no job for pull request 13 at commit `0ec6b7d`, because of the billing of the account. So there are no times from its machines, and nothing here ran on macOS. These Linux jobs ran in the same containers on Linux arm64, as root, from a clean clone:
+
+- `./seed-check.sh --no-swift` in `debian:13` with GCC and with Clang. Both found no Swift, and ran `kite test` on app cores, `--record` and `watch`.
+- `./check.sh` with `programs`, and with each of the parts that are new or changed, in `swift:6.2`.
+
+To see which jobs would pass 7 minutes, each ran on four cores of one kind, next to `emitter-sanitized`. That job takes 158 s there and took 339 s on GitHub. `host-sanitized` with all of `--record` took 367 s, which is why it is split. The longest now are `record-sanitized-1` with 178 s and `interpreter-sanitized` with 175 s, so about 6m20s on GitHub by that measure. It is an estimate from one job.
+
+`record-sanitized` leaves out `fixtures/limits.kite`. One run of it takes over a minute with the sanitizers, and it has nothing to record. `host` records it without them.
+
 ## Code review
 
 gpt-6.2-sol reviewed the change in two rounds with `sol-loop`, and approved it in the second.
 
 - The memory count left out the lists that hold the apps, so a test that started apps without end never reached its budget. Fixed, with a test.
 - In `watchcheck.py`, the long run could end just before the file is saved, and then a `watch` that misses changes during a run could pass. Not changed. The save has most of a second to land in, the gap is milliseconds, and the script failed on the Swift build before its fix.
+
+The split of the checks into more parts came after the review.
 
 ## Found and not fixed
 
