@@ -1121,9 +1121,11 @@ def random_edits(driver, count, seed):
     count, rng = int(count), random.Random(int(seed))
     with ThreadPoolExecutor(os.cpu_count()) as pool:
         sources = list(pool.map(Source, tracked()))
+        # A large file takes many times as long to check as a small one, so the small ones come up more often.
+        weights = [1 / (len(source.data) + 2000) for source in sources]
         names, jobs = [], []
         while len(jobs) < count:
-            source = rng.choice(sources)
+            [source] = rng.choices(sources, weights)
             changed = edit(source, rng)
             if changed is not None and changed != source.data:
                 names.append(f"edit {len(jobs)} of seed {seed}, of {source.name}")

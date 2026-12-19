@@ -33,5 +33,13 @@ check todos 3
 ./arithmetic-check.sh
 ./fold-check.sh
 ./rules-check.sh
-./program-check.sh
-./bootstrap-check.sh
+# The two long ones run side by side, because neither keeps every core busy. Each has its own scratch
+# folder, and both finish even if one fails.
+./program-check.sh &
+program=$!
+./bootstrap-check.sh &
+bootstrap=$!
+status=0
+wait "$program" || { echo "check: program-check.sh failed" >&2; status=1; }
+wait "$bootstrap" || { echo "check: bootstrap-check.sh failed" >&2; status=1; }
+exit "$status"

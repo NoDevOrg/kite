@@ -107,37 +107,44 @@ group() {
   line=$(python3 "$root/tools/$tool.py" "$@") || { echo "$line" >&2; fail "$tool.py ${*:2} fails"; }
   echo "bootstrap-check: $label, $line"
 }
-group lexcheck "lexer" ./driver files "$files"
-group lexcheck "lexer" ./driver errors
-group lexcheck "lexer" ./driver edges
-group lexcheck "lexer" ./driver limits
-group lexcheck "lexer with sanitizers" ./driver.sanitized files "$files"
-group lexcheck "lexer with sanitizers" ./driver.sanitized errors
-group lexcheck "lexer with sanitizers" ./driver.sanitized random 400 1
-group parsecheck "parser" ./driver files "$files" compiler.kite
-group parsecheck "parser" ./driver errors
-group parsecheck "parser" ./driver edges
-group parsecheck "parser" ./driver nesting
-group parsecheck "parser" ./driver limits
-group parsecheck "parser" ./driver random 3000 1
-group parsecheck "parser with sanitizers" ./driver.sanitized files "$files" compiler.kite
-group parsecheck "parser with sanitizers" ./driver.sanitized errors
-group parsecheck "parser with sanitizers" ./driver.sanitized edges
-group parsecheck "parser with sanitizers" ./driver.sanitized random 2000 2
-group diagcheck "checker" ./driver ties
-group diagcheck "checker" ./driver files "$files" compiler.kite
-group diagcheck "checker" ./driver errors
-group diagcheck "checker" ./driver json
-group diagcheck "checker" ./driver matches 5000 1
-group diagcheck "checker" ./driver nesting
-group diagcheck "checker" ./driver limits
-group diagcheck "checker" ./driver random 2000 1
-group diagcheck "checker" ./driver tokens 3000 1
-group diagcheck "checker with sanitizers" ./driver.sanitized files "$files" compiler.kite
-group diagcheck "checker with sanitizers" ./driver.sanitized errors
-group diagcheck "checker with sanitizers" ./driver.sanitized json
-group diagcheck "checker with sanitizers" ./driver.sanitized matches 2000 2
-group diagcheck "checker with sanitizers" ./driver.sanitized random 500 2
+plain() {
+  group lexcheck "lexer" ./driver files "$files"
+  group lexcheck "lexer" ./driver errors
+  group lexcheck "lexer" ./driver edges
+  group lexcheck "lexer" ./driver limits
+  group parsecheck "parser" ./driver files "$files" compiler.kite
+  group parsecheck "parser" ./driver errors
+  group parsecheck "parser" ./driver edges
+  group parsecheck "parser" ./driver nesting
+  group parsecheck "parser" ./driver limits
+  group parsecheck "parser" ./driver random 3000 1
+  group diagcheck "checker" ./driver ties
+  group diagcheck "checker" ./driver files "$files" compiler.kite
+  group diagcheck "checker" ./driver errors
+  group diagcheck "checker" ./driver json
+  group diagcheck "checker" ./driver matches 5000 1
+  group diagcheck "checker" ./driver nesting
+  group diagcheck "checker" ./driver limits
+  group diagcheck "checker" ./driver random 2000 1
+  group diagcheck "checker" ./driver tokens 3000 1
+}
+sanitized() {
+  group lexcheck "lexer with sanitizers" ./driver.sanitized files "$files"
+  group lexcheck "lexer with sanitizers" ./driver.sanitized errors
+  group lexcheck "lexer with sanitizers" ./driver.sanitized random 400 1
+  group parsecheck "parser with sanitizers" ./driver.sanitized files "$files" compiler.kite
+  group parsecheck "parser with sanitizers" ./driver.sanitized errors
+  group parsecheck "parser with sanitizers" ./driver.sanitized edges
+  group parsecheck "parser with sanitizers" ./driver.sanitized random 2000 2
+  group diagcheck "checker with sanitizers" ./driver.sanitized files "$files" compiler.kite
+  group diagcheck "checker with sanitizers" ./driver.sanitized errors
+  group diagcheck "checker with sanitizers" ./driver.sanitized json
+  group diagcheck "checker with sanitizers" ./driver.sanitized matches 2000 2
+  group diagcheck "checker with sanitizers" ./driver.sanitized random 500 2
+}
+# Side by side, because many groups don't keep every core busy.
+start plain
+start sanitized
 start group lexcheck "lexer" "$root/compiler/lexer.kite" interpreter "$files"
 start group parsecheck "parser" "$root/compiler/lexer.kite" interpreter "$root/compiler/parser.kite" "$files"
 start group diagcheck "checker" "$root/compiler/lexer.kite" interpreter "$root/compiler/parser.kite" "$root/compiler/checker.kite" "$files"

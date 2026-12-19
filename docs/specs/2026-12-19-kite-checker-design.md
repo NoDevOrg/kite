@@ -150,7 +150,7 @@ Run on 2026-12-19 on Linux (aarch64, 20 cores) with Swift 6.4.1 and its clang 21
 | Nesting | 17 constructs, 11 chains and 4 wide inputs print the same | |
 | Limits | 90,000 errors give the same JSON, and 30 MB of it traps with status 3 | |
 | Random edits of programs, seed 1 in the script | 2,000 agree | |
-| Random edits of programs, seed 11, by hand | 40,000 agree. 20,966 have several errors, 7,156 have none and 783 don't parse | Programs unlike the repository's |
+| Random edits of programs, seed 11, by hand | 40,000 agree. 19,534 have several errors, 7,850 have none and 518 don't parse | Programs unlike the repository's |
 | Random edits of tokens, seed 11, by hand | the 12,601 of 100,000 that parse agree | |
 | Sanitizers, in the script | files, errors, JSON, 2,000 sets and 500 edits, with leak detection on Linux | The trap over the item limit |
 | Sanitizers, by hand | 50,000 sets, 10,000 edits of programs, 20,000 edits of tokens and the nesting group | |
@@ -161,19 +161,19 @@ The programs among the 40,000 that had each diagnostic, a `~` for one with a sug
 
 | Diagnostic | Programs | Diagnostic | Programs | Diagnostic | Programs |
 |---|---|---|---|---|---|
-| 1 type twice | 211 | 9, 13 unknown name | 13,328 | 16 unknown type ~ | 590 |
-| 2 enum twice | 96 | 9, 13 unknown name ~ | 17,078 | 17 arm for everything | 3,374 |
-| 3 case twice | 427 | 10 `for` pattern | 654 | 17 arm for everything ~ | 299 |
-| 4 function twice | 1,982 | 11 `break` | 261 | 18 missing case | 6,496 |
-| 5 case as a variable | 2,822 | 12 `return` | 225 | 19 `if let` | 288 |
-| 6 `let` pattern | 1,392 | 14 missing field | 1,596 | 20 `?` | 173 |
-| 6 `var` pattern | 593 | 15 extra field | 390 | 21 number of values | 1,116 |
-| 7 outer `var` | 691 | 15 extra field ~ | 1,192 | 22 unknown case | 2,070 |
-| 8 not a `var` | 1,305 | 16 unknown type | 5,525 | 22 unknown case ~ | 3,135 |
+| 1 type twice | 218 | 9, 13 unknown name | 11,658 | 16 unknown type ~ | 554 |
+| 2 enum twice | 102 | 9, 13 unknown name ~ | 17,185 | 17 arm for everything | 926 |
+| 3 case twice | 392 | 10 `for` pattern | 787 | 17 arm for everything ~ | 277 |
+| 4 function twice | 1,779 | 11 `break` | 289 | 18 missing case | 4,588 |
+| 5 case as a variable | 3,088 | 12 `return` | 212 | 19 `if let` | 288 |
+| 6 `let` pattern | 1,354 | 14 missing field | 1,511 | 20 `?` | 172 |
+| 6 `var` pattern | 789 | 15 extra field | 387 | 21 number of values | 949 |
+| 7 outer `var` | 609 | 15 extra field ~ | 1,100 | 22 unknown case | 883 |
+| 8 not a `var` | 1,550 | 16 unknown type | 2,808 | 22 unknown case ~ | 1,661 |
 
-`bootstrap-check.sh` takes 59 seconds on this machine, and took 30 before. `./check.sh` takes 98, and took 80. The compiled checker checks the joined sources in 42 ms, and `kite check` in 16.
+`./check.sh` takes 44 seconds on this machine, and took 80 before the checker. The compiled checker checks the joined sources in 42 ms, and `kite check` in 16.
 
-Each of these was changed once in a copy of the repository. `bootstrap-check.sh` exited 1 every time, and 0 on an unchanged copy. Each changed program compiled. The script stops at the first failure, so the groups also ran one by one.
+Each of these was changed once in a copy of the repository. `bootstrap-check.sh` exited 1 every time, and 0 on an unchanged copy. Each changed program compiled. The groups also ran one by one, to see which of them notice. These ran before the change to the time in CI below, so their random edits chose each file equally often.
 
 | Change | What failed |
 |---|---|
@@ -199,6 +199,16 @@ Each of these was changed once in a copy of the repository. `bootstrap-check.sh`
 | The walk calls itself for the left side of an operator | nesting |
 | The cap of the walk is a third | nesting |
 | `Checker.swift` reports from one more place | files, errors, random edits, the interpreter |
+
+### The time in CI
+
+The first run in CI passed, but the Linux job took 12 minutes 11 seconds, over the limit of 10. On a machine held to four cores, `check.sh` took about 250 seconds and left many of them idle. It now takes 154, with every check and every count kept:
+
+- `program-check.sh` and `bootstrap-check.sh` run side by side. So do the plain, the sanitized and the interpreter groups of `bootstrap-check.sh`.
+- `program-check.sh` compiles the runtime once for each set of flags, not once for each program. `randomcheck.py` starts first, because it keeps one core busy for most of a minute.
+- The random edits of programs choose small files more often, because a large one takes many times as long to check. The same 2,000 and 500 edits run, and the 2,000 still reach every diagnostic. Fewer of them are of the large files.
+
+In copies, a failure in each step that now runs in the background made its script exit 1, and a failure in either script made `check.sh` exit 1.
 
 ## Code review
 
