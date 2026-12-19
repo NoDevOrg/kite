@@ -30,7 +30,8 @@ esac
 
 root=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+watching=
+trap '[ -z "$watching" ] || kill "$watching" 2> /dev/null; rm -rf "$work"' EXIT
 trap 'exit 1' HUP INT TERM
 CC=${CC:-cc}
 CFLAGS="-O2 -Wall -Wextra -Werror ${CFLAGS:-}"
@@ -67,7 +68,7 @@ fixed_point() {
 
 # Every .kite file in the checkout. The six with errors continue another file. Change the numbers when you
 # add or remove a file.
-files=32 clean=26 errors=489
+files=32 clean=26 errors=478
 check_files() {
   (cd "$root" && find . \( -name .git -o -name .build -o -name build \) -prune -o -name '*.kite' -type f -print) > files.txt
   seen=0 good=0 bad=0
@@ -118,13 +119,14 @@ checker.kite:2:27: error: unknown name 'nope'; did you mean 'none'?
 2 error(s)" "" "$kite" check checker.kite
   says 1 "" "checker.kite:1:23: error: unknown name 'b'; did you mean 'a'?" "$kite" emit-program checker.kite
   says 1 "" "gone.kite:1:1: error: can't read gone.kite" "$kite" emit-program gone.kite
-  for command in watch emit-c emit-header emit-swift emit-ts; do
+  for command in emit-c emit-header emit-swift emit-ts; do
     says 2 "" "kite: $command needs the kite that is built with Swift for now, see README.md" "$kite" "$command" checker.kite
   done
   says 2 "" "usage: $kite dump-tokens|dump-ast|emit-program <file.kite>
        $kite check <file.kite> [--json]
-       $kite test <file.kite> [--json] [--quiet] [--max-failures N]
-       $(printf '%*s' "${#kite}" "")                  [--max-steps N] [--max-memory MB] [--max-items N]" "$kite"
+       $kite test <file.kite> [--json] [--quiet] [--record] [--max-failures N]
+       $(printf '%*s' "${#kite}" "")                  [--max-steps N] [--max-update-steps N] [--max-memory MB] [--max-items N]
+       $kite watch <file.kite>" "$kite"
   echo "seed-check: $said commands with an error print the message and exit with the status they should"
 }
 
@@ -154,11 +156,11 @@ update-plain 0 1
 update-pair 0 1
 cart 9 0
 search 6 0
-compiler 53 0"
+compiler 55 0"
 # The cksum of all the reports without their times. program-check.sh compares the same reports with the
 # interpreter's. This one says that they don't depend on the C compiler, the C library or the host.
-reports="2014545822 145504"
-number() { sed -n "s/^  \"$2\" : \([0-9]*\),\$/\1/p" "$1.json"; }
+reports="733588005 145504"
+number() { sed -n "s/^  \"$2\" : \([0-9]*\),\$/\1/p" "$1.${3:-json}"; }
 program() {
   "$kite" emit-program "$1.kite" > "$1.c" || fail "kite can't compile $1.kite"
   # shellcheck disable=SC2086
@@ -170,22 +172,121 @@ program() {
   [ "$status" = "$(($3 > 0))" ] || fail "$1.kite exited with $status"
   tested "$1" "$status"
 }
-# The seed's kite interprets the same tests and has to print what the compiled program does. An app core needs
-# the kite that is built with Swift for now, and these are the programs with one.
-apps=" effects language todos apps rollback failures app-failures app-limits app-nul crlf update-arity update-case update-plain update-pair cart search "
+# The seed's kite interprets the same tests and has to print what the compiled program does. Two programs have a
+# test for a step budget, which compiled programs don't have. Their counts and the cksum of their reports are here.
+budgets="language 9 0 3407789353 113
+app-limits 0 1 619867006 500"
 tested() {
   interpreted=0
   "$kite" test "$1.kite" --json > "$1.tested" 2> "$1.err" || interpreted=$?
-  case "$apps" in
-    *" $1 "*)
-      [ "$interpreted" = 2 ] && [ ! -s "$1.tested" ] &&
-        [ "$(cat "$1.err")" = "kite: $1.kite uses an app core, and testing that needs the kite that is built with Swift for now, see README.md" ] ||
-        fail "kite test $1.kite should refuse its app core, but exited with $interpreted: $(cat "$1.err")" ;;
-    *)
-      [ "$interpreted" = "$2" ] && [ ! -s "$1.err" ] || fail "kite test $1.kite exited with $interpreted, not $2: $(cat "$1.err")"
-      grep -v '^  "milliseconds" : ' "$1.json" > "$1.wanted"
-      grep -v '^  "milliseconds" : ' "$1.tested" | cmp "$1.wanted" - || fail "kite test $1.kite and the compiled program print different reports" ;;
-  esac
+  grep -v '^  "milliseconds" : ' "$1.json" > "$1.wanted"
+  grep -v '^  "milliseconds" : ' "$1.tested" > "$1.untimed" || true
+  wanted=$2
+  budget=$(echo "$budgets" | sed -n "s/^$1 //p")
+  if [ -n "$budget" ]; then
+    # shellcheck disable=SC2086
+    set -- "$1" $budget
+    wanted=$(($3 > 0))
+    found="$(number "$1" passed tested) $(number "$1" failed tested) $(cksum < "$1.untimed")"
+    [ "$found" = "$2 $3 $4 $5" ] || fail "kite test $1.kite has the counts and cksum '$found', not '$2 $3 $4 $5'"
+  else
+    cmp "$1.wanted" "$1.untimed" || fail "kite test $1.kite and the compiled program print different reports"
+  fi
+  [ "$interpreted" = "$wanted" ] && [ ! -s "$1.err" ] || fail "kite test $1.kite exited with $interpreted, not $wanted: $(cat "$1.err")"
+}
+# What --record does to a file, byte by byte. The names and places in the report are pinned too.
+record() {
+  mkdir recorded
+  cat > recorded/wanted.kite <<'END'
+// é
+type P { name: String, items: List<Int> }
+enum A { add(Int), got(Int) }
+fn update(s: Int, a: A) -> Next<Int, A> {
+  match a { add(n) -> (s + n).then(http.get("/a", on: got)), got(n) -> s / n }
+}
+test "values" {
+  expect "é \"q\" \\ \n \t" + "" == "é \"q\" \\ \n \t" expect 1 + 1 == 2 expect [some(1), none] == [some(1), none]
+  expect range(0, 3).map(i -> P { name: "long enough to wrap", items: [i] }) == [
+    P { name: "long enough to wrap", items: [0] },
+    P { name: "long enough to wrap", items: [1] },
+    P { name: "long enough to wrap", items: [2] },
+  ]
+}
+test "an app" {
+  let app = start(1)
+  app.send(add(2))
+  expect app.state == 3
+  app.expect_effect(http.get("/a"))
+  app.respond(0)
+  app.expect_failure("division by zero")
+  expect app.state == 3
+}
+test "fails" { for i in [1, 2] { expect i == 1 } }
+END
+  # The last line has no newline at its end.
+  printf 'test "last" { expect 5 == 5 }' >> recorded/wanted.kite
+  sed -e 's/^  expect "\(.*\)" + "" == ".*" expect 1 + 1 == 2 expect \(.*\) == .*/  expect "\1" + "" expect 1 + 1 == 33333 expect \2/' \
+    -e 's/^\(  expect range.*)\) == \[$/\1/' -e '/^    P {/d' -e '/^  \]$/d' -e 's/^\(  expect app.state\) == 3/\1/' \
+    -e 's/expect i == 1 }/expect i }/' -e 's/expect 5 == 5/expect 5 == 4/' recorded/wanted.kite > recorded/a.kite
+  # Some versions of sed add the newline.
+  text=$(cat recorded/a.kite)
+  printf '%s' "$text" > recorded/a.kite
+  cp recorded/a.kite recorded/before.kite
+  : > recorded/older
+  status=0
+  "$kite" test recorded/a.kite > recorded/out || status=$?
+  [ "$status" = 1 ] && cmp recorded/a.kite recorded/before.kite || fail "kite test without --record exited with $status, or changed the file"
+  [ -z "$(find recorded -name a.kite -newer recorded/older)" ] || fail "kite test without --record wrote to the file"
+  status=0
+  "$kite" test recorded/a.kite --record > recorded/out 2> recorded/err || status=$?
+  [ "$status" = 1 ] && [ ! -s recorded/err ] || fail "kite test --record exited with $status: $(cat recorded/out recorded/err)"
+  cmp recorded/a.kite recorded/wanted.kite || fail "kite test --record wrote other text"
+  cat > recorded/report <<'END'
+ok    values
+ok    an app
+ok    last
+FAIL  fails  (recorded/a.kite:20:34)
+      expect i gives different values, and --record can write only one
+        first: 1
+        now:   2
+wrote 8 snapshot(s) into recorded/a.kite
+3 passed, 1 failed
+END
+  sed 's/ in [0-9.]* ms$//' recorded/out | cmp recorded/report - || fail "kite test --record reports: $(cat recorded/out)"
+  "$kite" test recorded/a.kite --record > recorded/out || true
+  cmp recorded/a.kite recorded/wanted.kite || fail "a second kite test --record wrote again"
+  ! grep -q wrote recorded/out || fail "a second kite test --record says that it wrote"
+  [ "$(ls -A recorded | sort | tr '\n' ' ')" = "a.kite before.kite err older out report wanted.kite " ] || fail "kite test --record left a file: $(ls -A recorded)"
+  echo "seed-check: kite test --record writes 8 values into a file, as it should to the byte, and nothing the second time. Without it the file stays"
+}
+# awaits <count> <text>: waits until watch has ended that many reports, and the last one has the text.
+awaits() {
+  waited=0
+  until [ "$(grep -c ' failed in ' watched/out)" -ge "$1" ]; do
+    kill -0 "$watching" 2> /dev/null || fail "kite watch ended by itself"
+    waited=$((waited + 1))
+    [ "$waited" -le 60 ] || fail "kite watch gave no report $1 in 60 s: $(cat watched/out)"
+    sleep 1
+  done
+  [ "$(grep -c ' failed in ' watched/out)" = "$1" ] && tail -n 2 watched/out | grep -q "$2" || fail "report $1 of kite watch should have '$2': $(cat watched/out)"
+}
+watch() {
+  mkdir watched
+  echo 'test "first" { expect 1 == 1 }' > watched/a.kite
+  "$kite" watch watched/a.kite > watched/out 2>&1 &
+  watching=$!
+  awaits 1 '^ok    first$'
+  # An editor's write can show in two steps. A rename can't, so the number of reports is sure.
+  echo 'test "second" { expect 2 }' > watched/b.kite
+  mv watched/b.kite watched/a.kite
+  awaits 2 '^0 passed, 1 failed in '
+  echo 'test "third" { expect 3 == 3 }' > watched/b.kite
+  mv watched/b.kite watched/a.kite
+  awaits 3 '^ok    third$'
+  kill "$watching"
+  wait "$watching" 2> /dev/null || true
+  watching=
+  echo "seed-check: kite watch runs the tests at its start and after each of two changes"
 }
 cp "$root"/fixtures/*.kite "$root"/examples/*.kite "$root"/trials/2026-12-08-fresh-agent/cores-after-docs/*.kite .
 "$root/tools/small-programs.sh" .
@@ -195,14 +296,11 @@ $CC -std=gnu11 $CFLAGS -pthread -I "$root/runtime" -c "$root/runtime/kite.c" -o 
 start fixed_point
 start check_files
 start check_messages
-passed=0 failed=0 names= run=0 ran=0 refused=0
+start record
+passed=0 failed=0 names=
 while read -r name p f; do
   start program "$name" "$p" "$f"
   passed=$((passed + p)) failed=$((failed + f)) names="$names $name"
-  case "$apps" in
-    *" $name "*) refused=$((refused + 1)) ;;
-    *) run=$((run + 1)) ran=$((ran + p + f)) ;;
-  esac
 done <<END
 $programs
 END
@@ -212,8 +310,10 @@ sum=$(for name in $names; do grep -v '^  "milliseconds" : ' "$name.json"; done |
   fail "the cksum of the reports is $sum, not $reports. If program-check.sh passes and you changed a test or a message, change it in seed-check.sh"
 set -- $names
 echo "seed-check: $# programs built with the seed's kite have $passed tests that pass and $failed that fail, as they should, and their reports have the cksum $sum"
-[ "$run $ran $refused" = "8 544 16" ] || fail "kite test ran $ran tests of $run programs and refused $refused, not 544 of 8 and 16"
-echo "seed-check: kite test gives the same reports as $run of those programs, with $ran tests, and refuses the $refused with an app core"
+pinned=$(echo "$budgets" | wc -l | tr -d ' ')
+echo "seed-check: kite test gives the same reports as $(($# - pinned)) of those programs, and its own pinned reports for the $pinned with a test for a step budget"
+# This one runs in the main shell, whose trap stops what it started.
+watch
 
 if command -v python3 > /dev/null; then
   KITE="$kite" ALGO_RUNNER=compiled PYTHONDONTWRITEBYTECODE=1 python3 "$root/tools/algocheck.py" cases.kite 20 42 > cases.txt || { cat cases.txt >&2; fail "algocheck.py fails"; }
