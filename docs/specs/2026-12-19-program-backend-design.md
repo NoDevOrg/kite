@@ -80,11 +80,42 @@ The checker already refuses unknown names, bad assignments, misplaced `break`, `
 
 `program-check.sh` runs from `check.sh` on macOS and Linux.
 
-- It compiles each covered file with `-std=c11 -Wall -Wextra -Werror`, runs it, and compares the JSON and text reports with the interpreter's, dropping only the timing. Covered files are `examples/algorithms.kite`, `examples/rules.kite`, a fixture of tests that pass and a fixture of tests that all fail.
+- It compiles each covered file with `-std=c11 -Wall -Wextra -Werror`, runs it, and compares the JSON and text reports with the interpreter's, dropping only the timing. Covered files are `examples/algorithms.kite`, `examples/rules.kite` and the four files in `fixtures/`. In `programs.kite` and `cycles.kite` every test passes, and in `failures.kite` and `limits.kite` every test fails.
 - It repeats the failing fixture with `--quiet` and with a small `--max-failures` to compare the grouping, and compares the exit status each time.
 - It runs `tools/algocheck.py` against the interpreter and against the compiled binary.
-- It builds with address and undefined behavior sanitizers and runs the algorithms. Where leak detection works it also checks that nothing leaks.
+- It builds with address and undefined behavior sanitizers and compares the reports again, for every covered file except `limits.kite`. The address sanitizer can't follow a `longjmp` out of 100,000 calls. On Linux it also checks that the algorithms, `programs.kite` and `rules.kite` leak nothing. Apple's clang has no leak detection, so macOS prints a line that says it was skipped.
 - It checks that each out of scope construct fails with a location, an empty stdout and status 1.
+
+## Checked
+
+Run on 2026-12-19 on Linux (aarch64) with Swift 6.4.1 and its clang 21.
+
+| Check | Result | What it doesn't cover |
+|---|---|---|
+| `./check.sh` | exit 0, typed compiler checks included | macOS and other compilers, which CI runs |
+| Reports on `failures.kite` and `limits.kite` | 250 failing tests give the same JSON. The text report of `failures.kite` matches plain, with `--quiet` and with `--max-failures` 0, 3 and 1000 | Anything the spec lists as a difference |
+| Reports on passing files | 32 fixture tests, 9 in `algorithms.kite`, 3 in `rules.kite` | Programs that use an app |
+| `algocheck.py`, 50 cases, seeds 42 and 7 | 1,959 passed and 0 failed for each seed, through both runners | Traps, since every case passes |
+| Sanitizers | no reports on five files, no leaks in three | `limits.kite` |
+| A function with 1,505 slots that never stops calling itself, built with `-O0`, by hand | traps with `this call ran out of stack`, and the next test passes | It is not part of `check.sh` |
+| Earlier trial solutions, by hand | four files, 49 tests, same JSON | They are not part of `check.sh` |
+
+Each of these was changed once in a copy of the repository. `program-check.sh` exited 1 every time, and 0 on an unchanged copy.
+
+| Change | What failed |
+|---|---|
+| The runtime says `divide by zero` | the JSON and text diffs of `failures.kite` |
+| `/` returns one too many in the runtime | the diffs of every file that divides, `algorithms.kite` included |
+| `max_profit` adds instead of subtracting | the count of passing tests in `algorithms.kite`. Through the compiled `algocheck.py`, 47 of 1,959 tests failed |
+| The JSON report adds one to every line | the JSON diff |
+| The text report drops a space after `FAIL` | the text diff |
+| The runtime always exits 0 | the exit status comparison |
+| A call doesn't clear its arguments | the leak check |
+| A shared list changes in place | the diff of `programs.kite` |
+| `for` doesn't count its reference to an item | the compiled programs crash |
+| The script expects a refusal one column off | the refusal check |
+
+One check found a bug while this was written. Swift counts a composed `é` and an `e` with a combining accent as one dictionary key, so the emitter gave both literals the same C constant. `failures.kite` has a test for each spelling, and the emitter now looks literals up by their bytes.
 
 ## Not in this change
 

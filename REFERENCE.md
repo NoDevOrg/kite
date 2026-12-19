@@ -9,7 +9,10 @@ Kite is a small language for app logic. A program is one `.kite` file of `type`,
     --record                       # write missing and wrong expected values into the file
     --max-failures N               # show N failures in full, then group the rest (default 20)
     --json                         # every result as JSON, for tools
+./kite emit-program file.kite      # print the program and its tests as C, to compile with runtime/kite.c
 ```
+
+`emit-program` compiles everything on this page except app cores. Compiled programs have no step or memory budget. They count Strings in Unicode code points, and their `lower()` and `is_alnum()` know only ASCII.
 
 ## Syntax rules
 

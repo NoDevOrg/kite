@@ -18,7 +18,8 @@ CI runs the same script on macOS and Linux. A pull request needs both to pass.
 - **Every example runs as a test.** Code shown in [REFERENCE.md](REFERENCE.md) and the README has to pass `kite test` as written. Run it before you commit it.
 - **Keep the counts in step.** `check.sh` holds the number of tests in each example file. Change the count when you add or remove a test.
 - **Read what `--record` wrote.** `kite test --record` fills in missing expected values and replaces wrong ones, so a bug can be recorded as the expected answer. Check the diff before you commit it.
-- **A change to the compiler needs a check on both hosts.** The compiler checks call each compiled function from Swift natively and from Node as WebAssembly. Add your case to the matching script, or add a script and call it from `check.sh`.
+- **A change to the typed compiler needs a check on both hosts.** Its checks call each compiled function from Swift natively and from Node as WebAssembly. Add your case to the matching script, or add a script and call it from `check.sh`.
+- **A message or a built-in lives in two places.** The interpreter and `runtime/kite.c` have to agree. Add a passing test to `fixtures/programs.kite` and one to `fixtures/failures.kite` for each new message.
 - **A change to the language needs a line in the reference.** `REFERENCE.md` is the only page an agent gets, so anything it doesn't say, an agent has to guess.
 - **Leave `trials/` as it is.** Those folders record what an agent was given and what it wrote on that date.
 
