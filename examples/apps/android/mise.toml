@@ -1,0 +1,4 @@
+# Builds the Android app. The Android SDK and NDK come from your own install.
+[tools]
+gradle = "9.9.4"
+java = "temurin-21"
