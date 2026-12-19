@@ -1,21 +1,25 @@
 """Compares `<driver> test` with the Swift `kite test`: stdout, stderr and exit status. The driver is
 compiler/main.c with the compiled parts of the compiler. Only the time is left out.
 
-usage: python3 tools/testcheck.py <driver> files <count> <joined compiler> <refused files> <their other tests> <share> <shares>
-       python3 tools/testcheck.py <driver> errors|coverage|steps|limits|memory|refusals|growth|fixtures
+usage: python3 tools/testcheck.py <driver> files <count> <joined compiler> <share> <shares>
+       python3 tools/testcheck.py <driver> errors|coverage|steps|limits|memory|names|growth|fixtures
+       python3 tools/testcheck.py <driver> rollback|updates|record|writes
        python3 tools/testcheck.py <driver> random <programs> <functions> <first seed>
        python3 tools/testcheck.py <driver> interpreter <part of the compiler>...
 
-`files` runs every .kite file that git tracks, with one share of the sets of flags. `errors`, `steps`, `limits` and `memory` run the
-sources in testcases.py. `fixtures` is a short run for the sanitizers. `random` writes programs with randomcheck.py
-and also compares the report of the compiled program. `interpreter` runs the interpreter in Kite inside the Swift
-one.
+`files` runs every .kite file that git tracks, with one share of the sets of flags. `fixtures` is a short run for
+the sanitizers. `random` writes programs with randomcheck.py, runs them in both builds and compiled, and records
+them. `interpreter` runs the interpreter in Kite inside the Swift one. `growth` and `writes` run the driver alone,
+and the others run sources from testcases.py. Whatever `--record` changes is a copy in a temporary folder.
 """
 
 import json
 import os
 import random
 import re
+import resource
+import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -23,16 +27,17 @@ from concurrent.futures import ThreadPoolExecutor
 
 from lexcheck import KITE, ROOT, calls_in_interpreter, expect_count, first_difference, read, run, tracked
 from randomcheck import Generator
-from testcases import APPS, ERRORS, GROWTH, HEAVY, ITEMS, LIGHT, MEMORY, RECURSION, SETTLED, STEPS, UNREACHABLE
+from testcases import (
+    CORE, ERRORS, ESCAPE, ESCAPED, GROWTH, HEAVY, HOST, ITEMS, LIGHT, MEMORY, RECORDED, RECURSION, ROLLBACKS, SETTLED, SPELLINGS, STEPS,
+    TRAPS, TWO, UNREACHABLE, UPDATES, WRAPPED)
 
 TEXT_TIME = re.compile(rb" in \d+\.\d\d ms\n\Z")
 JSON_TIME = re.compile(rb'^  "milliseconds" : [0-9.e+-]+,$', re.M)
-NEEDS_SWIFT = "needs the kite that is built with Swift for now, see README.md\n"
-USES_APP = "kite: {} uses an app core, and testing that " + NEEDS_SWIFT
 FLAGS = [
     (), ("--json",), ("--quiet",), ("--max-failures", "0"), ("--max-failures", "3", "--json"), ("--max-failures", "2", "--quiet"),
     ("--max-steps", "60"), ("--max-steps", "1000", "--json"), ("--max-items", "5"), ("--max-items", "40", "--json"),
-    ("--max-memory", "1000"),
+    ("--max-memory", "1000"), ("--max-update-steps", "30"), ("--max-update-steps", "100", "--json"),
+    ("--max-update-steps", "0", "--max-steps", "500"),
 ]
 
 
@@ -116,74 +121,27 @@ def failures(out):
     return [text.rstrip("\n") for text in found]
 
 
-def without_apps(source):
-    """The source without the declarations that use app cores, and then without those that don't check alone. The
-    lines that go are left empty, so that every place stays."""
-    lines = source.decode().split("\n")
-    starts = [i for i, line in enumerate(lines) if re.match(r"(test|fn|type|enum) ", line)] + [len(lines)]
-    blocks = list(zip(starts, starts[1:]))
-
-    def drop(wanted):
-        for first, end in blocks:
-            if wanted(first, end):
-                lines[first:end] = [""] * (end - first)
-
-    drop(lambda first, end: re.search(r"\b(start|http)\b", "\n".join(lines[first:end])))
-    with tempfile.TemporaryDirectory() as folder:
-        path = os.path.join(folder, "a.kite")
-        while True:
-            with open(path, "w") as file:
-                file.write("\n".join(lines))
-            wrong = [d["line"] - 1 for d in json.loads(run(KITE, "check", path, "--json")[0])]
-            if not wrong:
-                return "\n".join(lines)
-            drop(lambda first, end: any(first <= line < end for line in wrong))
-
-
-def count_tests(source):
-    return len(re.findall(r"^test ", source, re.M))
-
-
-def files(driver, wanted, joined, apps, others, share, shares):
+def files(driver, wanted, joined, share, shares):
     """Compares every file, with one share of the sets of flags. The shares have all of them between them."""
     flag_sets = FLAGS[int(share) - 1::int(shares)]
-    tests = Tests(driver)
     names = tracked()
     expect_count(names, wanted)
-    jobs, refused, rest = [], 0, 0
-    for name in names:
-        path = os.path.join(ROOT, name)
-        # It refuses a file before it runs a test, so one step is enough to see that.
-        out, err, status = run(driver, "test", path, "--max-steps", "1")
-        if status == 2:
-            # Swift runs these. That the source names `start` or `http` is checked here, and not by the driver alone.
-            source = read(name)
-            if out or err.decode() != USES_APP.format(path) or not re.search(rb"\b(start|http)\b", source):
-                sys.exit(f"{name} is refused, with {out!r} and {err!r}")
-            refused += 1
-            part = without_apps(source)
-            if count_tests(part):
-                rest += count_tests(part)
-                path = tests.write(part)
-                jobs += [(f"{name} without its app cores", path, flags) for flags in flag_sets]
-        else:
-            jobs += [(name, path, flags) for flags in flag_sets]
-    if (refused, rest) != (int(apps), int(others)):
-        sys.exit(f"{refused} files are refused and have {rest} tests without an app core, not {apps} and {others}. Change the numbers in bootstrap-check.sh if that's right")
-    jobs += [("the joined compiler", os.path.abspath(joined), flags) for flags in flag_sets]
-    tests.paths(jobs)
+    paths = [(name, os.path.join(ROOT, name)) for name in names] + [("the joined compiler", os.path.abspath(joined))]
+    Tests(driver).paths([(name, path, flags) for name, path in paths for flags in flag_sets])
     return (
-        f"{len(names) - refused} files and the joined compiler, and the {rest} tests without an app core of the {refused} others, "
-        f"give the same reports with {len(flag_sets)} of the {len(FLAGS)} sets of flags, share {share} of {shares}. The {refused} are refused whole")
+        f"{len(names)} files and the joined compiler give the same reports with {len(flag_sets)} of the {len(FLAGS)} sets of flags, "
+        f"share {share} of {shares}")
 
 
 def messages():
-    """The patterns of the messages in Interpreter.swift, each with its text in the source."""
-    with open(f"{ROOT}/Sources/kite/Interpreter.swift") as file:
-        source = file.read()
-    found = [text for text in re.findall(r'(?:message: |fail\(i, )"((?:[^"\\]|\\.)*)"', source)]
-    if len(found) < 80:
-        sys.exit(f"found only {len(found)} messages in Interpreter.swift")
+    """The patterns of the messages in Interpreter.swift and Runner.swift, each with its text in the source."""
+    found = []
+    for name, least in (("Interpreter", 80), ("Runner", 5)):
+        with open(f"{ROOT}/Sources/kite/{name}.swift") as file:
+            here = re.findall(r'(?:message: |message = |fail\(i, )"((?:[^"\\]|\\.)*)"', file.read())
+        if len(here) < least:
+            sys.exit(f"found only {len(here)} messages in {name}.swift")
+        found += here
     patterns = {}
     for text in found:
         # An interpolation may have parentheses of its own, one level deep. One with a string in it ends the text.
@@ -193,33 +151,237 @@ def messages():
     return patterns
 
 
-def errors(driver):
-    results = Tests(driver).sources([(source, source, ()) for source, _ in ERRORS])
-    for (source, wanted), (out, _) in zip(ERRORS, results):
+def pin(driver, cases):
+    """Runs (source, its failures) cases in both builds. Returns how many failures they have."""
+    for (source, wanted), (out, _) in zip(cases, Tests(driver).sources([(source, source, ()) for source, _ in cases])):
         if failures(out) != wanted:
             sys.exit(f"{source}\nfails with {failures(out)}\nand should with {wanted}")
-    return f"{len(ERRORS)} programs fail with {sum(len(wanted) for _, wanted in ERRORS)} pinned messages at their places"
+    return sum(len(wanted) for _, wanted in cases)
+
+
+def errors(driver):
+    count = pin(driver, ERRORS + HOST)
+    # Swift finds an accented letter in its other spelling. Here text is compared byte by byte.
+    found = []
+    tests = Tests(driver)
+    path = tests.write(SPELLINGS)
+    for program in (KITE, driver):
+        out, err, status = run(program, "test", path)
+        found.append((failures(out.decode()), err, status))
+    wanted = '2:64 the next failed update doesn\'t mention "e\u0301"\n+ actual   update("\u00e9") failed and was rolled back: division by zero'
+    if found != [([], b"", 0), ([wanted], b"", 1)]:
+        sys.exit(f"{SPELLINGS}\nfails with {found}")
+    return f"{len(ERRORS + HOST)} programs fail with {count} pinned messages at their places, and two spellings of a letter differ only here"
+
+
+def rollback_cases():
+    """(source, its failures) for an update that fails in each way, and for what it leaves behind."""
+    cases = []
+    for action, message, place in TRAPS:
+        whole = f"update({action}) failed and was rolled back: {message}"
+        unchecked = f"28:1 the test ended with failed updates nobody checked:\n  {whole} (at {place})\ncheck each with app.expect_failure(\"part of the message\")"
+        cases.append((CORE + TWO + f"a.send({action}) }}\n", [unchecked]))
+        # The update changes nothing, and the next one runs.
+        text = json.dumps(message.split("\n")[0])
+        cases.append((CORE + TWO + f"a.send({action}) a.expect_failure({text}) expect a.state == S {{ n: 1, xs: [5] }} a.send(add(1)) expect a.state.n == 2 }}\n", []))
+        # The same in a `respond`.
+        cases.append((CORE + TWO + f'a.send(later(x -> {action})) a.expect_effect(http.get("/l")) a.respond(0) a.expect_failure({text}) expect a.state.n == 1 }}\n', []))
+    cases += [(CORE + TWO + body + " }\n", wanted) for body, wanted in ROLLBACKS]
+    cases += [(ESCAPE.replace("VALUE", value).replace("CHANGE", change), []) for value, change in ESCAPED]
+    return cases
+
+
+def rollback(driver):
+    cases = rollback_cases()
+    count = pin(driver, cases)
+    jobs = [(source, source, flags) for source, _ in cases for flags in (
+        ("--max-update-steps", "20"), ("--max-update-steps", "120", "--json"), ("--max-steps", "150"), ("--max-update-steps", "0"),
+        ("--max-steps", "90", "--max-update-steps", "20", "--json"), ("--max-update-steps", str(2**63 - 1), "--max-steps", str(2**63 - 1)))
+        if "2000000" not in source or flags[-1] != str(2**63 - 1)]
+    Tests(driver).sources(jobs)
+    return (
+        f"{len(cases)} programs whose updates fail in {len(TRAPS)} ways leave what they should, with {count} pinned messages, and give the "
+        f"same reports in {len(jobs)} runs with small and large budgets")
+
+
+def updates(driver):
+    tests = Tests(driver)
+    jobs, wanted, both = [], [], []
+    for body, update, test in UPDATES:
+        source = CORE + TWO + body + " }\n"
+        path = tests.write(source)
+        for flag, count, text in (("--max-update-steps", update, "ran out of steps: it took more than {} (--max-update-steps)"),
+                                  ("--max-steps", test, 'test "a" ran out of steps: it took more than {} (--max-steps)')):
+            # Every limit up to the one that fits, so that a budget ends at each step of the program.
+            for limit in range(count + 1):
+                jobs.append((body, path, (flag, str(limit))))
+                wanted.append(None if limit == count else text.format(limit))
+        # An update that runs out, and then the test does.
+        both += [(body, path, ("--max-update-steps", str(limit), "--max-steps", str(most), "--json"))
+                 for limit in range(0, update, 3) for most in range(limit, test, 7)]
+    results = tests.paths(jobs + both)
+    for (body, _, flags), message, (out, status) in zip(jobs, wanted, results):
+        # Without its effect, a test ends before anyone looks at the failed update.
+        if message and "unchecked effects are pending" in out and "--max-update-steps" in flags:
+            message = "no unchecked effects are pending"
+        if (status == 0) != (message is None) or (message and message not in out):
+            sys.exit(f"{body}\nunder {flags} should {'fail with ' + message if message else 'pass'}, but:\n{out}")
+    return (
+        f"{len(UPDATES)} programs with updates pass with the pinned steps of an update and of the test, and fail with every smaller "
+        f"number, {len(jobs)} runs. {len(both)} more have both limits, and give the same reports")
+
+
+class Recording:
+    """Runs `--record` from both builds on a copy with the same path, and compares what it leaves."""
+
+    def __init__(self, driver):
+        self.tests = Tests(driver)
+
+    def one(self, job):
+        name, source, flags = job
+        path = self.tests.write(source)
+        results = []
+        for program in (KITE, self.tests.driver):
+            with open(path, "wb") as file:
+                file.write(source)
+            out, err, status = run(program, "test", path, "--record", *flags)
+            with open(path, "rb") as file:
+                results.append((file.read(), untimed(out, name).decode(), err.decode(), status))
+        os.remove(path)
+        return results
+
+    def all(self, jobs):
+        """Returns (the file, the report, stderr, the status) for each (name, source, flags)."""
+        results = side_by_side(self.one, jobs)
+        for (name, source, flags), (swift, kite) in zip(jobs, results):
+            if swift != kite or swift[2]:
+                for what, a, b in zip(("file", "report", "errors", "status"), swift, kite):
+                    if a != b:
+                        print(f"{name} {flags}, the {what}:\n  Swift: {a!r:.2000}\n  Kite:  {b!r:.2000}")
+                sys.exit(f"--record differs on {name}")
+        return [swift for swift, _ in results]
+
+
+def record(driver):
+    recording = Recording(driver)
+    given = {name: source.encode() for name, source, _, _, _ in RECORDED}
+    given.update({f"wrapped {i}": source.encode() for i, source in enumerate(WRAPPED)})
+    given.update({name: read(name) for name in tracked() if not name.endswith("app-limits.kite")})
+    given.update({f"rollback {i}": source.encode() for i, (source, _) in enumerate(rollback_cases())})
+    given["bytes that aren't text"] = b'// \xff\xfe\ntest "a" { expect 1 }\n'
+    results = dict(zip(given, recording.all([(name, source, ()) for name, source in given.items()])))
+    for name, _, wanted, count, fails in RECORDED:
+        after, report, _, status = results[name]
+        wrote = re.findall(r"^wrote (\d+) snapshot\(s\) into .*\.kite$", report, re.M)
+        if (after.decode(), wrote, status) != (wanted, [str(count)] if count else [], int(fails)):
+            sys.exit(f"{name}: --record wrote {wrote}, exited with {status} and left\n{after.decode()}\nand not {count}, and\n{wanted}\n{report}")
+    # The same in JSON, and with budgets that end some tests.
+    again = [(f"{name}, recorded", after, ()) for name, (after, _, _, _) in results.items()]
+    flagged = [(name, source, flags) for name, source in given.items() for flags in (("--json",), ("--quiet", "--max-steps", "40"), ("--max-items", "2", "--json"))]
+    both = recording.all(again + flagged)
+    for (name, source, _), (after, report, _, _) in zip(again, both):
+        # An `expect` inside another one can only be written after it.
+        if (after != source or "wrote" in report) and not name.startswith("inside another"):
+            sys.exit(f"{name}: a second --record wrote again\n{report}")
+    for (name, source, flags), (after, report, _, _) in zip(flagged, both[len(again):]):
+        if "--json" in flags and (after != source) != bool(re.search(r'"snapshots_written" : [1-9]', report)):
+            sys.exit(f"{name} {flags} changed the file or not, and says\n{report}")
+    changed = sum(after != given[name] for name, (after, _, _, _) in results.items())
+    return (
+        f"--record leaves the same bytes, report and status for {len(given)} files, {changed} of them changed and {len(RECORDED)} pinned, "
+        f"writes nothing the second time, and does the same in {len(flagged)} runs with other flags")
+
+
+def writes(driver):
+    """What --record does to the file system, in the driver alone. Root may write anywhere, so it runs as nobody."""
+    source, recorded = b'test "a" { expect 1 + 1 }\n', b'test "a" { expect 1 + 1 == 2 }\n'
+    other = {"user": 65534, "group": 65534, "extra_groups": []} if os.geteuid() == 0 else {}
+    ran = 0
+    with tempfile.TemporaryDirectory() as scratch:
+        program = os.path.join(scratch, "driver")
+        shutil.copy(driver, program)
+        os.chmod(scratch, 0o755)
+
+        def case(name, flags, wanted_bytes, error=None, mode=0o640, folder_mode=0o755, link=False, limit=None, kept=False, text=source):
+            nonlocal ran
+            ran += 1
+            folder = os.path.join(scratch, str(ran))
+            os.makedirs(os.path.join(folder, "links"))
+            path = target = os.path.join(folder, "a.kite")
+            with open(target, "wb") as file:
+                file.write(text)
+            os.chmod(target, mode)
+            if link:
+                path = os.path.join(folder, "links", "b.kite")
+                os.symlink(os.path.join("..", "a.kite"), path)
+            if other:
+                for at in (folder, target, os.path.join(folder, "links")):
+                    os.chown(at, 65534, 65534)
+            os.utime(target, (1e9, 1e9))
+            os.chmod(folder, folder_mode)
+            before = os.stat(target)
+            limits = (lambda: resource.setrlimit(resource.RLIMIT_FSIZE, (limit, limit))) if limit is not None else None
+            done = subprocess.run([program, "test", path, *flags], stdout=subprocess.PIPE, stderr=subprocess.PIPE, preexec_fn=limits, **other)
+            os.chmod(folder, 0o755)
+            after = os.stat(target)
+            with open(target, "rb") as file:
+                found = file.read()
+            left = sorted(os.listdir(folder)) + os.listdir(os.path.join(folder, "links"))
+            problems = [what for what, wrong in (
+                ("the bytes", found != wanted_bytes), ("the mode", stat.S_IMODE(after.st_mode) != mode), ("the owner", after.st_uid != before.st_uid),
+                ("other files", left != ["a.kite", "links"] + (["b.kite"] if link else [])), ("the link", link and not os.path.islink(path)),
+                ("a write to the file", (kept or error is not None) and (after.st_mtime_ns, after.st_ino) != (before.st_mtime_ns, before.st_ino)),
+                ("a file in the place of the old one", not (kept or error) and after.st_ino == before.st_ino),
+                ("the error", error is not None and done.stdout.decode() != f"{path}: can't write the snapshots: {error}\n"),
+                ("stderr", done.stderr != b""),
+                ("the status", done.returncode != (1 if error is not None or (kept and "--record" not in flags) else 0)),
+            ) if wrong]
+            if problems:
+                sys.exit(f"{name}: wrong are {', '.join(problems)}\n{left} {found!r} {done.returncode} {done.stdout!r} {done.stderr!r}")
+
+        record_flags = ("--record",)
+        case("a plain run", (), source, kept=True)
+        case("a plain run with JSON", ("--json",), source, kept=True)
+        case("nothing to record", record_flags, recorded, kept=True, text=recorded)
+        case("a record", record_flags, recorded)
+        case("a record with JSON", ("--record", "--json"), recorded)
+        case("a file that others may run", record_flags, recorded, mode=0o755)
+        case("a link", record_flags, recorded, link=True)
+        case("a read-only file", record_flags, source, "Permission denied", mode=0o444)
+        case("a read-only folder", record_flags, source, "Permission denied", folder_mode=0o555)
+        case("a read-only folder behind a link", record_flags, source, "Permission denied", folder_mode=0o555, link=True)
+        case("no room", record_flags, source, "File too large", limit=0)
+        case("room for a part", record_flags, source, "File too large", limit=len(source) + 2)
+    return (
+        f"{ran} runs with and without --record: a plain run and one with nothing to record leave the file alone, a record replaces it and "
+        "keeps its mode and a link to it, and 5 that can't write say so, exit with 1, and leave the file and nothing else")
+
+
 
 
 def coverage(driver):
-    """Every message in Interpreter.swift is in a pinned case, or is named as one that nothing here gets to."""
+    """Every message in Interpreter.swift and Runner.swift is in a pinned case, or is named as one that nothing here gets to."""
     pinned = [message for _, wanted in ERRORS for message in wanted]
     pinned += [f"{place} would hold 2 items; a value can hold at most 1 (--max-items)" for _, _, place in ITEMS]
     pinned += [f"{place} recursion is deeper than 100000 calls" for _, place in RECURSION]
     pinned += ['1:1 test "a" ran out of steps: it took more than 1 (--max-steps)', '1:1 test "a" needed more than 1 MB of memory (--max-memory)']
+    pinned += [message for _, wanted in HOST + rollback_cases() for message in wanted]
+    pinned += [f"{place} update({action}) failed and was rolled back: {message}" for action, message, place in TRAPS]
+    pinned += [f"{place} {message}" for _, message, place in TRAPS]
+    pinned += ["1:1 expect s gives different values, and --record can write only one\n  first: 1\n  now:   2"]
     missing, named = [], set()
     for text, pattern in messages().items():
-        known = [start for start in UNREACHABLE + APPS if text.startswith(start)]
+        known = [start for start in UNREACHABLE if text.startswith(start)]
         named.update(known)
         if known:
             continue
         if not any(pattern.match(message) for message in pinned):
             missing.append(text)
-    if missing or len(named) != len(UNREACHABLE + APPS):
-        sys.exit(f"no case in testcases.py has {missing}\nand Interpreter.swift doesn't have {set(UNREACHABLE + APPS) - named}")
+    if missing or len(named) != len(UNREACHABLE):
+        sys.exit(f"no case in testcases.py has {missing}\nand Interpreter.swift doesn't have {set(UNREACHABLE) - named}")
     return (
-        f"{len(messages())} messages in Interpreter.swift are in a pinned case, except {len(UNREACHABLE)} that the checker "
-        f"reports first and {len(APPS)} of app cores")
+        f"{len(messages())} messages in Interpreter.swift and Runner.swift are in a pinned case, except {len(UNREACHABLE)} that the checker "
+        "reports first")
 
 
 def steps(driver):
@@ -295,6 +457,19 @@ def memory(driver):
             if err or status != len(wanted) or found != wanted or b"ok    next\n" not in out:
                 sys.exit(f"{name} in {build}: {found} and status {status}, not {wanted}\n{err.decode()[:2000]}")
 
+    # An update that needs too much is rolled back, and what it built is free for the next one. What an app keeps counts.
+    grow = 'var xs = [] for i in range(0, 1000000) { xs = xs.append("item " + i.to_string()) }'
+    update = f'enum A {{ grow, keep }}\nfn update(s: List<Int>, a: A) -> List<Int> {{ match a {{ grow -> {{ {grow} [] }}, keep -> s + range(0, 100000) }} }}\n'
+    failed = "update(grow) failed and was rolled back: update(grow) needed more than 32 MB of memory (--max-memory)"
+    source = (
+        f'{update}test "a" {{ let a = start([1]) for i in range(0, 4) {{ a.send(grow) a.expect_failure("{failed}") }} a.send(keep) '
+        'expect a.state.count == 100001 }\ntest "b" { let a = start([]) for i in range(0, 100) { a.send(keep) if a.state.count < 100000 * (i + 1) { a.expect_failure("update(keep) needed more than 32 MB") } }\n'
+        '  expect a.state.count > 0 && a.state.count < 10000000 }\n')
+    path = tests.write(source)
+    for program in (KITE, driver):
+        out, err, status = run(program, "test", path, *flags)
+        if err or status or b"2 passed" not in out:
+            sys.exit(f"{source}\nexits with {status} from {program}\n{out.decode()[:2000]}{err.decode()[:2000]}")
     tests.sources([(source, source, flags) for source, flags in SETTLED])
 
     def fits(job):
@@ -314,46 +489,41 @@ def memory(driver):
                 low, high = (middle, high) if fits((body, middle)) else (low, middle - 1)
             sys.exit(f"{body}\nfits 1 MB with an N of {low}, not {most}")
     return (
-        f"{len(HEAVY)} programs run out of 32 MB in both builds and {len(LIGHT)} don't, and the next test passes. "
+        f"{len(HEAVY)} programs run out of 32 MB in both builds and {len(LIGHT)} don't, and the next test passes. An update that needs more than 32 MB is rolled back in both, each time. "
         f"{len(MEMORY)} programs fit 1 MB up to their pinned size, and counting changes no place and no other message in {len(SETTLED)} more")
 
 
-def refusals(driver):
-    tests = Tests(driver)
-    path = tests.write('test "a" { expect 1 == 1 }\n')
-    cases = [(path, (flag, *value), f"kite: test {flag} {NEEDS_SWIFT}") for flag, *value in (["--record"], ["--max-update-steps", "5"])]
-    for source in (
-        'fn update(s: Int, a: Int) -> Int { s + a }\ntest "a" { start(1).send(2) }\n',
-        'test "a" { let get = http.get }\n',
-        'fn f() -> Int { [1].map(start)\n 1 }\ntest "a" { expect 1 == 1 }\n',
-        'test "a" { let f = x -> { http }\n  let http = 1 }\n',
-    ):
-        path = tests.write(source)
-        cases.append((path, (), USES_APP.format(path)))
-    for path, flags, wanted in cases:
-        out, err, status = run(driver, "test", path, *flags)
-        if (out, err.decode(), status) != (b"", wanted, 2):
-            sys.exit(f"test {flags} on {read(path).decode()}\nexits with {status}, {out!r} and {err!r}")
-    # Other uses of the names, and files with errors, which don't run.
+def names(driver):
+    """Other uses of the names that app cores have, and files with errors, which don't run."""
     same = [
         'fn f(start: Int) -> Int { start }\ntest "a" { let http = f(2)\n  expect http == 1 }\n',
         'type P { start: Int, http: Int }\ntest "a" { expect P { start: 1, http: 2 }.http == 1 }\n',
         'test "a" { [1].map(start -> start + 1)\n  for http in [1] { http }\n  match some(2) { some(start) -> start, none -> 0 } }\n',
+        'fn start(n: Int) -> Int { n + 1 }\nfn http(n: Int) -> Int { n }\ntest "a" { expect start(1) }\ntest "b" { expect http }\n',
+        'enum E { start, http(Int) }\ntest "a" { expect start }\ntest "b" { expect http(1) }\n',
+        'test "a" { let get = http.get\n  expect get("/") }\ntest "b" { expect http.get == http.get }\ntest "c" { expect http }\n',
+        'test "a" { expect start == start }\ntest "b" { expect [1, 2].map(start) }\ntest "c" { expect start(1) == start(1) }\n',
+        'test "a" { let a = start(1) expect a == a expect a.state = 2 }\n',
         'test "a" { start }\ntest "b" { nope }\n', 'test "a" { (', 'test "a', "", "fn f() -> Int { 1 }\n",
-        'test "a" { expect 1 == 1 }\r\ntest "é\\"\\\\" { expect "é\\n" == "e" }\r\n',
+        'test "a" { expect 1 == 1 }\r\ntest "\u00e9\\"\\\\" { expect "\u00e9\\n" == "e" }\r\n',
     ]
-    tests.sources([(source, source, flags) for source in same for flags in ((), ("--json",), ("--json", "--quiet"), ("--quiet",))])
-    return (
-        f"{len(cases)} runs that need the Swift build say so and exit with 2, and {len(same)} sources that look like them, "
-        "or have errors, give the same output")
+    # The keys of a Dict, which have to tell these values from each other and from text that looks like them.
+    keys = ["http.get(\"/\")", "http.post(\"/\", 1)", "http.get(\"/\", on: some)", "http", "http.get", "start", "start(1)", "1.then(http.get(\"/\"))",
+            '"a".then(http.get("/"))', '"a"', "\"http.get(\\\"/\\\")\"", '"<app>"', '"<http>"']
+    for a in keys:
+        same += [f'test "a" {{ let a = {a} let b = {b}\n  expect (a == b, dict().set(a, 1).set(b, 2).count, [a].contains(b)) }}\n' for b in keys]
+    Tests(driver).sources([(source, source, flags) for source in same for flags in ((), ("--json",))])
+    return f"{len(same)} sources that use start, http and their values as any other, or have errors, give the same output"
 
 
 def fixtures(driver):
     """One run each, which is enough for the sanitizers: it has every failure, and leaks show when the run ends."""
     tests = Tests(driver)
     jobs = [(name, os.path.join(ROOT, name), ()) for name in (
-        "fixtures/interpreter.kite", "fixtures/programs.kite", "fixtures/cycles.kite", "examples/algorithms.kite", "trials/closure-leak.kite")]
-    jobs.append(("fixtures/failures.kite", tests.write(without_apps(read("fixtures/failures.kite"))), ("--json",)))
+        "fixtures/interpreter.kite", "fixtures/programs.kite", "fixtures/cycles.kite", "fixtures/apps.kite", "fixtures/rollback.kite",
+        "fixtures/app-failures.kite", "fixtures/app-limits.kite", "examples/algorithms.kite", "examples/effects.kite", "examples/todos.kite",
+        "examples/language.kite", "trials/closure-leak.kite")]
+    jobs.append(("fixtures/failures.kite", os.path.join(ROOT, "fixtures/failures.kite"), ("--json",)))
     jobs.append(("a budget", os.path.join(ROOT, "fixtures/interpreter.kite"), ("--max-steps", "20", "--max-items", "2")))
     count = sum(out.count("\nFAIL  ") + out.count('\n      "message" : ') for out, _ in tests.paths(jobs))
     for name in ("records", "dicts", "lambdas", "a shared variable"):
@@ -391,12 +561,12 @@ def growth(driver):
 
 
 def random_programs(driver, programs, functions, seed):
-    """Random functions without an app core: both interpreters and the compiled program give the same report."""
+    """Random functions and app cores: both interpreters and the compiled program give the same report."""
     tests = Tests(driver)
     first, count = int(seed), int(programs)
     jobs, total = [], 0
     for i in range(first, first + count):
-        source, number = Generator(i).functions_only(int(functions))
+        source, number = Generator(i).program(int(functions))
         total += number
         jobs.append((f"seed {i}", tests.write(source), ("--json",)))
     reports = tests.paths(jobs)
@@ -404,7 +574,15 @@ def random_programs(driver, programs, functions, seed):
     rng = random.Random(first)
     small = [(name, path, ("--max-steps", str(rng.randint(0, most)), "--json")) for name, path, _ in jobs for most in (30, 100, 300, 1000)]
     small += [(name, path, ("--max-items", str(rng.randint(0, 9)))) for name, path, _ in jobs]
+    small += [(name, path, ("--max-update-steps", str(rng.randint(0, most)), "--json")) for name, path, _ in jobs for most in (20, 60, 200)]
     tests.paths(small)
+    given = []
+    for name, path, _ in jobs:
+        with open(path, "rb") as file:
+            given.append((name, file.read(), ()))
+    recorded = sum(after != source for (_, source, _), (after, _, _, _) in zip(given, Recording(driver).all(given)))
+    if recorded != count:
+        sys.exit(f"--record changed {recorded} of {count} random programs")
 
     def compiled(job):
         (name, path, _), (report, status) = job
@@ -422,7 +600,7 @@ def random_programs(driver, programs, functions, seed):
     ran = sum(json.loads(out.replace(" in TIME", "", 1))["passed"] + out.count('"message" : ') for out, _ in reports)
     if ran != total:
         sys.exit(f"{ran} random tests ran, not {total}")
-    return f"{total} random tests in {count} programs give the same report in both interpreters and compiled, and in both interpreters with {len(small)} random small budgets"
+    return f"{total} random tests in {count} programs give the same report in both interpreters and compiled, and in both interpreters with {len(small)} random small budgets and with --record, which leaves the same files"
 
 
 def interpreter(driver, *parts):
@@ -434,30 +612,38 @@ def interpreter(driver, *parts):
         'type P { x: Int, y: List<Int> }\ntest "a" { var xs = []\n  for i in range(0, 5) { xs = xs.append(P { x: i, y: [i] }) }\n  expect xs == xs.reverse() }\n',
         'fn f(n: Int) -> Result<Int, String> { if n > 2 { err("big") } else { ok(n) } }\nfn g(n: Int) -> Result<Int, String> { ok(f(n)? + 1) }\n'
         'test "a" { expect [g(1), g(3)] == [ok(2), err("bad")] }\ntest "b" { 1 / 0 }\n',
+        'enum A { go(Int), got(Int) }\nfn update(s: Int, a: A) -> Next<Int, A> { match a { go(n) -> (s / n).then(http.get("/a", on: got)), got(n) -> s + n } }\n'
+        'test "a" { let app = start(6) app.send(go(2)) app.send(go(0)) app.expect_effect(http.get("/a")) app.respond(4)\n'
+        '  app.expect_failure("zero") expect app.state == 7 }\ntest "b" { start(1).send(go(0)) }\ntest "c" { start(1).send(go(1)) }\n',
     ]
-    flags = [("", "", "", ""), ("", "20", "", ""), ("0", "", "", "3")]
+    flags = [("", "", "", "", ""), ("", "20", "", "", ""), ("0", "", "", "3", ""), ("", "", "", "", "9")]
     cases = []
     with tempfile.TemporaryDirectory() as scratch:
         path = os.path.join(scratch, "case.kite")
         for source in sources:
             with open(path, "w") as file:
                 file.write(source)
-            for failed, taken, megabytes, items in flags:
-                values = zip(("--max-failures", "--max-steps", "--max-memory", "--max-items"), (failed, taken, megabytes, items))
+            for failed, taken, megabytes, items, updates in flags:
+                values = zip(("--max-failures", "--max-steps", "--max-memory", "--max-items", "--max-update-steps"), (failed, taken, megabytes, items, updates))
                 given = [word for flag, value in values if value for word in (flag, value)]
                 for form in ("text", "json"):
                     out, _, status = run(KITE, "test", path, *given, *(["--json"] if form == "json" else []))
                     # The driver adds the time, so the function leaves it out.
                     out = JSON_TIME.sub(b'  "milliseconds" : \0,', out) if form == "json" else TEXT_TIME.sub(b" in ", out)
-                    arguments = [path, source, form, failed or "10", taken or "10000000", megabytes or "256", items or "1000000"]
+                    arguments = [path, source, form, failed or "10", taken or "10000000", megabytes or "256", items or "1000000", updates or "1000000", ""]
                     cases.append(("dump_tests", [argument.encode() for argument in arguments], status, out))
+    # Under --record the report comes with its size, and the edits follow.
+    report = b"ok    a\nwrote 2 snapshot(s) into a.kite\n1 passed, 0 failed in "
+    arguments = [b"a.kite", b'test "a" { expect 1 + 1 expect 3 == 4 }\n', b"text", b"10", b"1000", b"256", b"1000", b"1000", b"record"]
+    cases.append(("dump_tests", arguments, 0, b"%d\n%s23 23 5\n == 232 37 5\n == 3" % (len(report), report)))
     budget = ("--max-steps", "3000000")
     calls_in_interpreter(parts, cases, budget)
-    return f"run by the Swift interpreter with {' '.join(budget)}, it gives the same {len(cases)} reports on {len(sources)} programs"
+    return f"run by the Swift interpreter with {' '.join(budget)}, it gives the same {len(cases) - 1} reports on {len(sources)} programs, and one with the edits of --record"
 
 
 GROUPS = {
-    "files": files, "errors": errors, "coverage": coverage, "steps": steps, "limits": limits, "memory": memory, "refusals": refusals,
+    "files": files, "errors": errors, "coverage": coverage, "steps": steps, "limits": limits, "memory": memory, "names": names, "rollback": rollback, "updates": updates,
+    "record": record, "writes": writes,
     "fixtures": fixtures, "growth": growth, "random": random_programs, "interpreter": interpreter,
 }
 

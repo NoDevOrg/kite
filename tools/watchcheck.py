@@ -6,6 +6,7 @@ usage: python3 tools/watchcheck.py <kite>
 
 import os
 import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -140,6 +141,8 @@ def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     started = []
+    # Ends through the `finally` below, which stops them.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit("watchcheck.py was stopped"))
     with tempfile.TemporaryDirectory() as folder:
         try:
             print(check(os.path.abspath(sys.argv[1]), folder, started))
