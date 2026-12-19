@@ -38,7 +38,9 @@ def files(driver, wanted, joined):
 
 # Each place in Parser.swift that can fail, as its function, the call and which one it is there, with
 # sources that fail at it. A source is the whole file, and one that starts with `|` is the body of
-# `test "" { ... }`, whose first byte is 1:11. `$` is where the error is.
+# `test "" { ... }`, whose first byte is 1:11. `$` is where the error is. The tool checks that every place
+# has a source, and the error's message and position. It can't see which of two places with one message
+# failed, so check that by hand for a new source.
 ERRORS = [
     ("parseProgram throw 1", "expected 'type', 'enum', 'fn' or 'test' but found ", {
         "$1": "'1'", "$\"fn\" f": '"fn"', "fn f() -> Int {}\n  $}": "'}'", "$let x = 1": "'let'", "test \"\" {} $Type": "'Type'"}),
@@ -189,6 +191,7 @@ test "\xe2\x82 t" {
   expect a < b expect a
 }
 """
+# A `$` marks the end of a line that ends in spaces.
 SAMPLE_DUMP = rb"""0 program types=1 enums=1 fns=1 tests=1
 1 type 1:1 P generic=true
 2 field a
@@ -290,21 +293,21 @@ SAMPLE_DUMP = rb"""0 program types=1 enums=1 fns=1 tests=1
 1 test 13:1 \xef\xbf\xbd t
 2 st_expect 14:4 asserts=false insert=445 replace=445..450
 3 source a + 1
-3 indent \x09  
+3 indent \x09  $
 3 ex_binary 14:13 +
 4 ex_name 14:11 a
 4 ex_int 1
 3 ex_name 14:20 b
 2 st_expect 15:3 asserts=true insert=465 replace=none
 3 source a < b
-3 indent   
+3 indent   $
 3 ex_binary 15:12 <
 4 ex_name 15:10 a
 4 ex_name 15:14 b
 2 st_expect 15:16 asserts=false insert=474 replace=none
 3 source a
-3 indent   
-3 ex_name 15:23 a"""
+3 indent   $
+3 ex_name 15:23 a""".replace(b"$\n", b"\n")
 
 
 def node_kinds():

@@ -141,7 +141,7 @@ The parser stops at the first error, and all lexing errors come before any parsi
 
 `k_set_max_items(n)` sets how many items one value can hold from then on. It ignores a limit below 0 or over 1,000,000,000. A host calls it between calls, not during one. The message of the trap names the limit in force. The limit applies where the runtime checked it before: `range`, joining Strings and Lists, `append`, `set`, `add`, `join`, `bytes` and `decode_utf8`. It isn't a limit on memory, and the arguments of a call from C aren't checked.
 
-The driver sets 20,000,000. The longest value is the output, and the token dump is the longest output. It is 6.6 times as long as the joined sources, and 9 times as long as `examples/algorithms.kite`. The C is 4.8 and 7 times as long, and the tree dump 3.1 and 4.2 times. The two parts are 54 KB now. A finished compiler of 200 KB would give a token dump of up to 1.8 MB, over the old limit and a tenth of the new one. A list of 20,000,000 items takes 320 MB, so one runaway loop stops before it fills a normal machine.
+The driver sets 20,000,000. The longest value is the output, and the token dump is the longest output. It is 6.6 times as long as the joined sources, and 9 times as long as `examples/algorithms.kite`. The C is 4.8 and 7 times as long, and the tree dump 3.1 and 4.2 times. The two parts are 54 KB now. A finished compiler of 200 KB would give a token dump of up to 1.8 MB, over the old limit and a tenth of the new one. The slots of a list of 20,000,000 items take 320 MB. What the items point to comes on top of that.
 
 ## Deep nesting
 
@@ -161,7 +161,7 @@ The Swift CLI parses on a 1 GB stack and has no check, so it crashes when the st
 | tuple patterns | 99,900 | over 2,000,000 |
 | tuple types | 49,900 | over 60,000, where it was stopped |
 
-Chains of operators, `-`, `!`, `.b`, `()`, `[0]` and `?` don't nest calls in either parser. The compiled one read 300,000 of each and the Swift one 1,500,000.
+Chains of operators, `-`, `!`, `.b`, `()`, `[0]` and `?` don't nest calls in the Kite parser. Swift has one small call for each `-` and `!`. The compiled parser read 300,000 of each and the Swift one 1,500,000.
 
 The script pins four things for each construct. Both give the same dump 10,000 deep. 110,000 deep, the compiled parser traps with `recursion is deeper than 100000 calls` and status 3, and the Swift parser still parses. Both give the same dump for chains of 100,000. A tuple type copies its source once for each type around it, in both parsers, so those use 2,000 and 55,000. The Swift crash is measured by hand only, because where it happens depends on the build.
 
@@ -180,7 +180,7 @@ In the interpreter, the Kite parser reads 12,000 nested parentheses. 16,000 run 
 
 - **Files.** Every `.kite` file that git tracks, and the joined compiler.
 - **A pinned dump.** A source with every kind of node, and its dump written out, so that two dumps that both lack a field don't pass.
-- **Errors.** At least one source for every place in `Parser.swift` that can fail, with the position and the message written out. The tool finds those places in `Parser.swift` by function and call, and fails when one has no source. It names the eight that can't fail.
+- **Errors.** At least one source for every place in `Parser.swift` that can fail, with the position and the message written out. The tool finds those places in `Parser.swift` by function and call, and fails when one has no source. It can't see which of two places with the same message a source reaches, so that was checked by hand once. It names the eight that can't fail.
 - **Edges.** The syntax rules of `REFERENCE.md`, listed in the plan.
 - **Random edits of tokens.** Delete, duplicate, swap, replace, splice from another file, and change the space between two tokens. The line says how many parsed and how many reached each message, and the group fails if one was never reached.
 - **Nesting.** What "Deep nesting" says.
@@ -232,6 +232,10 @@ Each of these was changed once in a copy of the repository. `bootstrap-check.sh`
 | The script expects 29 files | the file counts |
 | The dump's loop has a cap six times smaller | nesting |
 | `Parser.swift` has one more place that can fail | errors |
+
+## Code review
+
+`gpt-6.2-sol` reviewed the diff from `kite-lexer` in one round and approved it with four small findings. All four are fixed. Three corrected claims on this page and in `parsecheck.py`, about what the error labels prove, about Swift's prefix operators and about memory. The fourth marks the trailing spaces in the pinned dump, which an editor could have stripped.
 
 ## Not in this change
 
