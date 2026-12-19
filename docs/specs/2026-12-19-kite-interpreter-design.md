@@ -330,7 +330,7 @@ Pull request 12 at commit `19015c7`. All 18 jobs passed, and the longest took 5m
 | macOS emitter / interpreter | 2m20s / | 2m44s / 3m26s |
 | macOS programs / seed | 1m52s / 20s | 1m46s / 26s |
 
-The first run had one job for the interpreter and one for the lexer and the checker, and they took 14m03s and 8m49s on Linux. The comparison of whole files alone needs 459 seconds of processor time on the machine of the table above, because eight of the eleven sets of flags run every test of the heavy fixtures. So the sets of flags are split between three parts, and a run without a sanitized part doesn't build the driver with sanitizers.
+The first run had one job for the interpreter and one for the lexer and the checker, and they took 14m03s and 8m49s on Linux. The comparison of whole files alone needs 459 seconds of processor time on the machine of the table above, because seven of the eleven sets of flags run every test of the heavy fixtures. So the sets of flags are split between three parts, and a run without a sanitized part doesn't build the driver with sanitizers.
 
 The logs of the Linux jobs together have the same 77 summary lines of `bootstrap-check.sh` as a full run on one machine, apart from sizes of C, which has paths in it. The two seed jobs on Linux searched the container for Swift and found none, and ran `kite test` on 8 programs with 544 tests and on the 789 of `algocheck.py`.
 
