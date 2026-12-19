@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>Kite checkout</title>
+  <style>
+    :root { color-scheme: light dark; font: 16px/1.5 system-ui, sans-serif; }
+    body { max-width: 26rem; margin: 2rem auto; padding: 0 1rem; }
+    fieldset { border: 1px solid #8886; border-radius: 8px; margin: 0 0 1rem; }
+    label, .line { display: flex; gap: .5rem; align-items: center; margin: .5rem 0; }
+    .line span { margin-right: auto; }
+    select, button { font: inherit; padding: .25rem .5rem; }
+    button { display: block; width: 100%; margin-top: .5rem; padding: .6rem; }
+  </style>
+</head>
+<body>
+  <h1>Checkout</h1>
+  <form>
+    <fieldset>
+      <legend>Buyer</legend>
+      <label><input type="checkbox" name="signedIn" checked> Signed in</label>
+      <label>Card
+        <select name="card">
+          <option value="">No card</option>
+          <option value="cardValid" selected>Valid</option>
+          <option value="cardExpired">Expired</option>
+        </select>
+      </label>
+    </fieldset>
+    <fieldset>
+      <legend>Cart</legend>
+      <div class="line">
+        <span>Mug</span>
+        <select name="quantity" aria-label="Mug quantity"><option>0</option><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option></select>
+        <select name="stock" aria-label="Mug stock"><option value="inStock" selected>In stock</option><option value="backordered">Backordered</option><option value="soldOut">Sold out</option></select>
+      </div>
+      <div class="line">
+        <span>Poster</span>
+        <select name="quantity" aria-label="Poster quantity"><option>0</option><option selected>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option></select>
+        <select name="stock" aria-label="Poster stock"><option value="inStock">In stock</option><option value="backordered" selected>Backordered</option><option value="soldOut">Sold out</option></select>
+      </div>
+      <div class="line">
+        <span>T-shirt</span>
+        <select name="quantity" aria-label="T-shirt quantity"><option selected>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option></select>
+        <select name="stock" aria-label="T-shirt stock"><option value="inStock">In stock</option><option value="backordered">Backordered</option><option value="soldOut" selected>Sold out</option></select>
+      </div>
+    </fieldset>
+    <output></output>
+    <button disabled>Loading</button>
+  </form>
+  <script type="module" src="dist/main.js"></script>
+</body>
+</html>
