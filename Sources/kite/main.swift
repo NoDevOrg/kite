@@ -198,18 +198,21 @@ func printJSON(_ report: TestReport, path: String, elapsed: Duration) {
   print(String(decoding: try! encoder.encode(summary), as: UTF8.self))
 }
 
+/// Runs the tests again whenever the file's modification time changes. It never writes to the file.
 func watch(_ path: String) -> Never {
   func modified() -> Date? {
-    (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
+    let file = URL(fileURLWithPath: path).resolvingSymlinksInPath().path
+    return (try? FileManager.default.attributesOfItem(atPath: file))?[.modificationDate] as? Date
   }
   var seen: Date?
   while true {
-    if modified() != seen {
+    // The time from before the run, so that a change during the run gets one of its own.
+    let now = modified()
+    if now != seen {
+      seen = now
       print("--- \(path)")
       _ = test(path, Options())
       fflush(stdout)
-      // Writing new snapshots touches the file; don't rerun for our own write.
-      seen = modified()
     }
     usleep(100_000)
   }

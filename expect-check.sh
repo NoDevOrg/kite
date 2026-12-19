@@ -4,7 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")"
 # Put the tools pinned in mise.toml on PATH. The script changes directory later.
 eval "$(mise env -s bash)"
-kite="$PWD/.build/release/kite"
+root="$PWD"
+kite="$root/.build/release/kite"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cd "$work"
@@ -168,3 +169,5 @@ report nested.kite --record
 counts 1 0 1
 printf 'test "a" { expect 1 == 1 }\n' > recorded.kite
 cmp nested.kite recorded.kite
+
+echo "expect-check: $(PYTHONDONTWRITEBYTECODE=1 python3 "$root/tools/watchcheck.py" "$kite")"
