@@ -473,8 +473,9 @@ def edited(pieces, all_declarations, rng):
     return joined(pieces)
 
 
-def random_edits(driver, count, seed):
-    count, rng = int(count), random.Random(int(seed))
+def edits(count, seed):
+    """(name, source) for each random edit."""
+    rng = random.Random(seed)
     names = tracked()
     pool = [(name, d) for name in names for d in declarations(read(name), os.path.join(ROOT, name))]
     all_declarations = [d for _, d in pool]
@@ -484,6 +485,12 @@ def random_edits(driver, count, seed):
         changed = edited(pieces, all_declarations, rng)
         if changed != joined(pieces):
             cases.append((f"edit {len(cases)} of seed {seed}, of {name}", changed))
+    return cases
+
+
+def random_edits(driver, count, seed):
+    count, seed = int(count), int(seed)
+    cases = edits(count, seed)
     seen = collections.Counter()
     # In parts, so that a long run doesn't hold every result at once.
     for start in range(0, count, 1000):

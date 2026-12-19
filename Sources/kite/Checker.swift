@@ -114,7 +114,7 @@ final class Checker {
         } else if scope.names.contains(name) || globals.contains(name) {
           report(loc, "'\(name)' is not a var; declare it with var to assign it")
         } else {
-          report(loc, "unknown name '\(name)'" + suggestion(name, Array(scope.vars)))
+          report(loc, "unknown name '\(name)'" + suggestion(name, scope.vars.sorted()))
         }
       case .for(let pattern, let items, let body, let loc):
         checkExpr(items, scope)
@@ -154,7 +154,7 @@ final class Checker {
       break
     case .name(let name, let loc):
       if !scope.names.contains(name) && !globals.contains(name) {
-        report(loc, "unknown name '\(name)'" + suggestion(name, Array(scope.names) + Array(globals)))
+        report(loc, "unknown name '\(name)'" + suggestion(name, scope.names.sorted() + globals.sorted()))
       }
     case .list(let items), .tuple(let items):
       for item in items { checkExpr(item, scope) }
@@ -168,7 +168,7 @@ final class Checker {
           report(loc, "\(type) has no field '\(name)'" + suggestion(name, declared))
         }
       } else {
-        report(loc, "unknown type '\(type)'" + suggestion(type, Array(fields.keys)))
+        report(loc, "unknown type '\(type)'" + suggestion(type, fields.keys.sorted()))
       }
       for (_, value) in given { checkExpr(value, scope) }
     case .field(let object, _, _):
@@ -186,7 +186,7 @@ final class Checker {
       for (i, arm) in arms.enumerated() {
         if i < arms.count - 1 && irrefutable(arm.pattern) {
           var message = "this arm matches everything, so the arms after it never run"
-          if case .bind(let name, _) = arm.pattern { message += suggestion(name, Array(cases.keys)) }
+          if case .bind(let name, _) = arm.pattern { message += suggestion(name, cases.keys.sorted()) }
           report(patternLoc(arm.pattern) ?? loc, message)
         }
         var inner = scope
@@ -233,7 +233,7 @@ final class Checker {
           report(loc, "\(name) carries \(c.arity) value(s) but the pattern has \(subpatterns.count)")
         }
       } else {
-        report(loc, "unknown case '\(name)'" + suggestion(name, Array(cases.keys)))
+        report(loc, "unknown case '\(name)'" + suggestion(name, cases.keys.sorted()))
       }
       return subpatterns.flatMap { bindings($0) }
     case .tuple(let subpatterns, _):
@@ -331,6 +331,8 @@ final class Checker {
     uncovered(patterns.map { [$0] }, width: 1).map { $0[0] }
   }
 
+  /// The first of the closest candidates. They need an order of their own, because a set's changes
+  /// from run to run.
   private func suggestion(_ name: String, _ candidates: [String]) -> String {
     let best = candidates
       .map { ($0, editDistance(name, $0)) }

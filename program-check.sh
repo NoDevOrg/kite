@@ -24,10 +24,24 @@ join() {
   [ "$status" = 0 ] || fail "a step above failed"
 }
 
+# Random functions and a random app core, also under the sanitizers. The seed is fixed.
+random() {
+  python3 "$root/tools/randomcheck.py" random.kite 80 1 > random.txt || { cat random.txt; fail "a random program differs"; }
+}
+# It takes the longest and keeps one core busy, so it starts first. The end of the script waits for it.
+random &
+random=$!
+
 cflags=(-std=c11 -Wall -Wextra -Werror -pthread -I "$root/runtime")
+sanitizers=(-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all)
+# Every program links the same runtime, so it is compiled once for each set of flags.
+clang "${cflags[@]}" -O2 -c "$root/runtime/kite.c" -o runtime.o &
+runtime=$!
+clang "${cflags[@]}" "${sanitizers[@]}" -c "$root/runtime/kite.c" -o runtime.sanitized.o
+wait "$runtime"
 build() {
   "$kite" emit-program "$1.kite" > "$1.c"
-  clang "${cflags[@]}" -O2 "$1.c" "$root/runtime/kite.c" -o "$1"
+  clang "${cflags[@]}" -O2 "$1.c" runtime.o -o "$1"
 }
 # Failures that print a NUL. The file is made here because git would call it binary.
 printf 'test "diff" { expect "a\0b" == "c" }\ntest "bare" { expect "a\0b" }\n' > nul.kite
@@ -146,8 +160,7 @@ echo "program-check: algocheck.py passes through the interpreter and through the
 sanitized() {
   local status=0 expected=1
   [ "$(jq .failed "$1--json.actual")" != 0 ] || expected=0
-  clang "${cflags[@]}" -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all \
-    "$1.c" "$root/runtime/kite.c" -o "$1.sanitized" 2> "$1.link.err" || { cat "$1.link.err" >&2; return 1; }
+  clang "${cflags[@]}" "${sanitizers[@]}" "$1.c" runtime.sanitized.o -o "$1.sanitized" 2> "$1.link.err" || { cat "$1.link.err" >&2; return 1; }
   ASAN_OPTIONS="detect_leaks=$2" "./$1.sanitized" --json > "$1.sanitized.actual" 2> "$1.sanitized.err" || status=$?
   if [ -s "$1.sanitized.err" ] || ! diff <(untimed "$1--json.actual") <(untimed "$1.sanitized.actual"); then
     head -40 "$1.sanitized.err" >&2
@@ -165,12 +178,8 @@ for name in "${clean[@]}"; do start sanitized "$name" "$leaks"; done
 # A trap leaves what its test or its update held, and a lambda that reaches itself is never freed.
 leaky=(failures app-failures cycles rollback effects language-without-runaway "${small[@]}")
 for name in "${leaky[@]}"; do start sanitized "$name" 0; done
-# Random functions and a random app core, also under the sanitizers. The seed is fixed.
-random() {
-  python3 "$root/tools/randomcheck.py" random.kite 80 1 > random.txt || { cat random.txt; fail "a random program differs"; }
-}
-start random
 join
+wait "$random" || fail "a step above failed"
 echo "program-check: the sanitizers found nothing in ${clean[*]} (leaks=$leaks)"
 echo "program-check: the sanitizers found nothing in ${leaky[*]} (leaks=0)"
 echo "program-check: randomcheck.py, $(cat random.txt)"
