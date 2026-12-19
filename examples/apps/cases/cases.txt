@@ -1,0 +1,20 @@
+# What the buyer chose, then what the app must show. The order limit is 10.
+# lines are quantity:stock, or - for a cart with no lines.
+# `./apps-check.sh cases` runs every row through the interpreter.
+# name signedIn card lines items waiting blocked label disabled
+ready true cardValid 2:inStock 2 0 false placeOrder false
+backordered-line-waits true cardValid 2:inStock,3:backordered 5 3 false placeOrder false
+ten-items-fit true cardValid 4:inStock,6:inStock 10 0 false placeOrder false
+eleven-items-do-not true cardValid 9:inStock,2:backordered 11 2 false overLimit true
+sold-out-line-blocks true cardValid 2:inStock,3:backordered,1:soldOut 6 3 true removeSoldOut true
+sold-out-before-over-limit true cardValid 9:inStock,9:soldOut 18 0 true removeSoldOut true
+zero-of-a-sold-out-line true cardValid 1:inStock,0:soldOut 1 0 false placeOrder false
+empty-cart true cardValid - 0 0 false addItems true
+all-quantities-zero true cardValid 0:inStock,0:backordered,0:soldOut 0 0 false addItems true
+empty-cart-no-card true none - 0 0 false addItems true
+no-card true none 1:inStock 1 0 false addCard false
+expired-card true cardExpired 1:inStock 1 0 false updateCard false
+blocked-before-no-card true none 1:soldOut 1 0 true removeSoldOut true
+signed-out false cardValid 2:inStock 2 0 false signIn false
+signed-out-first false none 1:soldOut 1 0 true signIn false
+signed-out-empty-cart false none - 0 0 false signIn false

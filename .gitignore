@@ -2,3 +2,12 @@
 .swiftpm/
 __pycache__/
 .DS_Store
+examples/apps/*/generated/
+examples/apps/*/dist/
+examples/apps/*/build/
+*.xcodeproj/
+examples/apps/android/.gradle/
+examples/apps/android/.kotlin/
+examples/apps/android/app/build/
+examples/apps/android/app/.cxx/
+examples/apps/android/local.properties
