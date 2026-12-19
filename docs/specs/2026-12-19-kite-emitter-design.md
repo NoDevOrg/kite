@@ -19,7 +19,7 @@ The aim is a Kite that builds with only a C compiler. The [lexer](2026-12-19-kit
 4. **The driver's command is `emit-program <file>` (coordinator).** It prints an `err` to stderr, where the other commands print to stdout, because the reference does. That includes the line for a file that can't be read.
 5. **One loop with a list of work (coordinator for no recursion, my call for the shape).** See "How it works".
 6. **No seed and no CI job without Swift (coordinator).** The fixed point is checked on each run and its C is thrown away.
-7. **`check.sh` takes the part to run (my call).** `./check.sh` runs everything. `./check.sh bootstrap` builds `kite` and runs `bootstrap-check.sh`, and `./check.sh programs` builds `kite` and runs all the others. CI has a job for each on each host, because one job can't hold both in 10 minutes.
+7. **`check.sh` takes the part to run (my call).** `./check.sh` runs everything. `./check.sh front` and `./check.sh emitter` build `kite` and run one half of `bootstrap-check.sh` each, and `./check.sh programs` builds `kite` and runs all the others. CI has a job for each on each host. The first run had one job for all of `bootstrap-check.sh`, and it took 17 minutes on Linux, where the limit is 10.
 
 ## Order
 
@@ -122,7 +122,7 @@ Equal C1 and C2 show that the Kite emitter agrees with the Swift one on this sou
 
 All of this ran on Linux on arm64 with 20 cores, at the commit that adds this section or the one before it. CI repeats `check.sh` on macOS and on Linux.
 
-**The script.** `./check.sh` exits with 0, and so does each half. The comparison covers 30 files and the joined compiler, 790 sources with errors, 143 small sources, 572 sources with text, 35 deep or long ones, and 4,060 random inputs. The interpreter group covers 30 files, the joined compiler and 996 pinned sources with `--max-steps 100000000 --max-memory 2000 --max-items 20000000`. Under the sanitizers, with leak detection, the groups cover the files, the errors, the constructs, the text, the nesting and 810 random inputs.
+**The script.** `./check.sh` exits with 0, and so does each part. The three parts together print the same 68 lines as the whole. The comparison covers 30 files and the joined compiler, 790 sources with errors, 143 small sources, 572 sources with text, 35 deep or long ones, and 4,060 random inputs. The interpreter group covers 30 files, the joined compiler and 996 pinned sources with `--max-steps 100000000 --max-memory 2000 --max-items 20000000`. Under the sanitizers, with leak detection, the groups cover the files, the errors, the constructs, the text, the nesting and 810 random inputs.
 
 **The fixed point.** The joined compiler has 134,497 bytes and its C 598,983. That is 3.0% of the driver's limit, so there is room for C 33 times as large. C1, C2 and C3 are the same.
 

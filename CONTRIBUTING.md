@@ -11,7 +11,7 @@ mise install
 ./check.sh
 ```
 
-CI runs the same script on macOS and Linux, in two jobs on each: `./check.sh bootstrap` checks the compiler that is written in Kite, and `./check.sh programs` everything else. A pull request needs all four to pass. Keep each job under 10 minutes.
+CI runs the same script on macOS and Linux, in three jobs on each: `./check.sh front` checks the lexer, the parser and the checker that are written in Kite, `./check.sh emitter` the emitter, and `./check.sh programs` everything else. A pull request needs all six to pass. Keep each job under 10 minutes.
 
 ## Rules for a change
 

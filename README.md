@@ -65,7 +65,7 @@ mise install
 ./check.sh
 ```
 
-`./check.sh bootstrap` runs only the checks of the compiler in Kite, and `./check.sh programs` only the others. CI runs the two as separate jobs.
+`./check.sh front` checks only the lexer, the parser and the checker in Kite, `./check.sh emitter` only the emitter in Kite, and `./check.sh programs` everything else. CI runs the three as separate jobs.
 
 `check.sh` tests each example on a temporary copy and fails if a run changed the copy. Only `kite test --record` writes to a source file. Update the counts in [check.sh](check.sh) when you add tests to an example.
 

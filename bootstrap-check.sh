@@ -1,8 +1,14 @@
 #!/usr/bin/env bash
 # Compiles the parts of the compiler that are written in Kite, and compares each with its Swift
-# counterpart. Also checks the calls from C that their drivers make.
+# counterpart. Also checks the calls from C that their drivers make. `front` compares only the lexer, the
+# parser and the checker, and `emitter` only the emitter. Both run the steps that the two share.
 set -euo pipefail
 cd "$(dirname "$0")"
+half="${1:-all}"
+case "$#:$half" in
+  0:all | 1:front | 1:emitter) ;;
+  *) echo "usage: ./bootstrap-check.sh [front|emitter]" >&2; exit 2 ;;
+esac
 # Put the tools pinned in mise.toml on PATH. The script changes directory later.
 eval "$(mise env -s bash)"
 root="$PWD"
@@ -201,16 +207,20 @@ examples() {
   echo "bootstrap-check: 28 tests in the five examples give the same report from the Kite emitter's C and in the interpreter"
 }
 # Side by side, because many groups don't keep every core busy.
-start fixed_point
-start examples
-start plain
-start sanitized
-start emitted
-start emitted_sanitized
-start group lexcheck "lexer" "$root/compiler/lexer.kite" interpreter "$files"
-start group parsecheck "parser" "$root/compiler/lexer.kite" interpreter "$root/compiler/parser.kite" "$files"
-start group diagcheck "checker" "$root/compiler/lexer.kite" interpreter "$root/compiler/parser.kite" "$root/compiler/checker.kite" "$files"
-start group emitcheck "emitter" "$root/compiler/lexer.kite" interpreter "$root/compiler/parser.kite" "$root/compiler/checker.kite" "$root/compiler/emitter.kite" "$files"
+if [ "$half" != front ]; then
+  start fixed_point
+  start examples
+  start emitted
+  start emitted_sanitized
+  start group emitcheck "emitter" "$root/compiler/lexer.kite" interpreter "$root/compiler/parser.kite" "$root/compiler/checker.kite" "$root/compiler/emitter.kite" "$files"
+fi
+if [ "$half" != emitter ]; then
+  start plain
+  start sanitized
+  start group lexcheck "lexer" "$root/compiler/lexer.kite" interpreter "$files"
+  start group parsecheck "parser" "$root/compiler/lexer.kite" interpreter "$root/compiler/parser.kite" "$files"
+  start group diagcheck "checker" "$root/compiler/lexer.kite" interpreter "$root/compiler/parser.kite" "$root/compiler/checker.kite" "$files"
+fi
 join
 usage() {
   local status=0

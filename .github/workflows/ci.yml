@@ -27,16 +27,26 @@ jobs:
           PREFIX="$RUNNER_TEMP/kite" ./install.sh
           "$RUNNER_TEMP/kite/bin/kite" test examples/todos.kite --quiet
 
-  # The compiler that is written in Kite has its own jobs, so that each job stays under 10 minutes.
-  macos-bootstrap:
-    name: macOS bootstrap
+  # The compiler that is written in Kite has its own jobs, two on each host, so that each job stays under 10 minutes.
+  macos-front:
+    name: macOS front
     runs-on: macos-26
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v2
       - run: swift --version
-      - run: ./check.sh bootstrap
+      - run: ./check.sh front
+
+  macos-emitter:
+    name: macOS emitter
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v2
+      - run: swift --version
+      - run: ./check.sh emitter
 
   linux:
     name: Linux
@@ -54,8 +64,8 @@ jobs:
           PREFIX="$RUNNER_TEMP/kite" ./install.sh
           "$RUNNER_TEMP/kite/bin/kite" test examples/todos.kite --quiet
 
-  linux-bootstrap:
-    name: Linux bootstrap
+  linux-front:
+    name: Linux front
     runs-on: ubuntu-latest
     container: swift:6.2
     timeout-minutes: 20
@@ -64,4 +74,16 @@ jobs:
       - run: apt-get update && apt-get install -y --no-install-recommends curl ca-certificates xz-utils python3
       - uses: jdx/mise-action@v2
       - run: swift --version
-      - run: ./check.sh bootstrap
+      - run: ./check.sh front
+
+  linux-emitter:
+    name: Linux emitter
+    runs-on: ubuntu-latest
+    container: swift:6.2
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: apt-get update && apt-get install -y --no-install-recommends curl ca-certificates xz-utils python3
+      - uses: jdx/mise-action@v2
+      - run: swift --version
+      - run: ./check.sh emitter
