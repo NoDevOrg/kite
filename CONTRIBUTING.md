@@ -11,7 +11,7 @@ mise install
 ./check.sh
 ```
 
-CI runs the same checks on macOS and Linux, in four jobs on each: `./check.sh front` checks the lexer, the parser and the checker that are written in Kite, `./check.sh emitter` the emitter, `./seed-check.sh` the `kite` that a C compiler builds from the seed, and `./check.sh programs` everything else. The seed job on Linux runs twice, with GCC and with Clang, in a container without Swift. A pull request needs all nine to pass. Keep each job under 10 minutes.
+CI runs the same checks on macOS and Linux, split into jobs. `./check.sh` with the names of parts, such as `./check.sh lexer checker`, checks those parts of the compiler that is written in Kite. `./seed-check.sh` checks the `kite` that a C compiler builds from the seed, and `./check.sh programs` everything else. Linux has a job for each of `lexer checker`, `parser`, `emitter` and `emitter-sanitized`, and macOS has one for the first three parts and one for the emitter. The seed job on Linux runs twice, with GCC and with Clang, in a container without Swift. A pull request needs all of them to pass. Keep each job under 7 minutes, because GitHub's machines can take almost twice as long from one run to the next.
 
 ## Rules for a change
 

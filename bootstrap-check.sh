@@ -1,14 +1,23 @@
 #!/usr/bin/env bash
 # Compiles the parts of the compiler that are written in Kite, and compares each with its Swift
-# counterpart. Also checks the calls from C that their drivers make. `front` compares only the lexer, the
-# parser and the checker, and `emitter` only the emitter. Both run the steps that the two share.
+# counterpart. Also checks the calls from C that their drivers make.
+#
+# usage: ./bootstrap-check.sh [lexer|parser|checker|emitter|emitter-sanitized]...
+#
+# It compares the parts that it is given, or all of them. Every run starts with the steps that they share.
 set -euo pipefail
 cd "$(dirname "$0")"
-half="${1:-all}"
-case "$#:$half" in
-  0:all | 1:front | 1:emitter) ;;
-  *) echo "usage: ./bootstrap-check.sh [front|emitter]" >&2; exit 2 ;;
-esac
+groups=(lexer parser checker emitter emitter-sanitized)
+if [ "$#" = 0 ]; then set -- "${groups[@]}"; fi
+for chosen in "$@"; do
+  case " ${groups[*]} " in
+    *" $chosen "*) ;;
+    *) echo "usage: ./bootstrap-check.sh [$(IFS="|"; echo "${groups[*]}")]..." >&2; exit 2 ;;
+  esac
+done
+chosen=" $* "
+# wants <part>: whether this run compares the part.
+wants() { [[ "$chosen" == *" $1 "* ]]; }
 # Put the tools pinned in mise.toml on PATH. The script changes directory later.
 eval "$(mise env -s bash)"
 root="$PWD"
@@ -71,7 +80,7 @@ done
 "$kite" emit-program calls.kite > calls.gen.c
 "$kite" emit-program compiler.kite > compiler.gen.c
 # seed-check.sh compares the seed with what the kite built from it prints.
-if [ "$half" != front ]; then
+if wants emitter; then
   cmp "$root/seed/compiler.c" compiler.gen.c ||
     fail "seed/compiler.c isn't the C that the Swift kite prints for compiler/. Run ./seed/update.sh and commit the seed. If that changes nothing, ProgramCompiler.swift and compiler/emitter.kite print different C"
   echo "bootstrap-check: the Swift kite prints the committed seed, $(cksum < compiler.gen.c | awk '{ print $2 " bytes, cksum " $1 }')"
@@ -120,17 +129,21 @@ group() {
   line=$(python3 "$root/tools/$tool.py" "$@") || { echo "$line" >&2; fail "$tool.py ${*:2} fails"; }
   echo "bootstrap-check: $label, $line"
 }
-plain() {
+lexer() {
   group lexcheck "lexer" ./driver files "$files"
   group lexcheck "lexer" ./driver errors
   group lexcheck "lexer" ./driver edges
   group lexcheck "lexer" ./driver limits
+}
+parser() {
   group parsecheck "parser" ./driver files "$files" compiler.kite
   group parsecheck "parser" ./driver errors
   group parsecheck "parser" ./driver edges
   group parsecheck "parser" ./driver nesting
   group parsecheck "parser" ./driver limits
   group parsecheck "parser" ./driver random 3000 1
+}
+checker() {
   group diagcheck "checker" ./driver ties
   group diagcheck "checker" ./driver files "$files" compiler.kite
   group diagcheck "checker" ./driver errors
@@ -155,14 +168,18 @@ emitted() {
   group emitcheck "emitter" ./driver edits 1000 1
   group emitcheck "emitter" ./driver tokens 1000 1
 }
-sanitized() {
+lexer_sanitized() {
   group lexcheck "lexer with sanitizers" ./driver.sanitized files "$files"
   group lexcheck "lexer with sanitizers" ./driver.sanitized errors
   group lexcheck "lexer with sanitizers" ./driver.sanitized random 400 1
+}
+parser_sanitized() {
   group parsecheck "parser with sanitizers" ./driver.sanitized files "$files" compiler.kite
   group parsecheck "parser with sanitizers" ./driver.sanitized errors
   group parsecheck "parser with sanitizers" ./driver.sanitized edges
   group parsecheck "parser with sanitizers" ./driver.sanitized random 2000 2
+}
+checker_sanitized() {
   group diagcheck "checker with sanitizers" ./driver.sanitized files "$files" compiler.kite
   group diagcheck "checker with sanitizers" ./driver.sanitized errors
   group diagcheck "checker with sanitizers" ./driver.sanitized json
@@ -214,18 +231,26 @@ examples() {
   echo "bootstrap-check: 28 tests in the five examples give the same report from the Kite emitter's C and in the interpreter"
 }
 # Side by side, because many groups don't keep every core busy.
-if [ "$half" != front ]; then
+if wants emitter; then
   start fixed_point
   start examples
   start emitted
-  start emitted_sanitized
   start group emitcheck "emitter" "$root/compiler/lexer.kite" interpreter "$root/compiler/parser.kite" "$root/compiler/checker.kite" "$root/compiler/emitter.kite" "$files"
 fi
-if [ "$half" != emitter ]; then
-  start plain
-  start sanitized
+if wants emitter-sanitized; then start emitted_sanitized; fi
+if wants lexer; then
+  start lexer
+  start lexer_sanitized
   start group lexcheck "lexer" "$root/compiler/lexer.kite" interpreter "$files"
+fi
+if wants parser; then
+  start parser
+  start parser_sanitized
   start group parsecheck "parser" "$root/compiler/lexer.kite" interpreter "$root/compiler/parser.kite" "$files"
+fi
+if wants checker; then
+  start checker
+  start checker_sanitized
   start group diagcheck "checker" "$root/compiler/lexer.kite" interpreter "$root/compiler/parser.kite" "$root/compiler/checker.kite" "$files"
 fi
 join

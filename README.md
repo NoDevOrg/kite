@@ -99,7 +99,7 @@ mise install
 ./check.sh
 ```
 
-`./check.sh front` checks only the lexer, the parser and the checker in Kite, `./check.sh emitter` only the emitter in Kite, `./seed-check.sh` the build from the seed, and `./check.sh programs` everything else. CI runs the four as separate jobs.
+`./check.sh lexer parser checker` checks only those parts of the compiler in Kite, `./check.sh emitter emitter-sanitized` only the emitter, `./seed-check.sh` the build from the seed, and `./check.sh programs` everything else. CI runs them as separate jobs.
 
 `check.sh` tests each example on a temporary copy and fails if a run changed the copy. Only `kite test --record` writes to a source file. Update the counts in [check.sh](check.sh) when you add tests to an example.
 
