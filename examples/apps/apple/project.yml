@@ -1,0 +1,66 @@
+# Run `mise exec -- xcodegen` here to write Checkout.xcodeproj, which Git ignores.
+name: Checkout
+options:
+  bundleIdPrefix: dev.kite.examples
+  deploymentTarget: { iOS: "18.0", macOS: "15.0" }
+settings:
+  SWIFT_VERSION: "6.0"
+settingGroups:
+  # Sign to run on this machine only. There is no team. XcodeGen sets an identity on
+  # each target, so each target has to replace it.
+  local-signing:
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+targets:
+  Checkout:
+    type: application
+    supportedDestinations: [iOS, macOS]
+    sources:
+      - Sources
+      - { path: generated/rules.c, optional: true, buildPhase: sources }
+      - { path: generated/rules.swift, optional: true, buildPhase: sources }
+    preBuildScripts:
+      - name: Generate the checkout rule
+        basedOnDependencyAnalysis: false
+        # Xcode sets SDKROOT to the app's platform, and `swift build` would follow it.
+        script: |
+          env -i HOME="$HOME" PATH="$PATH" DEVELOPER_DIR="$DEVELOPER_DIR" ${KITE:+KITE="$KITE"} \
+            "$SRCROOT/../generate.sh" "$SRCROOT/generated"
+        outputFiles: [$(SRCROOT)/generated/rules.c, $(SRCROOT)/generated/rules.swift, $(SRCROOT)/generated/rules.h]
+    settings:
+      groups: [local-signing]
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.kite.examples.checkout
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        SWIFT_OBJC_BRIDGING_HEADER: $(SRCROOT)/generated/rules.h
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+  CartTests:
+    type: bundle.unit-test
+    supportedDestinations: [iOS, macOS]
+    sources:
+      - Tests
+      - { path: ../cases/cases.txt, buildPhase: resources }
+    dependencies: [target: Checkout]
+    settings:
+      groups: [local-signing]
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        # The executable is in Contents/MacOS on macOS and at the top of the app on iOS.
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/Checkout.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Checkout
+  CheckoutUITests:
+    type: bundle.ui-testing
+    supportedDestinations: [iOS]
+    sources: [UITests]
+    dependencies: [target: Checkout]
+    settings:
+      groups: [local-signing]
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Checkout:
+    build: { targets: { Checkout: all } }
+    test: { targets: [CartTests] }
+  CheckoutUI:
+    build: { targets: { Checkout: all } }
+    test: { targets: [CheckoutUITests] }

@@ -1,0 +1,3 @@
+# Generates Checkout.xcodeproj from project.yml.
+[tools]
+xcodegen = "2.49.1"
