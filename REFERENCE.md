@@ -4,6 +4,7 @@ Kite is a small language for app logic. A program is one `.kite` file of `type`,
 
 ```
 ./kite check file.kite             # names, patterns, scopes; no tests run
+    --json                         # every error as JSON, for tools
 ./kite test file.kite              # check, then run every test
     --quiet                        # print failures only
     --record                       # write missing and wrong expected values into the file

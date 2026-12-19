@@ -9,7 +9,7 @@ The aim is a Kite that builds with only a C compiler. The [lexer](2026-12-19-kit
 - `Checker.swift` walks the tree and collects diagnostics. `main.swift` merges the prelude into the program first, and prints the diagnostics as text or as JSON.
 - `compiler/parser.kite` has the tree, and `parse(source)`.
 - `compiler/main.c` runs `dump-tokens` and `dump-ast`.
-- Every `.kite` file in the repository checks clean, so comparing those says little. The comparison needs programs with errors.
+- Every `.kite` file in the repository that is a whole program checks clean, so comparing those says little. The comparison needs programs with errors. Two files in `trials/` and the later parts of the compiler continue another file, and have errors alone.
 
 ## Decisions
 
@@ -112,6 +112,8 @@ Objects are separated by `,` and a newline. An empty array is `[`, an empty line
 
 The parser traps on nesting between 11,000 and 100,000 levels and reads chains of any length. The checker adds no limit of its own. The script pins nested constructs at 10,000 levels and chains of 100,000, each with an unknown name at the deepest point, so that a walk that stops early shows. `Checker.swift` calls itself for each level on a 1 GB stack.
 
+By hand, 17 constructs were nested three levels below the deepest that `dump-ast` reads, from 11,106 levels of `if` to 99,985 tuple patterns. Both checkers printed the same for each. `check` calls the parser from two calls further down than `dump-ast` does, so it traps up to two levels earlier, always at a line of the parser. At 40,000 levels the Swift checker still handled all 17. Chains of 1,000,000 gave the same output in both.
+
 ## The item limit
 
 The driver's limit of 20,000,000 items in one value holds for the checker too. The output can be much longer than the source: 500 empty literals of a type with 500 fields give 250,000 diagnostics and 30 MB of JSON. The Kite checker traps on that and the driver exits with 3. Swift prints it.
@@ -120,17 +122,89 @@ The driver's limit of 20,000,000 items in one value holds for the checker too. T
 
 `tools/diagcheck.py` compares the compiled checker with `kite check`, in text and in JSON, on stdout, stderr and exit status. It also requires the two forms of the Swift output to say the same.
 
-- **Ties.** `kite check` alone, many times on inputs whose suggestions tie, against answers that are written out.
+- **Ties.** `kite check`, 20 times on each of ten inputs whose suggestions tie, against answers that are written out.
 - **Files.** Every tracked `.kite` file and the joined compiler.
 - **Errors.** For each place in `Checker.swift` that calls `report` or `checkBinding`, sources that reach it, with the position and the message written out. The tool finds the places in `Checker.swift` and fails when one has no source. Also lexing and parsing errors, several errors in one file, and an unreadable file.
 - **JSON.** Every byte in a message, in UTF-8 of each length, invalid UTF-8, and paths with quotes, backslashes and non-ASCII letters.
-- **Matches.** Pattern sets over types of several shapes, many matches to a file. The checkers have to agree on every set. On the well-typed sets an oracle in Python checks the Swift answer too. It lists the values of the type down to one level below the patterns, with the numbers and strings that the patterns name and one more. It requires that the checker reports something exactly when some value has no arm, and that no arm matches any value a reported one stands for. Without numbers, strings and recursion, and with fewer than eight values reported, they have to add up to every value without an arm.
+- **Matches.** Pattern sets over types of several shapes, many matches to a file. The checkers have to agree on every set. On the well-typed sets an oracle in Python checks the Swift answer too. It lists the values of the type down to one level below the patterns, with one number and one string that no pattern names. It requires that the checker reports something exactly when some value has no arm, and that no arm matches any value a reported one stands for. When it reports fewer than eight, they have to add up to every value without an arm. A value that has one of the named numbers or strings is left out of the list, because the search never looks at those.
 - **Random edits of programs.** Renamed uses, deleted, copied and moved declarations, statements and arms, replaced patterns, `let` against `var`, assignments, shadowed cases. The line counts each diagnostic and the group fails if one is never reached.
 - **Random edits of tokens.** The edits of `parsecheck.py` that parse.
 - **Nesting and limits.** What "Deep input" says, long output below the item limit, and a trap above it.
 - **The interpreter.** Both functions on every tracked file, the joined compiler and the pinned errors.
 - **Sanitizers.** Files, errors, matches and random edits, with leak detection on Linux.
 - **Names.** `tools/namecheck.py` with three parts.
+
+## Checked
+
+Run on 2026-12-19 on Linux (aarch64, 20 cores) with Swift 6.4.1 and its clang 21. CI runs the same scripts on macOS and on Linux x86-64.
+
+| Check | Result | What it doesn't cover |
+|---|---|---|
+| Ties | 10 inputs give the written answer in 20 runs each. Before the change, 7 of them gave two or more answers in 20 runs | Ties between names that aren't ASCII, which can't exist |
+| Files | 25 files and the joined compiler have no errors, and 4 files that continue another one have the same 246 | |
+| Errors | 148 sources print the 255 errors written in `diagcheck.py`, in both forms, from all 24 places that can report. 3 unreadable paths print the same | |
+| The labels of those places, by hand | an instrumented copy of `Checker.swift` reported from the place each label names. The call for the names of a `for` never did | |
+| JSON | 277 texts and 5 paths print the same | Paths that aren't UTF-8 |
+| Matches, seed 1 in the script | all 3,795 small sets and 5,000 random ones agree. 3,111 miss a value and 4,202 don't, as the oracle says. 1,482 mix types | The oracle doesn't check the 1,482, nor the order of the values |
+| Matches, seed 11, by hand | 200,000 random sets agree. With the small ones, 72,391 miss a value, 71,684 don't and 59,720 mix types | The same |
+| Nesting | 17 constructs, 11 chains and 4 wide inputs print the same | |
+| Limits | 90,000 errors give the same JSON, and 30 MB of it traps with status 3 | |
+| Random edits of programs, seed 1 in the script | 2,000 agree | |
+| Random edits of programs, seed 11, by hand | 40,000 agree. 20,966 have several errors, 7,156 have none and 783 don't parse | Programs unlike the repository's |
+| Random edits of tokens, seed 11, by hand | the 12,601 of 100,000 that parse agree | |
+| Sanitizers, in the script | files, errors, JSON, 2,000 sets and 500 edits, with leak detection on Linux | The trap over the item limit |
+| Sanitizers, by hand | 50,000 sets, 10,000 edits of programs, 20,000 edits of tokens and the nesting group | |
+| Interpreter | 29 files, the joined compiler and 292 sources with errors give the same text and JSON under the default budgets. The joined compiler takes between 7 and 8 of the 10 million steps | Sources that aren't valid UTF-8 |
+| The checker's own tests | 11 pass in both | |
+
+The programs among the 40,000 that had each diagnostic, a `~` for one with a suggestion:
+
+| Diagnostic | Programs | Diagnostic | Programs | Diagnostic | Programs |
+|---|---|---|---|---|---|
+| 1 type twice | 211 | 9, 13 unknown name | 13,328 | 16 unknown type ~ | 590 |
+| 2 enum twice | 96 | 9, 13 unknown name ~ | 17,078 | 17 arm for everything | 3,374 |
+| 3 case twice | 427 | 10 `for` pattern | 654 | 17 arm for everything ~ | 299 |
+| 4 function twice | 1,982 | 11 `break` | 261 | 18 missing case | 6,496 |
+| 5 case as a variable | 2,822 | 12 `return` | 225 | 19 `if let` | 288 |
+| 6 `let` pattern | 1,392 | 14 missing field | 1,596 | 20 `?` | 173 |
+| 6 `var` pattern | 593 | 15 extra field | 390 | 21 number of values | 1,116 |
+| 7 outer `var` | 691 | 15 extra field ~ | 1,192 | 22 unknown case | 2,070 |
+| 8 not a `var` | 1,305 | 16 unknown type | 5,525 | 22 unknown case ~ | 3,135 |
+
+`bootstrap-check.sh` takes 59 seconds on this machine, and took 30 before. `./check.sh` takes 98, and took 80. The compiled checker checks the joined sources in 42 ms, and `kite check` in 16.
+
+Each of these was changed once in a copy of the repository. `bootstrap-check.sh` exited 1 every time, and 0 on an unchanged copy. Each changed program compiled. The script stops at the first failure, so the groups also ran one by one.
+
+| Change | What failed |
+|---|---|
+| The names of a block that stands alone leak out | errors, the interpreter. The random edits didn't find it |
+| A lambda can assign an outer `var` | its own tests, errors, random edits, the interpreter |
+| A `let` may have a case's name | the same |
+| A case may be declared twice | its own tests, errors, matches, both kinds of edits, the interpreter |
+| A match may miss one case | its own tests, files, errors, matches, nesting, edits, the interpreter |
+| `true` is tried before `false`, which names other values first | its own tests, matches |
+| The values inside a missing case trade places | its own tests, errors, matches, random edits, the interpreter |
+| Nine missing values instead of eight | errors, matches, nesting, random edits, the interpreter |
+| Two diagnostics at one place trade places | its own tests, errors, limits, random edits, the interpreter |
+| No sorting by place | its own tests, files, errors, matches, edits, the interpreter |
+| `match doesn't handle` instead of `match does not handle` | the same, and nesting |
+| A tuple arm that matches everything is reported at the `match` | its own tests, errors, matches, the interpreter |
+| No `\f` in JSON | its own tests, JSON, the interpreter |
+| The last of two tied suggestions wins | its own tests, ties, files, errors, matches, edits, the interpreter |
+| Names in scope and globals are sorted together | ties, files, edits, the interpreter |
+| `Checker.swift` doesn't sort the types | ties |
+| `none` is missing from the prelude | its own tests, files, errors, matches, edits, the interpreter |
+| The driver exits with 0 after an error | every group that has an error, the lexer's too |
+| The JSON form returns its errors as `ok` | the same, and the interpreter |
+| The walk calls itself for the left side of an operator | nesting |
+| The cap of the walk is a third | nesting |
+| `Checker.swift` reports from one more place | files, errors, random edits, the interpreter |
+
+## Found on the way
+
+- The driver didn't free its buffer when a path could be opened and not read, such as a directory. The sanitized error group found it, and the driver now does.
+- In a `match` whose first arm with a constructor has a misspelled case, `kite check` also says `match does not handle _`, because that arm decides the type of the column. With the misspelled arm later, it doesn't. Both checkers do this. It is extra output next to the right error, so it stays.
+- A parameter called `_` is in scope as a name, so `fn f(_: Int) -> Int { q }` gets `did you mean '_'?`. Both do this too.
 
 ## Not in this change
 
