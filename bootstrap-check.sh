@@ -199,7 +199,7 @@ emitted_sanitized() {
 }
 interpreted() {
   local name
-  group testcheck "interpreter" ./driver files "$files" compiler.kite
+  group testcheck "interpreter" ./driver files "$files" compiler.kite 15 273
   for name in errors coverage steps limits memory refusals; do group testcheck "interpreter" ./driver "$name"; done
   group testcheck "interpreter" ./driver random 6 60 1
 }

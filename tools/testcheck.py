@@ -1,7 +1,7 @@
 """Compares `<driver> test` with the Swift `kite test`: stdout, stderr and exit status. The driver is
 compiler/main.c with the compiled parts of the compiler. Only the time is left out.
 
-usage: python3 tools/testcheck.py <driver> files <count> <joined compiler>
+usage: python3 tools/testcheck.py <driver> files <count> <joined compiler> <refused files> <their other tests>
        python3 tools/testcheck.py <driver> errors|coverage|steps|limits|memory|refusals|growth|fixtures
        python3 tools/testcheck.py <driver> random <programs> <functions> <first seed>
        python3 tools/testcheck.py <driver> interpreter <part of the compiler>...
@@ -23,7 +23,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from lexcheck import KITE, ROOT, calls_in_interpreter, expect_count, first_difference, read, run, tracked
 from randomcheck import Generator
-from testcases import APPS, ERRORS, GROWTH, HEAVY, ITEMS, LIGHT, MEMORY, RECURSION, STEPS, UNREACHABLE
+from testcases import APPS, ERRORS, GROWTH, HEAVY, ITEMS, LIGHT, MEMORY, RECURSION, SETTLED, STEPS, UNREACHABLE
 
 TEXT_TIME = re.compile(rb" in \d+\.\d\d ms\n\Z")
 JSON_TIME = re.compile(rb'^  "milliseconds" : [0-9.e+-]+,$', re.M)
@@ -144,7 +144,7 @@ def count_tests(source):
     return len(re.findall(r"^test ", source, re.M))
 
 
-def files(driver, wanted, joined):
+def files(driver, wanted, joined, apps, others):
     tests = Tests(driver)
     names = tracked()
     expect_count(names, wanted)
@@ -165,6 +165,8 @@ def files(driver, wanted, joined):
                 jobs += [(f"{name} without its app cores", path, flags) for flags in FLAGS]
         else:
             jobs += [(name, path, flags) for flags in FLAGS]
+    if (refused, rest) != (int(apps), int(others)):
+        sys.exit(f"{refused} files are refused and have {rest} tests without an app core, not {apps} and {others}. Change the numbers in bootstrap-check.sh if that's right")
     jobs += [("the joined compiler", os.path.abspath(joined), flags) for flags in FLAGS]
     tests.paths(jobs)
     return (
@@ -252,6 +254,10 @@ def limits(driver):
     out, err, status = tests.alone(wide, "--max-items", most)
     if err or status != 1 or out.count(b'needed more than 256 MB of memory (--max-memory)') != 2:
         sys.exit(f"--max-items {most} exits with {status}\n{out.decode()}{err.decode()}")
+    # A range that fits its limits and not the runtime of the interpreter, which holds 1,000,000,000 items.
+    out, err, status = tests.alone('test "a" { range(0, 1000000001) }\n', "--max-items", "1000000001", "--max-memory", "100000")
+    if err or status != 1 or failures(out.decode()) != ['1:17 test "a" needed more than 100000 MB of memory (--max-memory)']:
+        sys.exit(f"a range past 1,000,000,000 items exits with {status}\n{out.decode()}{err.decode()}")
     jobs = []
     for source, _ in RECURSION:
         for calls in (99999, 100000, 100001):
@@ -286,6 +292,8 @@ def memory(driver):
             if err or status != len(wanted) or found != wanted or b"ok    next\n" not in out:
                 sys.exit(f"{name} in {build}: {found} and status {status}, not {wanted}\n{err.decode()[:2000]}")
 
+    tests.sources([(source, source, flags) for source, flags in SETTLED])
+
     def fits(job):
         body, count = job
         source = f'test "a" {{\n  {body.replace("N", str(count))}\n}}\n'
@@ -304,7 +312,7 @@ def memory(driver):
             sys.exit(f"{body}\nfits 1 MB with an N of {low}, not {most}")
     return (
         f"{len(HEAVY)} programs run out of 32 MB in both builds and {len(LIGHT)} don't, and the next test passes. "
-        f"{len(MEMORY)} programs fit 1 MB up to their pinned size")
+        f"{len(MEMORY)} programs fit 1 MB up to their pinned size, and counting changes no place and no other message in {len(SETTLED)} more")
 
 
 def refusals(driver):

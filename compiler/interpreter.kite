@@ -381,6 +381,8 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
   let slack = max(memory_limit / 4, 4096)
   var wall = max(memory_limit, slack)
   var pending = 0
+  // Where a failure of the count is, which is the call or operator if that builds something large.
+  var spot = last
   var after = 0
   // The number at the bottom stands for the end of the test.
   var nodes = [ex_int(0)]
@@ -848,11 +850,12 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
           } else {
             let left = vals[vals.count - 1]
             if op == "+" {
-              let cost = run_cost(left) + run_cost(value)
+              var cost = run_cost(left) + run_cost(value)
+              if cost > 4096 { cost = run_build_cost(run_joined_size(left, value), cost, item_limit) }
               if built + cost > wall {
                 nodes = nodes.append(node)
                 ats = ats.append(at)
-                if cost >= 16384 { last = loc }
+                spot = if cost >= 16384 { loc } else { last }
                 pending = cost
                 after = 1
                 mode = 7
@@ -1106,6 +1109,7 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
     } else if mode == 2 {
       value = val_unit
       if built > wall {
+        spot = last
         after = 2
         mode = 7
         continue
@@ -1187,7 +1191,7 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
         _ -> 0
       }
       if built + cost > wall {
-        if cost >= 16384 { last = run_loc(calling) }
+        spot = if cost >= 16384 { run_loc(calling) } else { last }
         pending = cost
         after = 3
         mode = 7
@@ -1422,7 +1426,8 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
       let live = run_live(vals, slots, value, calls.map(call -> call.closure).append(closure), cells, memory_limit)
       if live.size + pending > memory_limit {
         wrong = "test " + run_quote(t.name) + " needed more than " + p.limits.memory.to_string() + " MB of memory (--max-memory)"
-        place = last
+        last = spot
+        place = spot
         mode = -1
       } else {
         for n in range(0, cells.count) { if !live.cells.has(n) { cells[n] = val_unit } }
@@ -1872,13 +1877,24 @@ fn run_distance(from: Int, to: Int) -> Int {
   if from >= to { 0 } else if from < 0 && to > 9223372036854775807 + from { 9223372036854775807 } else { to - from }
 }
 
+// What a value of `size` items costs. One past the limit is never built. One that the runtime can't hold is
+// past any memory, whatever the flags say.
+fn run_build_cost(size: Int, cost: Int, limit: Int) -> Int {
+  if size > limit { 1 } else if size > 1000000000 { 4611686018427387904 } else { cost }
+}
+
+// The size of `left + right` as the limit on items counts it.
+fn run_joined_size(left: RunValue, right: RunValue) -> Int {
+  let size = value -> match value { val_string(_, bytes, _) -> bytes, val_list(items, _) -> items.count, _ -> 0 }
+  size(left) + size(right)
+}
+
 fn run_builtin_cost(name: String, args: List<RunValue>, limit: Int) -> Int {
   if name != "range" || args.count != 2 { return 1 }
   let from = match args[0] { val_int(n) -> n, _ -> 0 }
   let to = match args[1] { val_int(n) -> n, _ -> 0 }
   let size = run_distance(from, to)
-  // The largest ranges count as less than they are, so that the sum of all sizes stays an Int.
-  if size > limit { 1 } else { min(size, 4611686018427387904) + 1 }
+  run_build_cost(size, min(size, 1000000000) + 1, limit)
 }
 
 fn run_builtin(name: String, args: List<RunValue>, labels: Int, limit: Int, id: Int) -> RunDone {
@@ -1945,7 +1961,7 @@ fn run_method_cost(receiver: RunValue, name: String, args: List<RunValue>, limit
       "join" -> {
         var size = match args.first() { some(val_string(_, more, _)) -> more * items.count, _ -> 0 }
         for item in items { match item { val_string(_, more, _) -> { size = size + more }, _ -> {} } }
-        if size > limit { 1 } else { size / 48 + 1 }
+        run_build_cost(size, size / 48 + 1, limit)
       }
       _ -> items.count / 48 + 3
     }

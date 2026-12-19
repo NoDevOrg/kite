@@ -216,6 +216,8 @@ Allowed, and there are no others:
 
 Two more are in Swift's interpreter and not in the language. `--max-steps 9223372036854775807` crashed it, because a sum didn't fit an Int. This change fixes that, and `expect-check.sh` pins it. With `--max-items` near that number and a range of that size, Swift still crashes, where the interpreter in Kite says that the test needs more memory. No useful limit gets near it, so this change leaves it.
 
+The runtime holds at most 1,000,000,000 items in one value. If `--max-items` and `--max-memory` both allow more, which takes 48 GB, the interpreter in Kite reports a range, a sum or a `join` of that size as more memory than the limit. Swift tries to build it. Growing a list past that size one item at a time traps.
+
 ## Names
 
 Cases start with `val_` for values and `do_` for the work that a walk has left. Functions start with `run_`, except the dump `dump_tests`. `namecheck.py` gets both.
@@ -242,7 +244,7 @@ Cases start with `val_` for values and `do_` for the work that a walk has left. 
 
 `tools/testcheck.py` runs `kite test` from the Swift build and from the driver, and compares stdout, stderr and status. Only the time is left out.
 
-- **Files.** Every tracked `.kite` file and the joined compiler, with 11 sets of flags. Files that use app cores have to be refused with the sentence. Their other tests run too, from a copy in which the lines of the tests with an app core are empty.
+- **Files.** Every tracked `.kite` file and the joined compiler, with 11 sets of flags. Files that use app cores have to be refused with the sentence. How many are refused is pinned. Their other tests, 273 of them, run too, from a copy in which the lines of the tests with an app core are empty.
 - **Errors.** A source for each row of the first table, with its message and place written out in `tools/testcases.py`. The tool reads the messages out of `Interpreter.swift`, and fails when one has no source and isn't on the list of those that can't be reached or belong to app cores. A message that several operators or methods share has a source for each.
 - **Steps.** Programs whose number of steps was found with Swift and is pinned. Both builds pass with that number and fail with one less.
 - **Items and recursion.** Just under and just over each limit.

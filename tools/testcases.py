@@ -249,6 +249,13 @@ MEMORY = [
     ("var d = set()\n  for i in range(0, N) { d = d.add(i) }", 5461),
     ("let x = range(0, N).map(x -> y -> x)", 3403),
 ]
+# Programs in which the memory is counted and found to be enough. The count must not move the place of a later
+# failure, and a value past the limit on items has to fail there and not at the memory.
+SETTLED = [
+    ('fn key() -> Int { 0 }\ntest "a" { var d = dict()\n  for i in range(0, 5500) { d = d.set(i, i) }\n  d.set(key(), 9) }\n'
+     'test "b" { while true, max 200000 { 1 } }\n', ("--max-memory", "2", "--max-steps", "200000")),
+    ('test "a" { let x = range(0, 600000)\n  let y = range(0, 500000)\n  x + y }\n', ("--max-memory", "64")),
+]
 
 # Loops whose work has to grow with N, and not with its square.
 GROWTH = {
