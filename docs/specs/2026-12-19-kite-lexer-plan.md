@@ -34,6 +34,8 @@ Declined:
 
 - Dropping the bare String return from `k_call_strings`. The task asks for a function that returns a String. The fixture has one.
 
+Tasks 4 and 5 became one commit, because both are in `tools/lexcheck.py`.
+
 ## Tasks
 
 ### 1. Byte access
