@@ -95,6 +95,12 @@ The driver `compiler/main.c` prints both kinds of result to stdout and exits wit
 
 A List or String holds at most 1,000,000 items, and every value the Kite lexer makes has to fit. It traps on a source over 1,000,000 bytes, on a dump longer than that, and on a string token that grows past it when invalid bytes become U+FFFD. The Swift lexer has no such limit. The driver reports the trap and exits with 3.
 
+The driver reads anything that `fopen` can read. Swift reads regular files only, so it refuses a device like `/dev/null`.
+
+## Code review
+
+`gpt-6.2-sol` reviewed the diff from `program-host` in one round and approved it with three small findings. The limits group ignored the Swift result, so a Swift lexer that refuses a large file would have passed. It now has to lex. The usage check split a path with spaces, and no longer does. The difference on devices is written down above and not fixed, because the driver is for source files.
+
 ## Checks
 
 `bootstrap-check.sh` runs from `check.sh`. It builds the compiled lexer with `-Wall -Wextra -Werror`, and again with the address and undefined behavior sanitizers. `tools/lexcheck.py` compares it with `kite dump-tokens` on stdout, stderr and exit status.

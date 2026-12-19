@@ -235,13 +235,15 @@ def limits(lexer):
     """Values past the runtime's limit. Swift lexes these, and the compiled lexer has to trap."""
     cases = [
         ("a source over the limit", b" " * 1_000_001, "this list", 1_000_001),
-        ("a string that repairs grow over the limit", b'"' + b"\xff" * 333_334 + b'" ;', "this String", 1_000_002),
+        ("a string that repairs grow over the limit", b'"' + b"\xff" * 333_334 + b'"', "this String", 1_000_002),
         ("a dump over the limit", b"(" * 60_000, "this String", None),
     ]
     comparison = Comparison(lexer)
     for i, (name, source, what, size) in enumerate(cases):
         path = comparison.write(i, source)
-        reference(path)
+        dump, _, accepted = reference(path)
+        if accepted != 0 or not dump.endswith(b" eof end of file\n"):
+            sys.exit(f"kite dump-tokens should lex {name}")
         out, err, status = run(lexer, path)
         wanted = rf"\S+\.kite:\d+:\d+: {what} would hold {size or '[0-9]+'} items; a value can hold at most 1000000 \(--max-items\)\n"
         if out or status != 3 or not re.fullmatch(wanted, err.decode(errors="replace")):

@@ -103,9 +103,11 @@ group "lexer with sanitizers" ./lexer.sanitized files "$files"
 group "lexer with sanitizers" ./lexer.sanitized errors
 group "lexer with sanitizers" ./lexer.sanitized random 400 1
 group "lexer" "$root/compiler/lexer.kite" interpreter "$files"
-for command in "$kite dump-tokens" ./lexer ./lexer.sanitized; do
-  status=0
-  # shellcheck disable=SC2086
-  $command > usage.txt 2>&1 || status=$?
-  [ "$status" = 2 ] || fail "$command should exit with 2 without a file, not $status"
-done
+needs_file() {
+  local status=0
+  "$@" > usage.txt 2>&1 || status=$?
+  [ "$status" = 2 ] || fail "$* should exit with 2 without a file, not $status"
+}
+needs_file "$kite" dump-tokens
+needs_file ./lexer
+needs_file ./lexer.sanitized
