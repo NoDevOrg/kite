@@ -61,4 +61,14 @@ A Kotlin or C binding emitter, changes to the language or compiler, signing, sto
 
 ## Checked
 
-Filled in after the runs.
+Run numbers are GitHub Actions runs of the "Example apps" workflow.
+
+**Passing rule.** Run 50457717257 passed all four jobs. All 16 rows passed on the web (Node), Linux, macOS, an iPhone 17 simulator and an Android 15 x86_64 emulator. The interpreter agreed with all 16. The iOS and Android UI tests passed, as did the 4 checks on the GTK window and the 3 on the page in Chrome. Job times were 79 s for web, 108 s for Linux, 159 s for Apple and 608 s for Android.
+
+**Wrong rule.** Run 50458881117 gave a signed-out buyer the label `addCard`. All four jobs failed in the app's own test step. Web and Linux named the three signed-out rows, and the other 13 passed. The Apple and Android logs said only that the test failed, so `apps-check.sh` now prints the failure text. An earlier attempt failed Web and Android before any app test ran, because the step that builds `kite` tried it out on `rules.kite`. That step now uses `todos.kite`.
+
+**Reordered rule.** Run 50458888769 reordered every enum's cases and every record's fields and passed all four jobs. `Cart.swift` needed its arguments reordered to compile, as decision 14 says. Without that edit, `swiftc` reports three errors, one per input record. Reordering only the enum cases and the result fields needs no edit: all 16 rows passed here with the unchanged `Cart.swift`.
+
+**Seen by a person or an agent.** The web page in Chromium here, light and dark. The other four apps only in CI screenshots. The first macOS screenshot showed a window too short for the button, so the app now sets a default size.
+
+**Not covered.** A real iPhone or Android device, arm64 Android at run time, pointer input on Linux, a UI test on macOS, and browsers other than Chrome.
