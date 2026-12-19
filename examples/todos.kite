@@ -1,0 +1,74 @@
+// A todo list core. The host renders State and sends Actions.
+// This file owns the logic and asks the host to run effects.
+
+type Todo {
+  id: Int
+  title: String
+  done: Bool
+}
+
+type State {
+  todos: List<Todo>
+  loading: Bool
+  error: Option<String>
+}
+
+enum Action {
+  refresh
+  loaded(Result<List<Todo>, HttpError>)
+  add(title: String)
+  saved(Result<Todo, HttpError>)
+  toggle(id: Int)
+}
+
+fn initial() -> State {
+  State { todos: [], loading: false, error: none }
+}
+
+fn update(state: State, action: Action) -> Next<State, Action> {
+  match action {
+    refresh -> state.with(loading: true).then(http.get("/todos", on: loaded))
+    loaded(ok(todos)) -> state.with(todos: todos, loading: false, error: none)
+    loaded(err(e)) -> state.with(loading: false, error: some(e.message))
+    add(title) -> {
+      let todo = Todo { id: state.todos.count + 1, title: title, done: false }
+      state.with(todos: state.todos.append(todo)).then(http.post("/todos", todo, on: saved))
+    }
+    saved(ok(_)) -> state
+    saved(err(e)) -> state.with(error: some(e.message))
+    toggle(id) -> state.with(todos: state.todos.map(t -> if t.id == id { t.with(done: !t.done) } else { t }))
+  }
+}
+
+test "refresh loads todos" {
+  let app = start(initial())
+  app.send(refresh)
+  expect app.state.loading == true
+  app.expect_effect(http.get("/todos"))
+  app.respond(ok([Todo { id: 1, title: "milk", done: false }, Todo { id: 2, title: "eggs", done: true }]))
+  expect app.state == State {
+    todos: [
+      Todo { id: 1, title: "milk", done: false },
+      Todo { id: 2, title: "eggs", done: true },
+    ],
+    loading: false,
+    error: none,
+  }
+}
+
+test "a failed refresh shows the error" {
+  let app = start(initial())
+  app.send(refresh)
+  app.expect_effect(http.get("/todos"))
+  app.respond(err(HttpError { status: 500, message: "server down" }))
+  expect app.state.error == some("server down")
+}
+
+test "add saves to the server, then toggle marks it done" {
+  let app = start(initial())
+  app.send(add("milk"))
+  app.expect_effect(http.post("/todos", Todo { id: 1, title: "milk", done: false }))
+  app.respond(ok(Todo { id: 1, title: "milk", done: false }))
+  app.send(toggle(1))
+  expect app.state.todos == [Todo { id: 1, title: "milk", done: true }]
+}

@@ -1,0 +1,53 @@
+=== 13:49:20 | kite test cart.kite | exit 0
+ok    initial is empty
+ok    add appends then bumps qty and keeps price
+ok    set_qty sets, removes and ignores unknown
+ok    total truncates the discount
+ok    coupon ok
+ok    coupon error keeps old coupon, later ok clears error
+ok    checkout on empty cart is ignored
+ok    checkout ok
+ok    checkout error keeps the cart
+9 passed, 0 failed in 2.57 ms
+=== 13:49:20 | kite test search.kite | exit 0
+ok    initial
+ok    typing loads page one, then more
+ok    stale answers are ignored
+ok    errors keep everything else, load_more clears the error
+ok    clearing the text resets
+ok    visible keeps first occurrences
+6 passed, 0 failed in 0.84 ms
+=== 13:49:25 | kite test mut.kite --quiet | exit 1
+FAIL  total truncates the discount  (mut.kite:107:3)
+      expect total(s) failed
+      - expected
+      + actual
+      - 300
+      + -2997
+FAIL  coupon ok  (mut.kite:125:3)
+      expect app.state failed
+      - expected
+      + actual
+        State {
+          items: [Item { sku: "a", price: 1000, qty: 1 }],
+          coupon: none,
+      -   status: checking_coupon,
+      +   status: placing,
+          error: none,
+        }
+FAIL  checkout on empty cart is ignored  (mut.kite:147:3)
+      expect app.state failed
+      - expected
+      + actual
+        State {
+          items: [],
+          coupon: none,
+      -   status: editing,
+      +   status: placing,
+          error: none,
+        }
+FAIL  checkout ok  (mut.kite:157:20)
+      the next effect doesn't match
+      - expected http.post("/orders", Order { items: [Item { sku: "a", price: 100, qty: 2 }, Item { sku: "b", price: 55, qty: 1 }], total: 230 }, on: ordered)
+      + actual   http.post("/orders", Order { items: [Item { sku: "a", price: 100, qty: 2 }, Item { sku: "b", price: 55, qty: 1 }], total: -2295 }, on: ordered)
+5 passed, 4 failed in 1.35 ms

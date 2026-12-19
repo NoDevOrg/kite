@@ -1,0 +1,148 @@
+type Item { sku: String, price: Int, qty: Int }        // price in cents
+type Coupon { code: String, percent: Int }
+type Order { items: List<Item>, total: Int }
+enum Status { editing, checking_coupon, placing, placed(Int) }
+type State { items: List<Item>, coupon: Option<Coupon>, status: Status, error: Option<String> }
+enum Action {
+  add(sku: String, price: Int)
+  set_qty(sku: String, qty: Int)
+  apply_coupon(code: String)
+  coupon_checked(Result<Coupon, HttpError>)
+  checkout
+  ordered(Result<Int, HttpError>)
+}
+
+fn initial() -> State {
+  State { items: [], coupon: none, status: editing, error: none }
+}
+
+fn subtotal(state: State) -> Int {
+  state.items.map(i -> i.price * i.qty).sum()
+}
+
+fn total(state: State) -> Int {
+  let sub = subtotal(state)
+  match state.coupon {
+    some(c) -> sub - sub * c.percent / 100
+    none -> sub
+  }
+}
+
+fn add_item(items: List<Item>, sku: String, price: Int) -> List<Item> {
+  if items.any(i -> i.sku == sku) {
+    items.map(i -> if i.sku == sku { i.with(qty: i.qty + 1) } else { i })
+  } else {
+    items.append(Item { sku: sku, price: price, qty: 1 })
+  }
+}
+
+fn set_item_qty(items: List<Item>, sku: String, qty: Int) -> List<Item> {
+  if qty <= 0 {
+    items.filter(i -> i.sku != sku)
+  } else {
+    items.map(i -> if i.sku == sku { i.with(qty: qty) } else { i })
+  }
+}
+
+fn update(state: State, action: Action) -> Next<State, Action> {
+  let is_editing = state.status == editing
+  match action {
+    add(sku, price) -> {
+      if !is_editing { return state }
+      state.with(items: add_item(state.items, sku, price))
+    }
+    set_qty(sku, qty) -> {
+      if !is_editing { return state }
+      state.with(items: set_item_qty(state.items, sku, qty))
+    }
+    apply_coupon(code) -> {
+      if !is_editing || code == "" { return state }
+      state.with(status: checking_coupon).then(http.get("/coupons/" + code, on: coupon_checked))
+    }
+    coupon_checked(r) -> match r {
+      ok(c) -> state.with(coupon: some(c), status: editing, error: none)
+      err(e) -> state.with(status: editing, error: some(e.message))
+    }
+    checkout -> {
+      if !is_editing || state.items.count == 0 { return state }
+      let order = Order { items: state.items, total: total(state) }
+      state.with(status: placing).then(http.post("/orders", order, on: ordered))
+    }
+    ordered(r) -> match r {
+      ok(id) -> state.with(status: placed(id), items: [], coupon: none)
+      err(e) -> state.with(status: editing, error: some(e.message))
+    }
+  }
+}
+
+test "initial" {
+  expect initial() == State { items: [], coupon: none, status: editing, error: none }
+  expect total(initial()) == 0
+}
+
+test "add and set_qty" {
+  let app = start(initial())
+  app.send(add("a", 100))
+  app.send(add("b", 250))
+  app.send(add("a", 999))
+  expect app.state.items == [Item { sku: "a", price: 100, qty: 2 }, Item { sku: "b", price: 250, qty: 1 }]
+  expect total(app.state) == 450
+  app.send(set_qty("b", 3))
+  expect total(app.state) == 950
+  app.send(set_qty("zzz", 3))
+  expect app.state.items.count == 2
+  app.send(set_qty("a", 0))
+  expect app.state.items == [Item { sku: "b", price: 250, qty: 3 }]
+  app.send(set_qty("b", 0 - 4))
+  expect app.state == initial()
+}
+
+test "coupon ok and err" {
+  let app = start(initial())
+  app.send(add("a", 333))
+  app.send(apply_coupon(""))
+  expect app.state.status == editing
+  app.send(apply_coupon("TEN"))
+  expect app.state.status == checking_coupon
+  app.expect_effect(http.get("/coupons/TEN"))
+  app.send(add("b", 1))
+  app.send(set_qty("a", 5))
+  app.send(checkout)
+  app.send(apply_coupon("X"))
+  expect app.state.items.count == 1
+  expect app.state.status == checking_coupon
+  app.respond(ok(Coupon { code: "TEN", percent: 10 }))
+  expect app.state.status == editing
+  expect app.state.coupon == some(Coupon { code: "TEN", percent: 10 })
+  expect total(app.state) == 300
+  app.send(apply_coupon("BAD"))
+  app.expect_effect(http.get("/coupons/BAD"))
+  app.respond(err(HttpError { status: 500, message: "nope" }))
+  expect app.state.error == some("nope")
+  expect app.state.coupon == some(Coupon { code: "TEN", percent: 10 })
+  expect app.state.status == editing
+  app.send(apply_coupon("TWENTY"))
+  app.expect_effect(http.get("/coupons/TWENTY"))
+  app.respond(ok(Coupon { code: "TWENTY", percent: 20 }))
+  expect app.state.error == none
+  expect total(app.state) == 267
+}
+
+test "checkout" {
+  let app = start(initial())
+  app.send(checkout)
+  expect app.state == initial()
+  app.send(add("a", 100))
+  app.send(add("a", 100))
+  app.send(checkout)
+  expect app.state.status == placing
+  app.expect_effect(http.post("/orders", Order { items: [Item { sku: "a", price: 100, qty: 2 }], total: 200 }))
+  app.respond(err(HttpError { status: 500, message: "down" }))
+  expect app.state == State { items: [Item { sku: "a", price: 100, qty: 2 }], coupon: none, status: editing, error: some("down") }
+  app.send(checkout)
+  app.expect_effect(http.post("/orders", Order { items: [Item { sku: "a", price: 100, qty: 2 }], total: 200 }))
+  app.respond(ok(42))
+  expect app.state == State { items: [], coupon: none, status: placed(42), error: some("down") }
+  app.send(add("a", 100))
+  expect app.state.items == []
+}

@@ -1,0 +1,56 @@
+fn stored(i: Int) -> Int {
+  let f = x -> x + i
+  f(1)
+}
+fn passed(i: Int) -> Int {
+  [1].map(x -> x + i).sum()
+}
+fn churn_stored(n: Int) -> Int {
+  var total = 0
+  for i in range(0, n) { total = total + stored(i) }
+  total
+}
+fn churn_passed(n: Int) -> Int {
+  var total = 0
+  for i in range(0, n) { total = total + passed(i) }
+  total
+}
+test "lambda passed straight to map" { expect churn_passed(300000) > 0 == true }
+test "lambda stored in a let" { expect churn_stored(300000) > 0 == true }
+fn make_adder(n: Int) -> List<Int> {
+  let add = x -> x + n
+  var also = x -> x * n
+  also = x -> x * n * 2
+  [add(1), also(1)]
+}
+fn escaping(n: Int) -> Int {
+  let f = x -> x + n
+  apply_twice(f, 1)
+}
+fn apply_twice(f: Int, x: Int) -> Int { f(f(x)) }
+fn returns_lambda(n: Int) -> Int {
+  let g = pick(n)
+  g(10)
+}
+fn pick(n: Int) -> Int {
+  let f = x -> x + n
+  f
+}
+test "lambdas still work after the fix" {
+  expect make_adder(3) == [4, 6]
+  expect escaping(5) == 11
+  expect returns_lambda(7) == 17
+}
+
+// Still open: a lambda stored inside a list in its own scope keeps a reference cycle,
+// because only a bare lambda bound to a name is stored weakly.
+fn stored_in_list(i: Int) -> Int {
+  let fs = [x -> x + i]
+  fs[0](1)
+}
+fn churn_in_list(n: Int) -> Int {
+  var total = 0
+  for i in range(0, n) { total = total + stored_in_list(i) }
+  total
+}
+test "lambda stored inside a list (known leak)" { expect churn_in_list(300000) == 45000150000 }

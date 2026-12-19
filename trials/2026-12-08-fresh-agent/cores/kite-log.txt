@@ -1,0 +1,40 @@
+=== 13:38:14 | kite test cart.kite | exit 1
+cart.kite:120:19: error: HttpError is missing field 'status'
+cart.kite:140:19: error: HttpError is missing field 'status'
+=== 13:38:17 | kite test cart.kite | exit 0
+ok    initial
+ok    add and set_qty
+ok    coupon ok and err
+ok    checkout
+4 passed, 0 failed in 1.07 ms
+=== 13:38:32 | kite test search.kite | exit 1
+ok    initial and visible
+ok    typed, paging, stale
+FAIL  retyping drops the old answer  (search.kite:89:1)
+      the test ended with effects nobody handled:
+        http.get("/search?q=cat&page=1", on: received)
+        http.get("/search?q=dog&page=1", on: received)
+      check each with app.expect_effect and answer it with app.respond
+2 passed, 1 failed in 0.86 ms
+=== 13:38:32 | kite check cart.kite | exit 0
+0 error(s) in 0.77 ms
+=== 13:38:38 | kite test search.kite | exit 1
+ok    initial and visible
+ok    typed, paging, stale
+FAIL  retyping drops the old answer  (search.kite:89:1)
+      the test ended with effects nobody handled:
+        http.get("/search?q=emu&page=1", on: received)
+      check each with app.expect_effect and answer it with app.respond
+2 passed, 1 failed in 0.78 ms
+=== 13:38:44 | kite test search.kite | exit 0
+ok    initial and visible
+ok    typed, paging, stale
+ok    retyping drops the old answer
+3 passed, 0 failed in 0.81 ms
+=== 13:38:50 | kite test search.kite | exit 0
+ok    initial and visible
+ok    typed, paging, stale
+ok    retyping drops the old answer
+3 passed, 0 failed in 0.84 ms
+=== 13:38:50 | kite test cart.kite --quiet | exit 0
+4 passed, 0 failed in 0.87 ms

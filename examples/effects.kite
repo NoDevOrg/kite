@@ -1,0 +1,79 @@
+// Every claim in REFERENCE.md's "App cores" section, run as a test.
+// A core is one file with one `update`. This one loads a name, renames it and keeps a log.
+
+type State { name: String, saving: Bool, error: Option<String> }
+
+enum Action {
+  opened
+  loaded(Result<String, HttpError>)
+  rename(String)
+  saved(Result<String, HttpError>)
+  pick(Int)
+}
+
+fn initial() -> State {
+  State { name: "", saving: false, error: none }
+}
+
+fn update(state: State, action: Action) -> Next<State, Action> {
+  match action {
+    // Two effects from one update. The log post has no `on:`, so nothing comes back.
+    opened -> state.then(http.get("/name", on: loaded), http.post("/log", "opened"))
+    loaded(ok(name)) -> state.with(name: name, error: none)
+    loaded(err(e)) -> state.with(error: some(e.message))
+    rename(name) -> {
+      // A plain state is a fine result: no effects.
+      if name == "" { return state }
+      state.with(name: name, saving: true).then(http.post("/name", name, on: saved))
+    }
+    saved(ok(_)) -> state.with(saving: false)
+    saved(err(e)) -> state.with(saving: false, error: some(e.message))
+    pick(i) -> state.with(name: ["ada", "grace"][i]).then(http.post("/log", "picked"))
+  }
+}
+
+test "check effects in order, then answer them" {
+  let app = start(initial())
+  app.send(opened)
+  app.expect_effect(http.get("/name"))
+  app.expect_effect(http.post("/log", "opened"))
+  app.respond(ok("ada"))
+  expect app.state == State { name: "ada", saving: false, error: none }
+}
+
+test "expect_effect can also check where the answer goes" {
+  let app = start(initial())
+  app.send(rename("grace"))
+  app.expect_effect(http.post("/name", "grace", on: saved))
+  app.respond(err(HttpError { status: 500, message: "server down" }))
+  expect app.state == State { name: "grace", saving: false, error: some("server down") }
+}
+
+test "respond answers the oldest effect still waiting" {
+  let app = start(initial())
+  app.send(opened)
+  app.send(rename("grace"))
+  app.expect_effect(http.get("/name"))
+  app.expect_effect(http.post("/log", "opened"))
+  app.expect_effect(http.post("/name", "grace"))
+  app.respond(ok("ada"))
+  expect app.state.name == "ada"
+  expect app.state.saving == true
+  app.respond(ok("grace"))
+  expect app.state.saving == false
+}
+
+test "an update with no effects leaves nothing to check" {
+  let app = start(initial())
+  app.send(rename(""))
+  expect app.state == initial()
+}
+
+test "a failed update keeps the old state and drops its effects" {
+  let app = start(initial())
+  app.send(pick(1))
+  app.expect_effect(http.post("/log", "picked"))
+  app.send(pick(5))
+  app.expect_failure("index 5 is out of range")
+  expect app.state.name == "grace"
+}

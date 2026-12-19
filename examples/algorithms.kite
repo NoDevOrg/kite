@@ -1,0 +1,677 @@
+// Problems from the Blind 75 list, written in kite.
+
+enum Chain { link(Int, Chain), nothing }
+enum Tree { leaf, node(Tree, Int, Tree) }
+
+// MARK: Array
+
+fn two_sum(nums: List<Int>, target: Int) -> List<Int> {
+  var seen = dict()
+  for (i, x) in nums.enumerated() {
+    match seen.get(target - x) {
+      some(j) -> { return [j, i] }
+      none -> {}
+    }
+    seen = seen.set(x, i)
+  }
+  []
+}
+
+fn max_profit(prices: List<Int>) -> Int {
+  var low = prices[0]
+  var best = 0
+  for p in prices {
+    low = min(low, p)
+    best = max(best, p - low)
+  }
+  best
+}
+
+fn contains_duplicate(nums: List<Int>) -> Bool {
+  var seen = dict()
+  for x in nums {
+    if seen.has(x) { return true }
+    seen = seen.set(x, true)
+  }
+  false
+}
+
+fn product_except_self(nums: List<Int>) -> List<Int> {
+  var out = []
+  var before = 1
+  for x in nums {
+    out = out.append(before)
+    before = before * x
+  }
+  var after = 1
+  for i in range(0, nums.count).reverse() {
+    out = out.set(i, out[i] * after)
+    after = after * nums[i]
+  }
+  out
+}
+
+fn max_subarray(nums: List<Int>) -> Int {
+  var here = 0
+  var best = nums[0]
+  for x in nums {
+    here = max(x, here + x)
+    best = max(best, here)
+  }
+  best
+}
+
+fn search_rotated(nums: List<Int>, target: Int) -> Int {
+  var lo = 0
+  var hi = nums.count - 1
+  while lo <= hi, max 64 {
+    let mid = (lo + hi) / 2
+    let m = nums[mid]
+    let first = nums[lo]
+    let last = nums[hi]
+    if m == target { return mid }
+    if first <= m {
+      if first <= target && target < m { hi = mid - 1 } else { lo = mid + 1 }
+    } else {
+      if m < target && target <= last { lo = mid + 1 } else { hi = mid - 1 }
+    }
+  }
+  -1
+}
+
+fn max_area(h: List<Int>) -> Int {
+  var i = 0
+  var j = h.count - 1
+  var best = 0
+  while i < j, max h.count {
+    let left = h[i]
+    let right = h[j]
+    best = max(best, (j - i) * min(left, right))
+    if left < right { i = i + 1 } else { j = j - 1 }
+  }
+  best
+}
+
+fn three_sum(nums: List<Int>) -> List<List<Int>> {
+  let s = nums.sort()
+  var found = []
+  for (i, a) in s.enumerated() {
+    if i > 0 && s.at(i - 1) == some(a) { continue }
+    var j = i + 1
+    var k = s.count - 1
+    while j < k, max s.count {
+      let b = s[j]
+      let c = s[k]
+      if a + b + c < 0 {
+        j = j + 1
+      } else if a + b + c > 0 {
+        k = k - 1
+      } else {
+        found = found.append([a, b, c])
+        while j < k && s.at(j) == some(b), max s.count { j = j + 1 }
+        k = k - 1
+      }
+    }
+  }
+  found
+}
+
+// MARK: Dynamic programming
+
+fn climb_stairs(n: Int) -> Int {
+  var ways = (1, 1)
+  for _ in range(0, n) { ways = (ways.1, ways.0 + ways.1) }
+  ways.0
+}
+
+fn coin_change(coins: List<Int>, amount: Int) -> Int {
+  let unreachable = amount + 1
+  var dp = [0]
+  for total in range(1, amount + 1) {
+    var best = unreachable
+    for c in coins {
+      if c <= total { best = min(best, dp[total - c] + 1) }
+    }
+    dp = dp.append(best)
+  }
+  let answer = dp[amount]
+  if answer == unreachable { -1 } else { answer }
+}
+
+fn length_of_lis(nums: List<Int>) -> Int {
+  var lis = []
+  for (i, x) in nums.enumerated() {
+    var best = 1
+    for (j, y) in nums.slice(0, i).enumerated() {
+      if y < x { best = max(best, lis[j] + 1) }
+    }
+    lis = lis.append(best)
+  }
+  lis.fold(0, (a, b) -> max(a, b))
+}
+
+fn lcs(a: String, b: String) -> Int {
+  let y = b.chars()
+  var prev = range(0, y.count + 1).map(_ -> 0)
+  for c in a.chars() {
+    var row = [0]
+    for (j, d) in y.enumerated() {
+      let next = if d == c { prev[j] + 1 } else { max(prev[j + 1], row[j]) }
+      row = row.append(next)
+    }
+    prev = row
+  }
+  prev[y.count]
+}
+
+fn rob(nums: List<Int>) -> Int {
+  // (best through two houses back, best through the last house)
+  var best = (0, 0)
+  for x in nums { best = (best.1, max(best.1, best.0 + x)) }
+  best.1
+}
+
+fn num_decodings(s: String) -> Int {
+  let d = s.chars()
+  var ways = [1]
+  for i in range(1, d.count + 1) {
+    var w = 0
+    if d.at(i - 1) != some("0") { w = w + ways[i - 1] }
+    if i >= 2 && is_pair_code(d[i - 2], d[i - 1]) { w = w + ways[i - 2] }
+    ways = ways.append(w)
+  }
+  ways[d.count]
+}
+
+fn is_pair_code(a: String, b: String) -> Bool {
+  a == "1" || (a == "2" && b <= "6")
+}
+
+fn unique_paths(m: Int, n: Int) -> Int {
+  var row = range(0, n).map(_ -> 1)
+  for _ in range(1, m) {
+    var next = [1]
+    for j in range(1, n) { next = next.append(next[j - 1] + row[j]) }
+    row = next
+  }
+  row[n - 1]
+}
+
+fn can_jump(nums: List<Int>) -> Bool {
+  var reach = 0
+  for (i, x) in nums.enumerated() {
+    if i > reach { return false }
+    reach = max(reach, i + x)
+  }
+  true
+}
+
+fn word_break(s: String, words: List<String>) -> Bool {
+  var can = [true]
+  for end in range(1, s.count + 1) {
+    var found = false
+    for start in range(0, end) {
+      if can.at(start) == some(true) && words.contains(s.slice(start, end)) {
+        found = true
+        break
+      }
+    }
+    can = can.append(found)
+  }
+  can.at(s.count) == some(true)
+}
+
+// MARK: Graph
+
+fn num_islands(grid: List<List<String>>) -> Int {
+  var seen = dict()
+  var count = 0
+  for (r, row) in grid.enumerated() {
+    for (c, cell) in row.enumerated() {
+      if cell == "1" && !seen.has((r, c)) {
+        count = count + 1
+        seen = flood(grid, (r, c), seen)
+      }
+    }
+  }
+  count
+}
+
+// Depth-first fill with an explicit stack. Each cell is pushed at most once, which bounds the loop.
+fn flood(grid: List<List<String>>, start: (Int, Int), seen: Dict<(Int, Int), Bool>) -> Dict<(Int, Int), Bool> {
+  var marked = seen.set(start, true)
+  var stack = [start]
+  let cells = grid.count * grid[0].count
+  while stack.count > 0, max cells {
+    let (r, c) = stack[stack.count - 1]
+    stack = stack.slice(0, stack.count - 1)
+    for next in [(r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)] {
+      if is_land(grid, next) && !marked.has(next) {
+        marked = marked.set(next, true)
+        stack = stack.append(next)
+      }
+    }
+  }
+  marked
+}
+
+// Neighbors can fall off the grid, so this read uses at, which is none out of range.
+fn is_land(grid: List<List<String>>, cell: (Int, Int)) -> Bool {
+  grid.at(cell.0).or([]).at(cell.1) == some("1")
+}
+
+// prereqs holds [course, required]. Kahn's algorithm: take every course whose requirements are met.
+fn can_finish(n: Int, prereqs: List<List<Int>>) -> Bool {
+  var indegree = range(0, n).map(_ -> 0)
+  var unlocks = range(0, n).map(_ -> [])
+  for p in prereqs {
+    let course = p[0]
+    let required = p[1]
+    indegree = indegree.set(course, indegree[course] + 1)
+    unlocks = unlocks.set(required, unlocks[required].append(course))
+  }
+  var ready = range(0, n).filter(i -> indegree.at(i) == some(0))
+  var taken = 0
+  while ready.count > 0, max n {
+    let course = ready[0]
+    ready = ready.slice(1, ready.count)
+    taken = taken + 1
+    for next in unlocks[course] {
+      indegree = indegree.set(next, indegree[next] - 1)
+      if indegree.at(next) == some(0) { ready = ready.append(next) }
+    }
+  }
+  taken == n
+}
+
+fn longest_consecutive(nums: List<Int>) -> Int {
+  let present = nums.fold(dict(), (d, x) -> d.set(x, true))
+  var best = 0
+  for x in present.keys() {
+    if present.has(x - 1) { continue }
+    var length = 1
+    while present.has(x + length), max nums.count { length = length + 1 }
+    best = max(best, length)
+  }
+  best
+}
+
+// MARK: Interval
+
+fn merge_intervals(intervals: List<List<Int>>) -> List<List<Int>> {
+  var merged = []
+  for iv in intervals.sort() {
+    let start = iv[0]
+    let end = iv[1]
+    match merged.at(merged.count - 1) {
+      some(last) -> {
+        if start <= last[1] {
+          merged = merged.set(merged.count - 1, [last[0], max(last[1], end)])
+        } else {
+          merged = merged.append(iv)
+        }
+      }
+      none -> { merged = merged.append(iv) }
+    }
+  }
+  merged
+}
+
+fn erase_overlap(intervals: List<List<Int>>) -> Int {
+  var kept = 0
+  var end = none
+  for iv in intervals.sort_by(iv -> iv[1]) {
+    let start = iv[0]
+    let fits = match end {
+      none -> true
+      some(e) -> start >= e
+    }
+    if fits {
+      kept = kept + 1
+      end = iv.at(1)
+    }
+  }
+  intervals.count - kept
+}
+
+// MARK: Linked list
+
+fn reverse_chain(c: Chain) -> Chain {
+  reverse_onto(c, nothing)
+}
+
+fn reverse_onto(c: Chain, acc: Chain) -> Chain {
+  match c {
+    nothing -> acc
+    link(x, rest) -> reverse_onto(rest, link(x, acc))
+  }
+}
+
+fn merge_chains(a: Chain, b: Chain) -> Chain {
+  match (a, b) {
+    (nothing, _) -> b
+    (_, nothing) -> a
+    (link(x, rest_a), link(y, rest_b)) -> if x <= y { link(x, merge_chains(rest_a, b)) } else { link(y, merge_chains(a, rest_b)) }
+  }
+}
+
+// MARK: Matrix
+
+// Take the top row, turn the rest counterclockwise, repeat.
+fn spiral(m: List<List<Int>>) -> List<Int> {
+  var rest = m
+  var out = []
+  while rest.count > 0, max m.count * 2 + 2 {
+    out = out + rest[0]
+    rest = turn_left(rest.slice(1, rest.count))
+  }
+  out
+}
+
+fn turn_left(m: List<List<Int>>) -> List<List<Int>> {
+  range(0, m.first().or([]).count).reverse().map(c -> m.map(row -> row[c]))
+}
+
+fn rotate(m: List<List<Int>>) -> List<List<Int>> {
+  range(0, m.count).map(c -> m.reverse().map(row -> row[c]))
+}
+
+// MARK: String
+
+fn is_anagram(s: String, t: String) -> Bool {
+  s.chars().sort() == t.chars().sort()
+}
+
+fn is_valid_parens(s: String) -> Bool {
+  var open = []
+  for c in s.chars() {
+    if c == "(" || c == "[" || c == "{" {
+      open = open.append(c)
+    } else if open.at(open.count - 1) == some(opener(c)) {
+      open = open.slice(0, open.count - 1)
+    } else {
+      return false
+    }
+  }
+  open.count == 0
+}
+
+fn opener(c: String) -> String {
+  match c {
+    ")" -> "("
+    "]" -> "["
+    "}" -> "{"
+    _ -> ""
+  }
+}
+
+fn is_palindrome(s: String) -> Bool {
+  let cleaned = s.lower().chars().filter(c -> c.is_alnum())
+  cleaned == cleaned.reverse()
+}
+
+fn longest_unique_substring(s: String) -> Int {
+  var start = 0
+  var last = dict()
+  var best = 0
+  for (i, c) in s.chars().enumerated() {
+    match last.get(c) {
+      some(j) -> { start = max(start, j + 1) }
+      none -> {}
+    }
+    last = last.set(c, i)
+    best = max(best, i - start + 1)
+  }
+  best
+}
+
+// Each group sorted, and the groups sorted, so the answer has one spelling.
+fn group_anagrams(words: List<String>) -> List<List<String>> {
+  var groups = dict()
+  for w in words {
+    let key = w.chars().sort().join("")
+    groups = groups.set(key, groups.get(key).or([]).append(w))
+  }
+  groups.values().map(g -> g.sort()).sort()
+}
+
+fn count_palindromes(s: String) -> Int {
+  let c = s.chars()
+  var total = 0
+  for i in range(0, c.count) { total = total + expand(c, i, i) + expand(c, i, i + 1) }
+  total
+}
+
+fn expand(c: List<String>, lo: Int, hi: Int) -> Int {
+  var found = 0
+  var (l, h) = (lo, hi)
+  while c.at(l) != none && c.at(l) == c.at(h), max c.count {
+    found = found + 1
+    l = l - 1
+    h = h + 1
+  }
+  found
+}
+
+// The leftmost of the longest palindromes.
+fn longest_palindrome(s: String) -> String {
+  let c = s.chars()
+  var best = (0, 0)
+  for i in range(0, c.count) {
+    for span in [widest(c, i, i), widest(c, i, i + 1)] {
+      if span.1 - span.0 > best.1 - best.0 { best = span }
+    }
+  }
+  s.slice(best.0, best.1)
+}
+
+// [start, end) of the widest palindrome growing out from lo and hi.
+fn widest(c: List<String>, lo: Int, hi: Int) -> (Int, Int) {
+  if c.at(lo) != none && c.at(lo) == c.at(hi) { widest(c, lo - 1, hi + 1) } else { (lo + 1, hi) }
+}
+
+// MARK: Tree
+
+fn tip(v: Int) -> Tree {
+  node(leaf, v, leaf)
+}
+
+fn max_depth(t: Tree) -> Int {
+  match t {
+    leaf -> 0
+    node(l, _, r) -> 1 + max(max_depth(l), max_depth(r))
+  }
+}
+
+fn same_tree(a: Tree, b: Tree) -> Bool {
+  a == b
+}
+
+fn invert(t: Tree) -> Tree {
+  match t {
+    leaf -> leaf
+    node(l, v, r) -> node(invert(r), v, invert(l))
+  }
+}
+
+fn level_order(t: Tree) -> List<List<Int>> {
+  var out = []
+  var level = [t]
+  while level.count > 0, max max_depth(t) + 1 {
+    var values = []
+    var next = []
+    for subtree in level {
+      match subtree {
+        leaf -> {}
+        node(l, v, r) -> {
+          values = values.append(v)
+          next = next + [l, r]
+        }
+      }
+    }
+    if values.count > 0 { out = out.append(values) }
+    level = next
+  }
+  out
+}
+
+fn is_valid_bst(t: Tree) -> Bool {
+  within(t, none, none)
+}
+
+fn within(t: Tree, low: Option<Int>, high: Option<Int>) -> Bool {
+  match t {
+    leaf -> true
+    node(l, v, r) -> above(v, low) && below(v, high) && within(l, low, some(v)) && within(r, some(v), high)
+  }
+}
+
+fn above(v: Int, low: Option<Int>) -> Bool {
+  match low {
+    some(x) -> v > x
+    none -> true
+  }
+}
+
+fn below(v: Int, high: Option<Int>) -> Bool {
+  match high {
+    some(x) -> v < x
+    none -> true
+  }
+}
+
+// MARK: Heap
+
+// Most frequent first; ties go to the smaller number.
+fn top_k_frequent(nums: List<Int>, k: Int) -> List<Int> {
+  var counts = dict()
+  for x in nums { counts = counts.set(x, counts.get(x).or(0) + 1) }
+  counts.entries().sort_by(e -> (-e.1, e.0)).map(e -> e.0).slice(0, k)
+}
+
+// MARK: LeetCode's own examples
+
+test "array" {
+  expect two_sum([2, 7, 11, 15], 9) == [0, 1]
+  expect two_sum([3, 2, 4], 6) == [1, 2]
+  expect two_sum([3, 3], 6) == [0, 1]
+  expect max_profit([7, 1, 5, 3, 6, 4]) == 5
+  expect max_profit([7, 6, 4, 3, 1]) == 0
+  expect contains_duplicate([1, 2, 3, 1]) == true
+  expect contains_duplicate([1, 2, 3, 4]) == false
+  expect product_except_self([1, 2, 3, 4]) == [24, 12, 8, 6]
+  expect product_except_self([-1, 1, 0, -3, 3]) == [0, 0, 9, 0, 0]
+  expect max_subarray([-2, 1, -3, 4, -1, 2, 1, -5, 4]) == 6
+  expect max_subarray([1]) == 1
+  expect max_subarray([5, 4, -1, 7, 8]) == 23
+  expect search_rotated([4, 5, 6, 7, 0, 1, 2], 0) == 4
+  expect search_rotated([4, 5, 6, 7, 0, 1, 2], 3) == -1
+  expect search_rotated([1], 0) == -1
+  expect max_area([1, 8, 6, 2, 5, 4, 8, 3, 7]) == 49
+  expect max_area([1, 1]) == 1
+  expect three_sum([-1, 0, 1, 2, -1, -4]) == [[-1, -1, 2], [-1, 0, 1]]
+  expect three_sum([0, 1, 1]) == []
+  expect three_sum([0, 0, 0]) == [[0, 0, 0]]
+}
+
+test "dynamic programming" {
+  expect climb_stairs(2) == 2
+  expect climb_stairs(3) == 3
+  expect coin_change([1, 2, 5], 11) == 3
+  expect coin_change([2], 3) == -1
+  expect coin_change([1], 0) == 0
+  expect length_of_lis([10, 9, 2, 5, 3, 7, 101, 18]) == 4
+  expect length_of_lis([0, 1, 0, 3, 2, 3]) == 4
+  expect length_of_lis([7, 7, 7, 7, 7, 7, 7]) == 1
+  expect lcs("abcde", "ace") == 3
+  expect lcs("abc", "abc") == 3
+  expect lcs("abc", "def") == 0
+  expect rob([1, 2, 3, 1]) == 4
+  expect rob([2, 7, 9, 3, 1]) == 12
+  expect num_decodings("12") == 2
+  expect num_decodings("226") == 3
+  expect num_decodings("06") == 0
+  expect unique_paths(3, 7) == 28
+  expect unique_paths(3, 2) == 3
+  expect can_jump([2, 3, 1, 1, 4]) == true
+  expect can_jump([3, 2, 1, 0, 4]) == false
+  expect word_break("leetcode", ["leet", "code"]) == true
+  expect word_break("applepenapple", ["apple", "pen"]) == true
+  expect word_break("catsandog", ["cats", "dog", "sand", "and", "cat"]) == false
+}
+
+test "graph" {
+  expect num_islands([
+    ["1", "1", "1", "1", "0"],
+    ["1", "1", "0", "1", "0"],
+    ["1", "1", "0", "0", "0"],
+    ["0", "0", "0", "0", "0"],
+  ]) == 1
+  expect num_islands([
+    ["1", "1", "0", "0", "0"],
+    ["1", "1", "0", "0", "0"],
+    ["0", "0", "1", "0", "0"],
+    ["0", "0", "0", "1", "1"],
+  ]) == 3
+  expect can_finish(2, [[1, 0]]) == true
+  expect can_finish(2, [[1, 0], [0, 1]]) == false
+  expect longest_consecutive([100, 4, 200, 1, 3, 2]) == 4
+  expect longest_consecutive([0, 3, 7, 2, 5, 8, 4, 6, 0, 1]) == 9
+}
+
+test "interval" {
+  expect merge_intervals([[1, 3], [2, 6], [8, 10], [15, 18]]) == [[1, 6], [8, 10], [15, 18]]
+  expect merge_intervals([[1, 4], [4, 5]]) == [[1, 5]]
+  expect erase_overlap([[1, 2], [2, 3], [3, 4], [1, 3]]) == 1
+  expect erase_overlap([[1, 2], [1, 2], [1, 2]]) == 2
+  expect erase_overlap([[1, 2], [2, 3]]) == 0
+}
+
+test "linked list" {
+  expect reverse_chain(link(1, link(2, link(3, nothing)))) == link(3, link(2, link(1, nothing)))
+  expect merge_chains(link(1, link(2, link(4, nothing))), link(1, link(3, link(4, nothing)))) ==
+    link(1, link(1, link(2, link(3, link(4, link(4, nothing))))))
+}
+
+test "matrix" {
+  expect spiral([[1, 2, 3], [4, 5, 6], [7, 8, 9]]) == [1, 2, 3, 6, 9, 8, 7, 4, 5]
+  expect spiral([[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12]]) == [1, 2, 3, 4, 8, 12, 11, 10, 9, 5, 6, 7]
+  expect rotate([[1, 2, 3], [4, 5, 6], [7, 8, 9]]) == [[7, 4, 1], [8, 5, 2], [9, 6, 3]]
+}
+
+test "string" {
+  expect is_anagram("anagram", "nagaram") == true
+  expect is_anagram("rat", "car") == false
+  expect is_valid_parens("()") == true
+  expect is_valid_parens("()[]{}") == true
+  expect is_valid_parens("(]") == false
+  expect is_valid_parens("([])") == true
+  expect is_palindrome("A man, a plan, a canal: Panama") == true
+  expect is_palindrome("race a car") == false
+  expect is_palindrome(" ") == true
+  expect longest_unique_substring("abcabcbb") == 3
+  expect longest_unique_substring("bbbbb") == 1
+  expect longest_unique_substring("pwwkew") == 3
+  expect group_anagrams(["eat", "tea", "tan", "ate", "nat", "bat"]) == [["ate", "eat", "tea"], ["bat"], ["nat", "tan"]]
+  expect count_palindromes("abc") == 3
+  expect count_palindromes("aaa") == 6
+  expect longest_palindrome("babad") == "bab"
+  expect longest_palindrome("cbbd") == "bb"
+}
+
+test "tree" {
+  let example = node(tip(9), 3, node(tip(15), 20, tip(7)))
+  expect max_depth(example) == 3
+  expect level_order(example) == [[3], [9, 20], [15, 7]]
+  expect invert(node(node(tip(1), 2, tip(3)), 4, node(tip(6), 7, tip(9)))) ==
+    node(node(tip(9), 7, tip(6)), 4, node(tip(3), 2, tip(1)))
+  expect same_tree(node(tip(2), 1, tip(3)), node(tip(2), 1, tip(3))) == true
+  expect same_tree(node(tip(2), 1, leaf), node(leaf, 1, tip(2))) == false
+  expect is_valid_bst(node(tip(1), 2, tip(3))) == true
+  expect is_valid_bst(node(tip(1), 5, node(tip(3), 4, tip(6)))) == false
+}
+
+test "heap" {
+  expect top_k_frequent([1, 1, 1, 2, 2, 3], 2) == [1, 2]
+  expect top_k_frequent([1], 1) == [1]
+}

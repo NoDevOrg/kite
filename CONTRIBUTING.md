@@ -1,0 +1,27 @@
+# Contributing
+
+Kite is an early spike and the language still changes. Open an issue before starting a large change, such as new syntax or a new compiler feature, so we can agree on the design first. Small fixes and documentation corrections can go straight to a pull request.
+
+## Set up
+
+Follow "Build" in the [README](README.md), then run the full check:
+
+```sh
+mise install zig@0.15.2
+./check.sh
+```
+
+CI runs the same script on macOS and Linux. A pull request needs both to pass.
+
+## Rules for a change
+
+- **Every example runs as a test.** Code shown in [REFERENCE.md](REFERENCE.md) and the README has to pass `kite test` as written. Run it before you commit it.
+- **Keep the counts in step.** `check.sh` holds the number of tests in each example file. Change the count when you add or remove a test.
+- **Never commit a recorded snapshot by accident.** A bare `expect value` writes its result into the source file. `check.sh` tests copies of the examples and fails if a copy changed.
+- **A change to the compiler needs a check on both hosts.** The compiler checks call each compiled function from Swift natively and from Node as WebAssembly. Add your case to the matching script, or add a script and call it from `check.sh`.
+- **A change to the language needs a line in the reference.** `REFERENCE.md` is the only page an agent gets, so anything it doesn't say, an agent has to guess.
+- **Leave `trials/` as it is.** Those folders record what an agent was given and what it wrote on that date.
+
+## License
+
+Kite is licensed under the Apache License 2.0. By opening a pull request you agree to license your contribution under the same terms.

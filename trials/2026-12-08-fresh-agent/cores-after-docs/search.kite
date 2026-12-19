@@ -1,0 +1,126 @@
+type Page { query: String, page: Int, items: List<String>, has_more: Bool }
+type State { query: String, items: List<String>, page: Int, has_more: Bool, loading: Bool, error: Option<String> }
+enum Action {
+  typed(text: String)
+  load_more
+  received(Result<Page, HttpError>)
+}
+
+fn initial() -> State {
+  State { query: "", items: [], page: 0, has_more: false, loading: false, error: none }
+}
+
+fn url(query: String, page: Int) -> String {
+  "/search?q=" + query + "&page=" + page.to_string()
+}
+
+fn update(state: State, action: Action) -> Next<State, Action> {
+  match action {
+    typed(text) -> {
+      if text == state.query { return state }
+      if text == "" { return initial() }
+      initial().with(query: text, loading: true).then(http.get(url(text, 1), on: received))
+    }
+    load_more -> {
+      if !state.has_more || state.loading { return state }
+      state.with(loading: true, error: none).then(http.get(url(state.query, state.page + 1), on: received))
+    }
+    received(ok(p)) -> {
+      if p.query != state.query || p.page != state.page + 1 { return state }
+      state.with(items: state.items + p.items, page: p.page, has_more: p.has_more, loading: false)
+    }
+    received(err(e)) -> state.with(loading: false, error: some(e.message))
+  }
+}
+
+fn visible(state: State) -> List<String> {
+  var seen = set()
+  var out = []
+  for x in state.items {
+    if !seen.has(x) {
+      seen = seen.add(x)
+      out = out.append(x)
+    }
+  }
+  out
+}
+
+test "initial" {
+  expect initial() == State { query: "", items: [], page: 0, has_more: false, loading: false, error: none }
+  expect visible(initial()) == []
+}
+
+test "typing loads page one, then more" {
+  let app = start(initial())
+  app.send(typed(""))
+  expect app.state == initial()
+  app.send(load_more)
+  expect app.state == initial()
+  app.send(typed("cat"))
+  expect app.state == State { query: "cat", items: [], page: 0, has_more: false, loading: true, error: none }
+  app.expect_effect(http.get("/search?q=cat&page=1", on: received))
+  app.send(typed("cat"))
+  app.send(load_more)
+  expect app.state == State { query: "cat", items: [], page: 0, has_more: false, loading: true, error: none }
+  app.respond(ok(Page { query: "cat", page: 1, items: ["a", "b"], has_more: true }))
+  expect app.state == State { query: "cat", items: ["a", "b"], page: 1, has_more: true, loading: false, error: none }
+  app.send(load_more)
+  expect app.state == State { query: "cat", items: ["a", "b"], page: 1, has_more: true, loading: true, error: none }
+  app.expect_effect(http.get("/search?q=cat&page=2"))
+  app.send(load_more)
+  app.respond(ok(Page { query: "cat", page: 2, items: ["b", "c"], has_more: false }))
+  expect app.state == State { query: "cat", items: ["a", "b", "b", "c"], page: 2, has_more: false, loading: false, error: none }
+  expect visible(app.state) == ["a", "b", "c"]
+  app.send(load_more)
+  expect app.state.loading == false
+}
+
+test "stale answers are ignored" {
+  let app = start(initial())
+  app.send(typed("ca"))
+  app.expect_effect(http.get("/search?q=ca&page=1"))
+  app.send(typed("cat"))
+  app.expect_effect(http.get("/search?q=cat&page=1"))
+  app.respond(ok(Page { query: "ca", page: 1, items: ["x"], has_more: true }))
+  expect app.state == State { query: "cat", items: [], page: 0, has_more: false, loading: true, error: none }
+  app.respond(ok(Page { query: "cat", page: 1, items: ["y"], has_more: true }))
+  expect app.state == State { query: "cat", items: ["y"], page: 1, has_more: true, loading: false, error: none }
+  // wrong page number for the right query
+  app.send(received(ok(Page { query: "cat", page: 1, items: ["y"], has_more: false })))
+  app.send(received(ok(Page { query: "cat", page: 3, items: ["z"], has_more: false })))
+  expect app.state == State { query: "cat", items: ["y"], page: 1, has_more: true, loading: false, error: none }
+}
+
+test "errors keep everything else, load_more clears the error" {
+  let app = start(initial())
+  app.send(typed("dog"))
+  app.expect_effect(http.get("/search?q=dog&page=1"))
+  app.respond(ok(Page { query: "dog", page: 1, items: ["d"], has_more: true }))
+  app.send(load_more)
+  app.expect_effect(http.get("/search?q=dog&page=2"))
+  app.respond(err(HttpError { status: 500, message: "down" }))
+  expect app.state == State { query: "dog", items: ["d"], page: 1, has_more: true, loading: false, error: some("down") }
+  app.send(load_more)
+  expect app.state == State { query: "dog", items: ["d"], page: 1, has_more: true, loading: true, error: none }
+  app.expect_effect(http.get("/search?q=dog&page=2"))
+  app.respond(ok(Page { query: "dog", page: 2, items: ["e"], has_more: false }))
+  expect app.state.items == ["d", "e"]
+}
+
+test "clearing the text resets" {
+  let app = start(initial())
+  app.send(typed("dog"))
+  app.expect_effect(http.get("/search?q=dog&page=1"))
+  app.send(typed(""))
+  expect app.state == initial()
+  app.respond(ok(Page { query: "dog", page: 1, items: ["d"], has_more: true }))
+  expect app.state == initial()
+  app.send(received(err(HttpError { status: 500, message: "late" })))
+  expect app.state == initial().with(error: some("late"))
+}
+
+test "visible keeps first occurrences" {
+  let s = initial().with(items: ["b", "a", "b", "c", "a", "b"])
+  expect visible(s) == ["b", "a", "c"]
+  expect s.items.count == 6
+}
