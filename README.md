@@ -103,7 +103,7 @@ The program runs the tests and prints the report `kite test` would. It takes `--
 A compiled program differs from the interpreter in these ways:
 
 - It has no step budget and no memory budget. The caps on `while`, on recursion and on the size of a value still apply, and roll back an update that reaches one. An update that only the step budget would stop keeps running. In `examples/language.kite`, one test expects `ran out of steps`. Compiled, its loop runs to its cap of 1,000,000,000 and the test fails.
-- `count`, `chars()` and `slice` work on Unicode code points, and the interpreter works on grapheme clusters. They differ on combining sequences, such as an `e` followed by a combining accent.
+- `count`, `chars()` and `slice` work on Unicode code points, and the interpreter works on grapheme clusters. They differ on combining sequences, such as an `e` followed by a combining accent, and on a carriage return followed by a newline. In a printed string, the interpreter also leaves out the backslash before a quote, a backslash, a newline or a tab that has a combining accent after it.
 - `lower()` and `is_alnum()` know only ASCII letters and digits.
 - Strings are equal when their bytes are equal. The interpreter also treats composed and decomposed forms of a character as equal. `app.expect_failure` looks for its text the same way.
 - A call that would overrun the 1 GB stack before it is 100,000 calls deep traps with `this call ran out of stack`. The interpreter crashes.

@@ -44,12 +44,23 @@ test "failure" {
   app.expect_failure("x\0y")
   app.expect_failure("\0z")
 }\n' > app-nul.kite
+# Swift reads a carriage return and a newline as one character, which prints as it is.
+printf 'fn update(s: Int, a: String) -> Int { if a == "go" { s.then(http.get("/a\r\\nb")) } else { 1 / 0 } }
+test "action" { start(1).send("x\r\\ny") }
+test "search" {
+  let app = start(1)
+  app.send("x\r\\ny")
+  app.expect_failure("\\\\n")
+}
+test "effect" { start(1).send("go") }
+test "diff" { expect "a\r\\nb" == "c" }
+test "value" { expect ["\r\\n", "\r", "\\n\r"] }\n' > crlf.kite
 # app.send uses whatever the global name `update` means.
 printf 'fn update(s: Int) -> Int { s }\ntest "function" { start(1).send(2) }\n' > update-arity.kite
 printf 'enum A { update(Int) }\ntest "case" { start(1).send(2) }\n' > update-case.kite
 printf 'enum A { update }\ntest "plain case" { start(1).send(2) }\n' > update-plain.kite
 printf 'enum A { update(Int, Int) }\ntest "pair" {\n  let app = start(1)\n  app.send(2)\n  expect app.state\n}\n' > update-pair.kite
-small=(nul app-nul update-arity update-case update-plain update-pair)
+small=(nul app-nul crlf update-arity update-case update-plain update-pair)
 # One test in language.kite needs a step budget, which compiled programs don't have. This is the
 # same file with that test's lines left blank, so every place in it stays the same.
 sed '/^test "a runaway update/,/^}/s/.*//' language.kite > language-without-runaway.kite
@@ -91,6 +102,7 @@ done
 INTERPRETER="--max-memory 8000 --max-steps 100000000" start same limits --json
 INTERPRETER="--max-memory 8000 --max-steps 100000000 --max-update-steps 100000000" start same app-limits --json
 for name in "${small[@]}"; do start same "$name" --json; done
+start same crlf ""
 for name in "${passing[@]}"; do
   start same "$name" --json
   start same "$name" ""
@@ -132,13 +144,16 @@ echo "program-check: algocheck.py passes through the interpreter and through the
 
 # sanitized <name> <leaks>: the same report under the address and undefined behavior sanitizers.
 sanitized() {
+  local status=0 expected=1
+  [ "$(jq .failed "$1--json.actual")" != 0 ] || expected=0
   clang "${cflags[@]}" -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all \
     "$1.c" "$root/runtime/kite.c" -o "$1.sanitized" 2> "$1.link.err" || { cat "$1.link.err" >&2; return 1; }
-  ASAN_OPTIONS="detect_leaks=$2" "./$1.sanitized" --json > "$1.sanitized.actual" 2> "$1.sanitized.err" || true
+  ASAN_OPTIONS="detect_leaks=$2" "./$1.sanitized" --json > "$1.sanitized.actual" 2> "$1.sanitized.err" || status=$?
   if [ -s "$1.sanitized.err" ] || ! diff <(untimed "$1--json.actual") <(untimed "$1.sanitized.actual"); then
     head -40 "$1.sanitized.err" >&2
     fail "$1 fails under the sanitizers"
   fi
+  [ "$status" = "$expected" ] || fail "$1 exited $status under the sanitizers, not $expected"
 }
 leaks=1
 if [ "$(uname)" = Darwin ]; then

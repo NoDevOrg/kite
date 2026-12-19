@@ -421,9 +421,13 @@ def report(command, name):
         sys.exit(f"{name} exited with {done.returncode}\n{done.stderr[:4000]}")
     try:
         read = json.loads(done.stdout)
-        return {f["test"]: (f["line"], f["col"], f["message"]) for f in read["failures"]}, read["passed"]
+        failures = {f["test"]: (f["line"], f["col"], f["message"]) for f in read["failures"]}
+        passed = read["passed"]
     except (ValueError, TypeError):
         sys.exit(f"{name} didn't print a report:\n{done.stdout[:2000]}")
+    if done.returncode != (1 if failures else 0):
+        sys.exit(f"{name} exited with {done.returncode} after {len(failures)} failures")
+    return failures, passed
 
 
 def main():

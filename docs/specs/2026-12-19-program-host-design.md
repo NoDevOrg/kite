@@ -95,12 +95,13 @@ Run on 2026-12-19 on Linux (aarch64) with Swift 6.4.1 and its clang 21. CI runs 
 | Check | Result | What it doesn't cover |
 |---|---|---|
 | `./check.sh` | exit 0, typed compiler checks included | |
-| Failing tests | 346 give the same JSON, 49 of them in `app-failures.kite` and `app-limits.kite`. The text reports of `failures.kite` and `app-failures.kite` match plain, with `--quiet` and with `--max-failures` 0, 3 and 1000 | What `README.md` lists as a difference |
+| Failing tests | 351 give the same JSON, 49 of them in `app-failures.kite` and `app-limits.kite`. The text reports of the small `crlf.kite`, `failures.kite` and `app-failures.kite` match. The last two also match with `--quiet` and with `--max-failures` 0, 3 and 1000 | What `README.md` lists as a difference |
 | Passing tests | 51 in fixtures, 28 in the five examples and 15 in two trial cores | |
 | `language.kite` unchanged | 8 pass and the runaway test fails with the expected message | |
-| Sanitizers | no reports on 19 files, and no leaks in seven of them | The two limits files. Leaks where a trap, a rollback or a lambda that reaches itself leaves memory behind |
+| Sanitizers | no reports on 20 files, and no leaks in seven of them | The two limits files. Leaks where a trap, a rollback or a lambda that reaches itself leaves memory behind |
 | `randomcheck.py`, seed 1 in the script | 400 tests agree under the sanitizers | Records in functions, and cores whose updates send to apps |
-| `randomcheck.py`, seeds 1 to 200, by hand | 80,000 tests agree. 34,768 printed a value, 689 passed, and 44,543 failed in some other way, 702 of them with a rolled-back update in the message | Not part of `check.sh` |
+| `randomcheck.py`, seeds 1 to 200, by hand | 80,000 tests agree. 34,768 printed a value, 689 passed, and 44,543 failed in some other way, 702 of them with a rolled-back update in the message | Not part of `check.sh`. Run before the code review's fixes |
+| `randomcheck.py`, seeds 201 to 300 with 160 functions, by hand | every seed agrees, 800 tests each | The same |
 
 Each of these was changed once in a copy of the repository. `program-check.sh` exited 1 every time, and 0 on an unchanged copy.
 
@@ -118,6 +119,8 @@ Each of these was changed once in a copy of the repository. `program-check.sh` e
 | The end-of-test place is one line off | `app-failures.kite` |
 | `update` gets the app's state without a count | most files that start an app |
 | Apps are not freed after their test | the leak check on `todos.kite`, `search.kite` and others |
+| Printing escapes the newline of a carriage return and newline pair | `crlf.kite`, JSON report |
+| Text reports start a new line inside that pair | `crlf.kite`, text report |
 
 A failed update has no new state to keep, so the second row uses the action in its place.
 
@@ -133,6 +136,8 @@ The generator was tried the same way, with seed 1:
 | `drop_last` leaves a list of one alone | not found with seed 1, found with 2 of 12 other seeds |
 
 The fourth row is a mistake the first change made. Three of the first 200 seeds found it. Swift sorts a list shorter than 64 items by insertion alone, and the runtime looked for a descending run first, so a list that can't be sorted could name another pair in its message. Of 3,954 such lists with many shapes, 389 differed before the fix and none after it. The generator now writes lists like these, and `failures.kite` has three.
+
+The code review found that the runtime printed a carriage return followed by a newline as two characters. Swift reads the pair as one and doesn't escape it. `app.expect_failure("\\n")` passed in a compiled program where the interpreter failed. The generator didn't find this because it writes no carriage returns. `program-check.sh` now compares a file of them. The review also found that the generator and the sanitizer runs ignored an exit status that didn't fit the report. Both now check it.
 
 So the fixed seed is a check against broad mistakes. A mistake that needs one rare value takes many seeds or a fixture.
 

@@ -244,13 +244,19 @@ struct KBuiltin {
   V (*run)(const KBuiltin *self, const Call *c);
 };
 
+// Whether a newline at `i` ends a line. After a carriage return it doesn't, because Swift reads
+// the two as one character, which isn't equal to a newline.
+static bool is_newline(const char *bytes, int64_t i) {
+  return bytes[i] == '\n' && (i == 0 || bytes[i - 1] != '\r');
+}
+
 static void quote(Buffer *out, const KStr *s) {
   add_text(out, "\"");
   for (int64_t i = 0; i < s->size; i++) {
     switch (s->bytes[i]) {
     case '"': add_text(out, "\\\""); break;
     case '\\': add_text(out, "\\\\"); break;
-    case '\n': add_text(out, "\\n"); break;
+    case '\n': add_text(out, is_newline(s->bytes, i) ? "\\n" : "\n"); break;
     case '\t': add_text(out, "\\t"); break;
     default: add_bytes(out, &s->bytes[i], 1);
     }
@@ -1693,7 +1699,7 @@ static Line *split_lines(const char *bytes, size_t size, int64_t *count) {
   size_t start = 0;
   *count = 0;
   for (size_t i = 0; i <= size; i++) {
-    if (i < size && bytes[i] != '\n') continue;
+    if (i < size && !is_newline(bytes, (int64_t)i)) continue;
     if (i > start) {
       lines = resize(lines, (size_t)(*count + 1) * sizeof *lines);
       lines[(*count)++] = (Line){bytes + start, (int64_t)(i - start)};
