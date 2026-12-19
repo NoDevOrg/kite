@@ -21,7 +21,7 @@ The aim is a Kite that builds and runs without Swift. A C compiler is enough to 
 6. **Memory is counted, not measured (coordinator for the candidate, my call for the rule).** See "Memory".
 7. **`fn dump_tests(path, source, form, failures, steps, memory, items) -> Result<String, String>` (my call).** All are Strings, because the driver can only pass Strings. `form` is `text`, `quiet` or `json`.
 8. **A file uses app cores if it names the global `start` or `http` (my call).** The check follows scopes, so a variable called `start` is fine. Nothing else can make an app or an effect. `x.then()` without effects works, and `x.then(1)` gives its error.
-9. **CI (coordinator for the limit, my call for the split).** `bootstrap-check.sh` takes the names of the parts to compare. Linux has one job for the lexer and the checker, and one each for the parser, the emitter, the emitter with sanitizers and the interpreter. macOS has three, because its machines are faster and fewer.
+9. **CI (coordinator for the limit, my call for the split).** `bootstrap-check.sh` takes the names of the parts to compare. Each part runs with the sanitizers under a name of its own, and the comparison of whole files in both interpreters is three parts, each with its share of the sets of flags. Linux has ten jobs for them. macOS has three, because its machines are faster and fewer.
 
 ## Measurements behind decision 4
 
@@ -291,7 +291,7 @@ Removing the first key of a Dict again and again takes time with the square of t
 
 **Random programs.** 40 programs with 9,600 tests gave the same report in both interpreters and compiled, and in both interpreters with 200 random small budgets. `bootstrap-check.sh` runs 6 of them.
 
-**Each check broken once.** Each line is one change to `compiler/interpreter.kite` in a clone. All of them compile. `./bootstrap-check.sh interpreter` exited with 1 for each, and the groups of `testcheck.py` in the last column failed when run by themselves.
+**Each check broken once.** Each line is one change to `compiler/interpreter.kite` in a clone. All of them compile. `./bootstrap-check.sh interpreter`, which then had all the groups of the interpreter, exited with 1 for each, and the groups of `testcheck.py` in the last column failed when run by themselves.
 
 | Change | Fails |
 |---|---|

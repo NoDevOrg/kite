@@ -1,12 +1,12 @@
 """Compares `<driver> test` with the Swift `kite test`: stdout, stderr and exit status. The driver is
 compiler/main.c with the compiled parts of the compiler. Only the time is left out.
 
-usage: python3 tools/testcheck.py <driver> files <count> <joined compiler> <refused files> <their other tests>
+usage: python3 tools/testcheck.py <driver> files <count> <joined compiler> <refused files> <their other tests> <share> <shares>
        python3 tools/testcheck.py <driver> errors|coverage|steps|limits|memory|refusals|growth|fixtures
        python3 tools/testcheck.py <driver> random <programs> <functions> <first seed>
        python3 tools/testcheck.py <driver> interpreter <part of the compiler>...
 
-`files` runs every .kite file that git tracks, with every flag. `errors`, `steps`, `limits` and `memory` run the
+`files` runs every .kite file that git tracks, with one share of the sets of flags. `errors`, `steps`, `limits` and `memory` run the
 sources in testcases.py. `fixtures` is a short run for the sanitizers. `random` writes programs with randomcheck.py
 and also compares the report of the compiled program. `interpreter` runs the interpreter in Kite inside the Swift
 one.
@@ -144,14 +144,17 @@ def count_tests(source):
     return len(re.findall(r"^test ", source, re.M))
 
 
-def files(driver, wanted, joined, apps, others):
+def files(driver, wanted, joined, apps, others, share, shares):
+    """Compares every file, with one share of the sets of flags. The shares have all of them between them."""
+    flag_sets = FLAGS[int(share) - 1::int(shares)]
     tests = Tests(driver)
     names = tracked()
     expect_count(names, wanted)
     jobs, refused, rest = [], 0, 0
     for name in names:
         path = os.path.join(ROOT, name)
-        out, err, status = run(driver, "test", path)
+        # It refuses a file before it runs a test, so one step is enough to see that.
+        out, err, status = run(driver, "test", path, "--max-steps", "1")
         if status == 2:
             # Swift runs these. That the source names `start` or `http` is checked here, and not by the driver alone.
             source = read(name)
@@ -162,16 +165,16 @@ def files(driver, wanted, joined, apps, others):
             if count_tests(part):
                 rest += count_tests(part)
                 path = tests.write(part)
-                jobs += [(f"{name} without its app cores", path, flags) for flags in FLAGS]
+                jobs += [(f"{name} without its app cores", path, flags) for flags in flag_sets]
         else:
-            jobs += [(name, path, flags) for flags in FLAGS]
+            jobs += [(name, path, flags) for flags in flag_sets]
     if (refused, rest) != (int(apps), int(others)):
         sys.exit(f"{refused} files are refused and have {rest} tests without an app core, not {apps} and {others}. Change the numbers in bootstrap-check.sh if that's right")
-    jobs += [("the joined compiler", os.path.abspath(joined), flags) for flags in FLAGS]
+    jobs += [("the joined compiler", os.path.abspath(joined), flags) for flags in flag_sets]
     tests.paths(jobs)
     return (
         f"{len(names) - refused} files and the joined compiler, and the {rest} tests without an app core of the {refused} others, "
-        f"give the same reports with {len(FLAGS)} sets of flags. The {refused} are refused whole")
+        f"give the same reports with {len(flag_sets)} of the {len(FLAGS)} sets of flags, share {share} of {shares}. The {refused} are refused whole")
 
 
 def messages():

@@ -2,12 +2,16 @@
 # Compiles the parts of the compiler that are written in Kite, and compares each with its Swift
 # counterpart. Also checks the calls from C that their drivers make.
 #
-# usage: ./bootstrap-check.sh [lexer|parser|checker|emitter|emitter-sanitized|interpreter]...
+# usage: ./bootstrap-check.sh [<part>|<part>-sanitized|interpreter-files-1|interpreter-files-2|interpreter-files-3]...
 #
-# It compares the parts that it is given, or all of them. Every run starts with the steps that they share.
+# <part> is lexer, parser, checker, emitter or interpreter. It runs what it is given, or everything. Every run
+# starts with the steps that they share. `interpreter` leaves out the three that compare whole files, because
+# those are long. Each of the three has its own share of the sets of flags.
 set -euo pipefail
 cd "$(dirname "$0")"
-groups=(lexer parser checker emitter emitter-sanitized interpreter)
+groups=(lexer parser checker emitter interpreter)
+groups+=(lexer-sanitized parser-sanitized checker-sanitized emitter-sanitized interpreter-sanitized)
+groups+=(interpreter-files-1 interpreter-files-2 interpreter-files-3)
 if [ "$#" = 0 ]; then set -- "${groups[@]}"; fi
 for chosen in "$@"; do
   case " ${groups[*]} " in
@@ -16,7 +20,7 @@ for chosen in "$@"; do
   esac
 done
 chosen=" $* "
-# wants <part>: whether this run compares the part.
+# wants <group>: whether this run has the group.
 wants() { [[ "$chosen" == *" $1 "* ]]; }
 # Put the tools pinned in mise.toml on PATH. The script changes directory later.
 eval "$(mise env -s bash)"
@@ -89,7 +93,12 @@ start build calls -DKITE_NO_MAIN calls.gen.c calls.c
 start sanitize calls.sanitized -DKITE_NO_MAIN calls.gen.c calls.c
 start build tests compiler.gen.c
 start build driver -DKITE_NO_MAIN compiler.gen.c "$root/compiler/main.c"
-start sanitize driver.sanitized -DKITE_NO_MAIN compiler.gen.c "$root/compiler/main.c"
+drivers=(./driver)
+# This build takes longer than the others together, so only the runs that use it make it.
+if [[ "$chosen" == *-sanitized* ]]; then
+  drivers+=(./driver.sanitized)
+  start sanitize driver.sanitized -DKITE_NO_MAIN compiler.gen.c "$root/compiler/main.c"
+fi
 join
 
 # called <count> <command>: runs the calls and checks how many there were.
@@ -199,10 +208,10 @@ emitted_sanitized() {
 }
 interpreted() {
   local name
-  group testcheck "interpreter" ./driver files "$files" compiler.kite 15 273
   for name in errors coverage steps limits memory refusals; do group testcheck "interpreter" ./driver "$name"; done
   group testcheck "interpreter" ./driver random 6 60 1
 }
+interpreted_files() { group testcheck "interpreter" ./driver files "$files" compiler.kite 15 273 "$1" 3; }
 interpreted_sanitized() {
   local name
   for name in fixtures errors steps refusals; do group testcheck "interpreter with sanitizers (leaks=$leaks)" ./driver.sanitized "$name"; done
@@ -249,25 +258,28 @@ if wants emitter; then
   start emitted
   start group emitcheck "emitter" "$root/compiler/lexer.kite" interpreter "$root/compiler/parser.kite" "$root/compiler/checker.kite" "$root/compiler/emitter.kite" "$files"
 fi
+if wants lexer-sanitized; then start lexer_sanitized; fi
+if wants parser-sanitized; then start parser_sanitized; fi
+if wants checker-sanitized; then start checker_sanitized; fi
 if wants emitter-sanitized; then start emitted_sanitized; fi
+if wants interpreter-sanitized; then start interpreted_sanitized; fi
+for share in 1 2 3; do
+  if wants "interpreter-files-$share"; then start interpreted_files "$share"; fi
+done
 if wants interpreter; then
   start interpreted
-  start interpreted_sanitized
   start group testcheck "interpreter" ./driver interpreter "${sources[@]}"
 fi
 if wants lexer; then
   start lexer
-  start lexer_sanitized
   start group lexcheck "lexer" "$root/compiler/lexer.kite" interpreter "$files"
 fi
 if wants parser; then
   start parser
-  start parser_sanitized
   start group parsecheck "parser" "$root/compiler/lexer.kite" interpreter "$root/compiler/parser.kite" "$files"
 fi
 if wants checker; then
   start checker
-  start checker_sanitized
   start group diagcheck "checker" "$root/compiler/lexer.kite" interpreter "$root/compiler/parser.kite" "$root/compiler/checker.kite" "$files"
 fi
 join
@@ -294,7 +306,7 @@ END
 for command in dump-tokens dump-ast; do
   usage "$kite" "$command"
   usage "$kite" "$command" compiler.kite --json
-  for driver in ./driver ./driver.sanitized; do
+  for driver in "${drivers[@]}"; do
     driver_usage "$driver" "$command"
     driver_usage "$driver" "$command" compiler.kite compiler.kite
   done
@@ -304,7 +316,7 @@ usage "$kite" emit-program compiler.kite compiler.kite
 usage "$kite" emit-program compiler.kite --quiet
 usage "$kite" emit-program compiler.kite --max-steps
 usage "$kite" check
-for driver in ./driver ./driver.sanitized; do
+for driver in "${drivers[@]}"; do
   driver_usage "$driver"
   driver_usage "$driver" compiler.kite
   driver_usage "$driver" dump compiler.kite
