@@ -109,7 +109,7 @@ called 35 env ASAN_OPTIONS=detect_leaks=0 ./calls.sanitized --traps
 echo "bootstrap-check: 51 calls from C return, fail or trap as they should, also with the sanitizers"
 
 # The compiler's own tests, in the interpreter and compiled.
-tests=47
+tests=53
 untimed() { grep -v '^  "milliseconds" : ' "$1"; }
 "$kite" test compiler.kite --json > interpreted.json || { cat interpreted.json >&2; fail "a test fails in the interpreter"; }
 ./tests --json > compiled.json || { cat compiled.json >&2; fail "a test fails when compiled"; }
@@ -120,7 +120,7 @@ echo "bootstrap-check: $tests tests in compiler/ pass in the interpreter and com
 
 # The compiled parts against the Swift ones. The number of .kite files that git tracks keeps an empty
 # list from passing. Change it when you add or remove a file.
-files=31
+files=32
 export ASAN_OPTIONS="detect_leaks=$leaks"
 # group <tool> <label> <arguments>: runs one group and prints its line.
 group() {
@@ -198,12 +198,14 @@ emitted_sanitized() {
   group emitcheck "emitter with sanitizers" ./driver.sanitized edits 300 2
 }
 interpreted() {
-  group testcheck "interpreter" ./driver errors
-  group testcheck "interpreter" ./driver steps
+  local name
+  group testcheck "interpreter" ./driver files "$files" compiler.kite
+  for name in errors coverage steps limits memory refusals; do group testcheck "interpreter" ./driver "$name"; done
+  group testcheck "interpreter" ./driver random 6 60 1
 }
 interpreted_sanitized() {
-  group testcheck "interpreter with sanitizers" ./driver.sanitized errors
-  group testcheck "interpreter with sanitizers" ./driver.sanitized steps
+  local name
+  for name in fixtures errors steps refusals; do group testcheck "interpreter with sanitizers (leaks=$leaks)" ./driver.sanitized "$name"; done
 }
 # The compiler compiles itself. The Swift emitter makes the C for the first driver, and that driver makes
 # the C for the second one. All the C has to be the same. It holds the path of the source, so each step
@@ -249,6 +251,7 @@ if wants emitter-sanitized; then start emitted_sanitized; fi
 if wants interpreter; then
   start interpreted
   start interpreted_sanitized
+  start group testcheck "interpreter" ./driver interpreter "${sources[@]}"
 fi
 if wants lexer; then
   start lexer
@@ -266,6 +269,8 @@ if wants checker; then
   start group diagcheck "checker" "$root/compiler/lexer.kite" interpreter "$root/compiler/parser.kite" "$root/compiler/checker.kite" "$files"
 fi
 join
+# This one measures time, so it runs by itself.
+if wants interpreter; then group testcheck "interpreter" ./driver growth; fi
 usage() {
   local status=0
   "$@" > usage.txt 2>&1 || status=$?

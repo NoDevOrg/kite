@@ -1,0 +1,1231 @@
+// Most tests in this file fail, so that the report shows the value. program-check.sh runs it with the Swift
+// interpreter and as a compiled program, and tools/testcheck.py with the interpreter in Kite. They have to
+// give the same report.
+
+// MARK: Ints, Strings, calls and while
+
+fn fib(n: Int) -> Int { if n < 2 { n } else { fib(n - 1) + fib(n - 2) } }
+fn deep(n: Int) -> Int { if n == 0 { 0 } else { 1 + deep(n - 1) } }
+fn early_while(n: Int) -> Int {
+  var i = 0
+  while true, max 10 {
+    i = i + 1
+    if i == n { return 1 + { return i * 10 } }
+    if i == 3 { continue }
+    if i > 5 { break }
+  }
+  0 - i
+}
+test "fib" { expect fib(12) == 144 }
+test "fib wrong" { expect fib(12) == 145 }
+test "deep ok" { expect deep(99998) == 99998 }
+test "early" { expect early_while(3) == 30 expect early_while(9) == 0 - 6 expect early_while(1) }
+test "while" { var i = 0 while i < 10, max 3 { i = i + 1 } }
+test "cap" { while true, max 0 - 1 { } }
+test "cond" { while 1, max 1 { } }
+test "nested" {
+  var i = 0
+  var out = ""
+  while i < 4, max 9 {
+    i = i + 1
+    var j = 0
+    while { if i == 3 { break } j < 3 }, max 9 { j = j + 1 if j == 2 { continue } out = out + "x" }
+    out = out + "|"
+  }
+  expect out == "a"
+}
+test "ov1" { 9223372036854775807 + 1 }
+test "ov2" { (0 - 9223372036854775807) * 2 }
+test "ov3" { (0 - 9223372036854775807 - 1) / (0 - 1) }
+test "ov4" { (0 - 9223372036854775807 - 1) % (0 - 1) }
+test "ov5" { 1 - (0 - 9223372036854775807) }
+test "div" { 1 / 0 }
+test "mod" { 1 % 0 }
+test "mix" { 1 + "a\n\t\"\\" }
+test "bool" { true + 1 }
+test "fnr" { fib + 1 }
+test "unit" { { } < 1 }
+test "and" { 1 && true }
+test "and2" { true && 1 }
+test "or" { false || "x" }
+test "or3" { true || 1 expect false || false }
+test "not" { !1 }
+test "not2" { expect !true }
+test "lt" { expect 3 < 2 }
+test "ne" { expect "a" != "a" }
+test "paren" { expect (1 == 2) }
+test "lterr" { expect 1 < "a" }
+test "call" { 1(2) }
+test "args" { fib(1, 2) }
+test "label" { fib(n: 2) }
+test "abs" { abs(0 - 9223372036854775807 - 1) }
+test "abs2" { abs("a") }
+test "min" { min(1) }
+test "max" { max(1, b: 2) }
+test "minok" { expect min(3, 2) + max(3, 2) + abs(0 - 1) == 6 }
+test "str" { expect "é\n" == "a" }
+
+// MARK: Lists, tuples, for and lambdas
+
+fn id(x: Int) -> Int { x }
+fn row(n: Int) -> Int { n }
+fn deepmap(n: Int) -> Int { if n == 0 { 0 } else { [n].map(x -> deepmap(x - 1))[0] + 1 } }
+test "lists" { expect [1, 2 + 3, [id(4)]] == 0 }
+test "long" { expect range(0, 40) == range(1, 41) }
+test "nested long" { expect [range(0, 30), range(0, 9), [[100000000000000, 200000000000000, 300000000000000, 400000000000000, 5000000]]] == [] }
+test "tuples" { let (a, (b, c)) = (1, (2, [3])) expect (c, b, a) == ([3], 2, 1) expect (1, 2).1 == 2 expect (1, 2).2 == 2 }
+test "tuple far" { (1, 2).99999999999999999999 }
+test "let mismatch" { let (a, b) = (1, 2, 3) }
+test "var mismatch" { var (a, b) = [1] }
+test "for mismatch" { for (a, b) in [(1, 2), 3] { } }
+test "for" { var out = [] for (i, c) in ["a", "b", "c"].enumerated() { if i == 1 { continue } out = out.append((c, i)) } expect out == 1 }
+test "for break" { var n = 0 for i in range(0, 10) { for j in range(0, 10) { if j > i { break } n = n + 1 if i == 5 { break } } } expect n }
+test "for type" { for x in (1, "a") { } }
+test "for shrink" { var xs = [1, 2, 3] for x in xs { xs = xs.drop_last() } expect xs == [] for x in xs { 1 / 0 } }
+test "return in for" { let f = n -> { for i in range(0, 10) { for j in [1, 2] { if i * j == n { return (i, j) } } } "none" } expect [f(6), f(7), f(99)] == 1 }
+test "map" { expect range(0, 5).map(x -> x * x) == 1 }
+test "filter" { expect range(0, 9).filter(x -> x % 3 == 0) == 1 }
+test "filter bad" { range(0, 9).filter(x -> x) }
+test "any" { expect [range(0, 9).any(x -> x == 3), range(0, 9).any(x -> x == 33), [].any(x -> 1)] == 1 }
+test "all" { expect [range(0, 9).all(x -> x < 3), range(0, 9).all(x -> x < 33), [].all(x -> 1)] == 1 }
+test "any bad" { [1].any(x -> x) }
+test "all bad" { [1].all(x -> x) }
+test "fold" { expect range(0, 9).fold([], (acc, x) -> [x] + acc) == 1 }
+test "fold args" { [1].fold(1) }
+test "map args" { [1].map() }
+test "map arity" { [1].map((a, b) -> a) }
+test "map notfn" { [1].map(3) }
+test "map label" { [1].map(f: id) }
+test "map trap" { [1, 0].map(x -> 1 / x) }
+test "map builtin" { expect [(1, 2)].map(abs) }
+test "sort_by" { expect ["b", "a", "c"].enumerated().sort_by((p) -> p.1) == 1 }
+test "sort_by stable" { expect range(0, 100).sort_by(x -> x % 7) == 1 }
+test "sort_by tuple" { expect range(0, 200).sort_by(x -> (x % 7, 0 - x)) == 1 }
+test "sort bad" { [1, "a"].sort() }
+test "sort bad2" { [(1, 2), (1, "a"), (0, 1)].sort() }
+test "sort bad3" { [id, id].sort() }
+test "sort lists" { expect [[2], [1, 2], [], [1], [true, false], [false]].slice(0, 4).sort() == 1 }
+test "sort bools" { expect [true, false, true].sort() == 1 }
+test "sort one" { expect [id].sort().count == 1 expect [].sort() == 1 }
+test "sum" { expect [1, 2].sum() == 4 }
+test "sum bad" { [1, "a"].sum() }
+test "sum over" { [9223372036854775807, 1].sum() }
+test "sum args" { [1].sum(1) }
+test "at" { expect [[1].at(0).count, 1] }
+test "at bad" { [1].at("a") }
+test "index" { [1, 2][2] }
+test "index neg" { [1, 2][0 - 1] }
+test "index bad" { [1]["a"] }
+test "index str" { "a"[0] }
+test "index tuple" { (1, 2)[0] }
+test "index int" { 5[0] }
+test "slice" { expect [range(0, 9).slice(2, 4), range(0, 9).slice(0 - 2, 99), range(0, 9).slice(5, 2), range(0, 9).slice(20, 30)] == 1 }
+test "slice bad" { [1].slice(1, "a") }
+test "slice args" { [1].slice(1) }
+test "reverse" { expect [1, 2, 3].reverse() == 1 }
+test "contains" { expect [[1, [2]].contains([2]), [1].contains("1"), [id].contains(id)] == 1 }
+test "join" { expect ["a", "é", ""].join(", ") == "x" expect 1 }
+test "join empty" { expect [].join(", ") == "x" }
+test "join bad" { ["a", 1].join("") }
+test "join sep" { ["a"].join(1) }
+test "decode" { expect [104, 105, 195, 10].decode_utf8() == "x" }
+test "decode bad" { [1, 256].decode_utf8() }
+test "append args" { [1].append() }
+test "append label" { expect [1].append(2, a: 3) == 1 }
+test "set args" { [1].set(1) }
+test "set idx" { [1].set("a", 1) }
+test "set range" { [1].set(1, 1) }
+test "set ok" { expect [1, 2].set(1, 9) == 1 }
+test "drop_last args" { [1].drop_last(1) }
+test "inplace" { var xs = [1] xs = xs.append(xs) xs = xs.set(0, xs.count) xs = xs.drop_last().append(7) xs = xs.drop_last() xs = xs.append(8) expect xs == 1 }
+test "inplace e1" { var xs = [1] xs = xs.append(1, 2) }
+test "inplace e2" { var xs = [1] xs = xs.set(4, 2) }
+test "inplace e3" { var xs = [1] xs = xs.set(true, 2) }
+test "inplace e4" { var xs = [1] xs = xs.drop_last(2) }
+test "inplace e5" { var xs = [1] xs = xs.remove(2) }
+test "inplace e6" { var xs = 5 xs = xs.append(2) }
+test "inplace order" { var x = [0] x = x.append({ x = [1] 2 }) expect x == 1 }
+test "path" { var g = [[1, 2], [3, 4]] let h = g g[1][0] = g[0][1] + 10 expect (g, h) == 1 }
+test "path e1" { var g = [[1, 2], [3, 4]] g[1][2] = 1 }
+test "path e2" { var g = [1] g[0][1] = 1 }
+test "path e3" { var g = [1] g["a"] = 1 }
+test "path e4" { var g = 5 g[0] = 1 }
+test "path order" { var g = [1, 2] g[{ g = [7, 8] 0 }] = { g = [5, 6, 7] 9 } expect g == 1 }
+test "concat" { expect [1] + [2] == 1 }
+test "concat bad" { [1] + 1 }
+test "fields" { [1].foo }
+test "fields2" { (1, 2).foo }
+test "method val" { let f = [1, 2].append expect f(3) == 1 }
+test "method val2" { expect [1].map == 1 }
+test "send" { 1.send(2) }
+test "nomethod" { "a".append(1) }
+test "fncount" { id.count }
+test "range" { expect [range(1, 3), range(3, 1)] == 1 }
+test "range bad" { range(1) }
+test "range bad2" { range(1, "a") }
+test "range label" { range(1, a: 2) }
+test "range big" { range(0, 1000001) }
+test "range huge" { range(0 - 9223372036854775807, 9223372036854775807) }
+test "lambda" { let n = 3 let f = x -> y -> x + y + n expect f(1)(2) == 1 }
+test "lambda var" { var n = 3 let f = x -> x + n n = 10 expect f(1) == 1 }
+test "late" { let g = x -> row(x) let row = 5 expect g(1) == 1 }
+test "late2" { let g = x -> row(x) let a = g(1) let row = x -> x * 100 expect (a, g(1)) == 1 }
+test "redeclared" { let n = 1 let g = x -> n let n = 2 expect g(0) == 1 }
+test "redeclared for" { for n in [1, 2] { let g = x -> n let n = 5 expect g(0) == n if g(0) == 5 { continue } 1 / 0 } expect 1 == 2 }
+test "shadow block" { let n = 1 let g = x -> n if true { let n = 2 expect g(0) == 2 } }
+test "dup params" { let g = (a, a) -> a expect g(1, 2) == 1 }
+test "nested late" { var x = 1 let make = a -> { let f = b -> x let before = f(0) let x = 3 (before, f) } x = 2 let (before, f) = make(0) expect (before, f(0)) == 0 }
+test "escape" { let make = n -> { var t = n let f = x -> t t = t + 1 f } let a = make(1) let b = make(10) expect (a(0), b(0)) == 0 }
+test "loop closures" { var fs = [] for i in range(0, 3) { var k = i fs = fs.append(x -> k * 10 + x) k = k + 1 } expect fs.map(f -> f(1)) == 0 }
+test "counter" { var n = 0 let get = _ -> n for i in range(0, 3) { n = n + get(0) + 1 } expect n == 0 }
+test "param shadow" { let x = 1 let f = x -> { let g = y -> x + y g(1) } expect f(10) == 0 }
+test "print fns" { expect [id, abs, x -> x, [1].at, (1, id)] == 0 }
+test "deepmap" { expect deepmap(400) == 0 }
+test "block value" { expect { let a = 1 a + 1 } == 3 }
+test "empty tuple" { expect [{}] == 1 }
+test "unused" { range(0, 3) id(2) }
+
+// MARK: Records, cases, Dicts, Sets and the methods of Strings. Most tests are named after the value that they print
+
+type P { x: Int, y: Int }
+type N {}
+type Q { count: Int, map: String, with: Int, then: Int }
+type Tree { v: Int, kids: List<Tree> }
+enum E { aa, bb(Int), cc(Int, String), dd(E) }
+fn half(n: Int) -> Result<Int, String> { if n % 2 == 0 { ok(n / 2) } else { err("odd \"n\"") } }
+fn quarter(n: Int) -> Result<Int, String> { let h = half(n)?
+ ok(half(h)?) }
+fn firstof(xs: List<Int>) -> Option<Int> { let a = xs.first()?
+ some(a + 1) }
+fn early(n: Int) -> Int { for i in range(0, 10) { match i { 3 -> { return i * n }, _ -> {} } }
+ 0 }
+fn say(n: Int) -> Int { n }
+test "0: P { x: 1, y: 2 }" {
+  let v = P { x: 1, y: 2 }
+  expect [v] == [half, half]
+}
+test "1: P { y: 2, x: 1 }" {
+  let v = P { y: 2, x: 1 }
+  expect [v] == [half, half]
+}
+test "2: P { y: 2, x: 1, y: 3 }" {
+  let v = P { y: 2, x: 1, y: 3 }
+  expect [v] == [half, half]
+}
+test "3: P { y: say(2), x: say(1 / 0), y: 1 / 0 }" {
+  let v = P { y: say(2), x: say(1 / 0), y: 1 / 0 }
+  expect [v] == [half, half]
+}
+test "4: N {}" {
+  let v = N {}
+  expect [v] == [half, half]
+}
+test "5: N {} == N {}" {
+  let v = N {} == N {}
+  expect [v] == [half, half]
+}
+test "6: P { x: 1, y: 2 }.x" {
+  let v = P { x: 1, y: 2 }.x
+  expect [v] == [half, half]
+}
+test "7: P { x: 1, y: 2 }.z" {
+  let v = P { x: 1, y: 2 }.z
+  expect [v] == [half, half]
+}
+test "8: P { x: 1, y: 2 }.with" {
+  let v = P { x: 1, y: 2 }.with
+  expect [v] == [half, half]
+}
+test "9: P { x: 1, y: 2 }.with(x: 5)" {
+  let v = P { x: 1, y: 2 }.with(x: 5)
+  expect [v] == [half, half]
+}
+test "10: P { x: 1, y: 2 }.with(x: 5, x: 6)" {
+  let v = P { x: 1, y: 2 }.with(x: 5, x: 6)
+  expect [v] == [half, half]
+}
+test "11: P { x: 1, y: 2 }.with(z: 5)" {
+  let v = P { x: 1, y: 2 }.with(z: 5)
+  expect [v] == [half, half]
+}
+test "12: P { x: 1, y: 2 }.with(5)" {
+  let v = P { x: 1, y: 2 }.with(5)
+  expect [v] == [half, half]
+}
+test "13: P { x: 1, y: 2 }.with()" {
+  let v = P { x: 1, y: 2 }.with()
+  expect [v] == [half, half]
+}
+test "14: P { x: 1, y: 2 }.with(5, z: 3)" {
+  let v = P { x: 1, y: 2 }.with(5, z: 3)
+  expect [v] == [half, half]
+}
+test "15: P { x: 1, y: 2 }.map(5)" {
+  let v = P { x: 1, y: 2 }.map(5)
+  expect [v] == [half, half]
+}
+test "16: P { x: 1, y: 2 }.or(5)" {
+  let v = P { x: 1, y: 2 }.or(5)
+  expect [v] == [half, half]
+}
+test "17: P { x: 1, y: 2 }[0]" {
+  let v = P { x: 1, y: 2 }[0]
+  expect [v] == [half, half]
+}
+test "18: P { x: 1, y: 2 } < P { x: 1, y: 3 }" {
+  let v = P { x: 1, y: 2 } < P { x: 1, y: 3 }
+  expect [v] == [half, half]
+}
+test "19: P { x: 1, y: 2 } == P { y: 2, x: 1 }" {
+  let v = P { x: 1, y: 2 } == P { y: 2, x: 1 }
+  expect [v] == [half, half]
+}
+test "20: Q { count: 1, map: \"a\", with: 3, then: 4 }.count" {
+  let v = Q { count: 1, map: "a", with: 3, then: 4 }.count
+  expect [v] == [half, half]
+}
+test "21: Q { count: 1, map: \"a\", with: 3, then: 4 }.map" {
+  let v = Q { count: 1, map: "a", with: 3, then: 4 }.map
+  expect [v] == [half, half]
+}
+test "22: Q { count: 1, map: \"a\", with: 3, then: 4 }.with" {
+  let v = Q { count: 1, map: "a", with: 3, then: 4 }.with
+  expect [v] == [half, half]
+}
+test "23: Q { count: 1, map: \"a\", with: 3, then: 4 }.with(count: 3)" {
+  let v = Q { count: 1, map: "a", with: 3, then: 4 }.with(count: 3)
+  expect [v] == [half, half]
+}
+test "24: Q { count: 1, map: \"a\", with: 3, then: 4 }.then" {
+  let v = Q { count: 1, map: "a", with: 3, then: 4 }.then
+  expect [v] == [half, half]
+}
+test "25: Q { count: 1, map: \"a\", with: 3, then: 4 }.then()" {
+  let v = Q { count: 1, map: "a", with: 3, then: 4 }.then()
+  expect [v] == [half, half]
+}
+test "26: Tree { v: 1, kids: [Tree { v: 2, kids: [] }, Tree { v: 3, kids: [Tree { v: 4, kids: [] }] }] }" {
+  let v = Tree { v: 1, kids: [Tree { v: 2, kids: [] }, Tree { v: 3, kids: [Tree { v: 4, kids: [] }] }] }
+  expect [v] == [half, half]
+}
+test "27: Tree { v: 1000000000000, kids: [Tree { v: 2000000000000000, kids: [] }, Tree { v: 30000000000000000, kids: [Tree { v: 4, kids: [] }] }] }" {
+  let v = Tree { v: 1000000000000, kids: [Tree { v: 2000000000000000, kids: [] }, Tree { v: 30000000000000000, kids: [Tree { v: 4, kids: [] }] }] }
+  expect [v] == [half, half]
+}
+test "28: aa" {
+  let v = aa
+  expect [v] == [half, half]
+}
+test "29: bb(1)" {
+  let v = bb(1)
+  expect [v] == [half, half]
+}
+test "30: bb(1, 2)" {
+  let v = bb(1, 2)
+  expect [v] == [half, half]
+}
+test "31: bb()" {
+  let v = bb()
+  expect [v] == [half, half]
+}
+test "32: cc(1, \"x\")" {
+  let v = cc(1, "x")
+  expect [v] == [half, half]
+}
+test "33: cc(1, \"x\") == cc(1, \"x\")" {
+  let v = cc(1, "x") == cc(1, "x")
+  expect [v] == [half, half]
+}
+test "34: cc(1, \"x\") == cc(1, \"y\")" {
+  let v = cc(1, "x") == cc(1, "y")
+  expect [v] == [half, half]
+}
+test "35: dd(dd(bb(1)))" {
+  let v = dd(dd(bb(1)))
+  expect [v] == [half, half]
+}
+test "36: [aa, bb(1)].map(bb)" {
+  let v = [aa, bb(1)].map(bb)
+  expect [v] == [half, half]
+}
+test "37: [1, 2].map(bb)" {
+  let v = [1, 2].map(bb)
+  expect [v] == [half, half]
+}
+test "38: bb" {
+  let v = bb
+  expect [v] == [half, half]
+}
+test "39: bb == bb" {
+  let v = bb == bb
+  expect [v] == [half, half]
+}
+test "40: bb == dd" {
+  let v = bb == dd
+  expect [v] == [half, half]
+}
+test "41: half" {
+  let v = half
+  expect [v] == [half, half]
+}
+test "42: half == half" {
+  let v = half == half
+  expect [v] == [half, half]
+}
+test "43: some(1)" {
+  let v = some(1)
+  expect [v] == [half, half]
+}
+test "44: some(some(none))" {
+  let v = some(some(none))
+  expect [v] == [half, half]
+}
+test "45: ok(1)" {
+  let v = ok(1)
+  expect [v] == [half, half]
+}
+test "46: err(\"x\")" {
+  let v = err("x")
+  expect [v] == [half, half]
+}
+test "47: some(1).or(2)" {
+  let v = some(1).or(2)
+  expect [v] == [half, half]
+}
+test "48: none.or(2)" {
+  let v = none.or(2)
+  expect [v] == [half, half]
+}
+test "49: ok(1).or(2)" {
+  let v = ok(1).or(2)
+  expect [v] == [half, half]
+}
+test "50: err(1).or(2)" {
+  let v = err(1).or(2)
+  expect [v] == [half, half]
+}
+test "51: bb(1).or(2)" {
+  let v = bb(1).or(2)
+  expect [v] == [half, half]
+}
+test "52: aa.or(2)" {
+  let v = aa.or(2)
+  expect [v] == [half, half]
+}
+test "53: aa.or_err(2)" {
+  let v = aa.or_err(2)
+  expect [v] == [half, half]
+}
+test "54: ok(1).or_err(2)" {
+  let v = ok(1).or_err(2)
+  expect [v] == [half, half]
+}
+test "55: some(1).or_err(\"e\")" {
+  let v = some(1).or_err("e")
+  expect [v] == [half, half]
+}
+test "56: none.or_err(\"e\")" {
+  let v = none.or_err("e")
+  expect [v] == [half, half]
+}
+test "57: some(1).or()" {
+  let v = some(1).or()
+  expect [v] == [half, half]
+}
+test "58: some(1).or(1, 2)" {
+  let v = some(1).or(1, 2)
+  expect [v] == [half, half]
+}
+test "59: some(1).or(x: 1)" {
+  let v = some(1).or(x: 1)
+  expect [v] == [half, half]
+}
+test "60: some(1).or_err()" {
+  let v = some(1).or_err()
+  expect [v] == [half, half]
+}
+test "61: some(1).foo" {
+  let v = some(1).foo
+  expect [v] == [half, half]
+}
+test "62: some(1).foo()" {
+  let v = some(1).foo()
+  expect [v] == [half, half]
+}
+test "63: some(1)[0]" {
+  let v = some(1)[0]
+  expect [v] == [half, half]
+}
+test "64: 1.or(2)" {
+  let v = 1.or(2)
+  expect [v] == [half, half]
+}
+test "65: quarter(8)" {
+  let v = quarter(8)
+  expect [v] == [half, half]
+}
+test "66: quarter(6)" {
+  let v = quarter(6)
+  expect [v] == [half, half]
+}
+test "67: quarter(3)" {
+  let v = quarter(3)
+  expect [v] == [half, half]
+}
+test "68: firstof([])" {
+  let v = firstof([])
+  expect [v] == [half, half]
+}
+test "69: firstof([4])" {
+  let v = firstof([4])
+  expect [v] == [half, half]
+}
+test "70: early(5)" {
+  let v = early(5)
+  expect [v] == [half, half]
+}
+test "71: match 5 { 1 -> \"a\", 5 -> \"b\", _ -> \"c\" }" {
+  let v = match 5 { 1 -> "a", 5 -> "b", _ -> "c" }
+  expect [v] == [half, half]
+}
+test "72: match -5 { -5 -> \"a\", _ -> \"c\" }" {
+  let v = match -5 { -5 -> "a", _ -> "c" }
+  expect [v] == [half, half]
+}
+test "74: match \"x\" { \"y\" -> 1, \"x\" -> 2, _ -> 3 }" {
+  let v = match "x" { "y" -> 1, "x" -> 2, _ -> 3 }
+  expect [v] == [half, half]
+}
+test "75: match true { false -> 1, true -> 2 }" {
+  let v = match true { false -> 1, true -> 2 }
+  expect [v] == [half, half]
+}
+test "76: match cc(1, \"x\") { aa -> 1, bb(n) -> n, cc(n, \"y\") -> 10, cc(n, s) -> (n, s), _ -> 5 }" {
+  let v = match cc(1, "x") { aa -> 1, bb(n) -> n, cc(n, "y") -> 10, cc(n, s) -> (n, s), _ -> 5 }
+  expect [v] == [half, half]
+}
+test "77: match dd(bb(7)) { dd(bb(n)) -> n + 1, _ -> 0 }" {
+  let v = match dd(bb(7)) { dd(bb(n)) -> n + 1, _ -> 0 }
+  expect [v] == [half, half]
+}
+test "78: match (1, (2, \"z\")) { (a, (2, b)) -> [b, b], _ -> [] }" {
+  let v = match (1, (2, "z")) { (a, (2, b)) -> [b, b], _ -> [] }
+  expect [v] == [half, half]
+}
+test "79: match some(3) { some(n) -> n, none -> 0 }" {
+  let v = match some(3) { some(n) -> n, none -> 0 }
+  expect [v] == [half, half]
+}
+test "80: match 3 { some(n) -> n, _ -> 99 }" {
+  let v = match 3 { some(n) -> n, _ -> 99 }
+  expect [v] == [half, half]
+}
+test "81: match [1] { _ -> 99 }" {
+  let v = match [1] { _ -> 99 }
+  expect [v] == [half, half]
+}
+test "82: match P { x: 1, y: 2 } { p -> p.x }" {
+  let v = match P { x: 1, y: 2 } { p -> p.x }
+  expect [v] == [half, half]
+}
+test "84: if let some(x) = some(4) { x } else { 0 }" {
+  let v = if let some(x) = some(4) { x } else { 0 }
+  expect [v] == [half, half]
+}
+test "85: if let some(x) = none { x } else { 0 }" {
+  let v = if let some(x) = none { x } else { 0 }
+  expect [v] == [half, half]
+}
+test "86: if let some(x) = none { x }" {
+  let v = if let some(x) = none { x }
+  expect [v] == [half, half]
+}
+test "87: if let bb(x) = bb(3) { x } else if let aa = aa { 3 } else { 4 }" {
+  let v = if let bb(x) = bb(3) { x } else if let aa = aa { 3 } else { 4 }
+  expect [v] == [half, half]
+}
+test "88: dict()" {
+  let v = dict()
+  expect [v] == [half, half]
+}
+test "89: set()" {
+  let v = set()
+  expect [v] == [half, half]
+}
+test "90: dict(1)" {
+  let v = dict(1)
+  expect [v] == [half, half]
+}
+test "91: set(1)" {
+  let v = set(1)
+  expect [v] == [half, half]
+}
+test "92: dict(a: 1)" {
+  let v = dict(a: 1)
+  expect [v] == [half, half]
+}
+test "93: set(a: 1)" {
+  let v = set(a: 1)
+  expect [v] == [half, half]
+}
+test "94: dict" {
+  let v = dict
+  expect [v] == [half, half]
+}
+test "95: set" {
+  let v = set
+  expect [v] == [half, half]
+}
+test "96: dict().set(\"a\", 1)" {
+  let v = dict().set("a", 1)
+  expect [v] == [half, half]
+}
+test "97: dict().set(\"a\", 1).set(\"b\", 2).set(\"a\", 3)" {
+  let v = dict().set("a", 1).set("b", 2).set("a", 3)
+  expect [v] == [half, half]
+}
+test "98: dict().set(\"b\", 1).set(\"a\", 2).remove(\"b\").set(\"b\", 3)" {
+  let v = dict().set("b", 1).set("a", 2).remove("b").set("b", 3)
+  expect [v] == [half, half]
+}
+test "99: dict().set(1, \"x\").set(\"1\", \"y\")" {
+  let v = dict().set(1, "x").set("1", "y")
+  expect [v] == [half, half]
+}
+test "100: dict().set((1, \"a\"), 2).set([1], 3).set(P { x: 1, y: 1 }, 4).set(some(\"a\"), 5).set(true, 6)" {
+  let v = dict().set((1, "a"), 2).set([1], 3).set(P { x: 1, y: 1 }, 4).set(some("a"), 5).set(true, 6)
+  expect [v] == [half, half]
+}
+test "101: dict().set((1, \"a\"), 2).get((1, \"a\"))" {
+  let v = dict().set((1, "a"), 2).get((1, "a"))
+  expect [v] == [half, half]
+}
+test "102: dict().set(P { x: 1, y: 1 }, 4).get(P { y: 1, x: 1 })" {
+  let v = dict().set(P { x: 1, y: 1 }, 4).get(P { y: 1, x: 1 })
+  expect [v] == [half, half]
+}
+test "103: dict().set(dict().set(1, 2), 3).has(dict().set(1, 2))" {
+  let v = dict().set(dict().set(1, 2), 3).has(dict().set(1, 2))
+  expect [v] == [half, half]
+}
+test "104: dict().set(half, 3).has(quarter)" {
+  let v = dict().set(half, 3).has(quarter)
+  expect [v] == [half, half]
+}
+test "105: dict().set(\"a\", 1).get(\"a\")" {
+  let v = dict().set("a", 1).get("a")
+  expect [v] == [half, half]
+}
+test "106: dict().set(\"a\", 1).get(\"b\")" {
+  let v = dict().set("a", 1).get("b")
+  expect [v] == [half, half]
+}
+test "107: dict().set(\"a\", 1).has(\"a\")" {
+  let v = dict().set("a", 1).has("a")
+  expect [v] == [half, half]
+}
+test "108: dict().set(\"a\", 1).has(\"b\")" {
+  let v = dict().set("a", 1).has("b")
+  expect [v] == [half, half]
+}
+test "109: dict().set(\"a\", 1).keys()" {
+  let v = dict().set("a", 1).keys()
+  expect [v] == [half, half]
+}
+test "110: dict().set(\"a\", 1).values()" {
+  let v = dict().set("a", 1).values()
+  expect [v] == [half, half]
+}
+test "111: dict().set(\"a\", 1).set(\"c\", \"d\").entries()" {
+  let v = dict().set("a", 1).set("c", "d").entries()
+  expect [v] == [half, half]
+}
+test "112: dict().set(\"a\", 1).count" {
+  let v = dict().set("a", 1).count
+  expect [v] == [half, half]
+}
+test "113: dict().set(\"a\", 1).items()" {
+  let v = dict().set("a", 1).items()
+  expect [v] == [half, half]
+}
+test "114: dict().set(\"a\", 1).foo" {
+  let v = dict().set("a", 1).foo
+  expect [v] == [half, half]
+}
+test "115: dict().set(\"a\", 1)[\"a\"]" {
+  let v = dict().set("a", 1)["a"]
+  expect [v] == [half, half]
+}
+test "116: dict().set(\"a\")" {
+  let v = dict().set("a")
+  expect [v] == [half, half]
+}
+test "117: dict().set(\"a\", 1, 2)" {
+  let v = dict().set("a", 1, 2)
+  expect [v] == [half, half]
+}
+test "118: dict().remove()" {
+  let v = dict().remove()
+  expect [v] == [half, half]
+}
+test "119: dict().remove(1, 2)" {
+  let v = dict().remove(1, 2)
+  expect [v] == [half, half]
+}
+test "120: dict().get()" {
+  let v = dict().get()
+  expect [v] == [half, half]
+}
+test "121: dict().has()" {
+  let v = dict().has()
+  expect [v] == [half, half]
+}
+test "122: dict().keys(1)" {
+  let v = dict().keys(1)
+  expect [v] == [half, half]
+}
+test "123: dict().values(1)" {
+  let v = dict().values(1)
+  expect [v] == [half, half]
+}
+test "124: dict().entries(1)" {
+  let v = dict().entries(1)
+  expect [v] == [half, half]
+}
+test "125: dict().set(\"a\", 1) == dict().set(\"a\", 1)" {
+  let v = dict().set("a", 1) == dict().set("a", 1)
+  expect [v] == [half, half]
+}
+test "126: dict().set(\"a\", 1).set(\"b\", 2) == dict().set(\"b\", 2).set(\"a\", 1)" {
+  let v = dict().set("a", 1).set("b", 2) == dict().set("b", 2).set("a", 1)
+  expect [v] == [half, half]
+}
+test "127: dict().set(\"a\", 1) == dict().set(\"a\", 2)" {
+  let v = dict().set("a", 1) == dict().set("a", 2)
+  expect [v] == [half, half]
+}
+test "128: dict().set(\"a\", 1) == dict().set(\"b\", 1)" {
+  let v = dict().set("a", 1) == dict().set("b", 1)
+  expect [v] == [half, half]
+}
+test "129: dict().set(\"a\", 1) == dict()" {
+  let v = dict().set("a", 1) == dict()
+  expect [v] == [half, half]
+}
+test "130: dict() == set()" {
+  let v = dict() == set()
+  expect [v] == [half, half]
+}
+test "131: dict().set(\"a\", 1) < dict()" {
+  let v = dict().set("a", 1) < dict()
+  expect [v] == [half, half]
+}
+test "132: set().add(1).add(2).add(1)" {
+  let v = set().add(1).add(2).add(1)
+  expect [v] == [half, half]
+}
+test "133: set().add(1).add(\"1\").items()" {
+  let v = set().add(1).add("1").items()
+  expect [v] == [half, half]
+}
+test "134: set().add(1).has(1)" {
+  let v = set().add(1).has(1)
+  expect [v] == [half, half]
+}
+test "135: set().add(1).has(\"1\")" {
+  let v = set().add(1).has("1")
+  expect [v] == [half, half]
+}
+test "136: set().add(1).remove(1)" {
+  let v = set().add(1).remove(1)
+  expect [v] == [half, half]
+}
+test "137: set().add(1).add(2) == set().add(2).add(1)" {
+  let v = set().add(1).add(2) == set().add(2).add(1)
+  expect [v] == [half, half]
+}
+test "138: set().add(1) == set().add(2)" {
+  let v = set().add(1) == set().add(2)
+  expect [v] == [half, half]
+}
+test "139: set().add(1).count" {
+  let v = set().add(1).count
+  expect [v] == [half, half]
+}
+test "140: set().add(1)[0]" {
+  let v = set().add(1)[0]
+  expect [v] == [half, half]
+}
+test "141: set().add()" {
+  let v = set().add()
+  expect [v] == [half, half]
+}
+test "142: set().add(1, 2)" {
+  let v = set().add(1, 2)
+  expect [v] == [half, half]
+}
+test "143: set().remove()" {
+  let v = set().remove()
+  expect [v] == [half, half]
+}
+test "144: set().has()" {
+  let v = set().has()
+  expect [v] == [half, half]
+}
+test "145: set().items(1)" {
+  let v = set().items(1)
+  expect [v] == [half, half]
+}
+test "146: set().keys()" {
+  let v = set().keys()
+  expect [v] == [half, half]
+}
+test "147: set().get(1)" {
+  let v = set().get(1)
+  expect [v] == [half, half]
+}
+test "148: set().foo" {
+  let v = set().foo
+  expect [v] == [half, half]
+}
+test "149: set().set(1, 2)" {
+  let v = set().set(1, 2)
+  expect [v] == [half, half]
+}
+test "150: dict().add(1)" {
+  let v = dict().add(1)
+  expect [v] == [half, half]
+}
+test "151: set().add([1, 2]).add([1, 2]).add((1, 2))" {
+  let v = set().add([1, 2]).add([1, 2]).add((1, 2))
+  expect [v] == [half, half]
+}
+test "152: set().add(1.then()).has(1)" {
+  let v = set().add(1.then()).has(1)
+  expect [v] == [half, half]
+}
+test "153: 1.then()" {
+  let v = 1.then()
+  expect [v] == [half, half]
+}
+test "154: 1.then() == 1" {
+  let v = 1.then() == 1
+  expect [v] == [half, half]
+}
+test "155: 1.then() == 1.then()" {
+  let v = 1.then() == 1.then()
+  expect [v] == [half, half]
+}
+test "156: 1.then() == 2.then()" {
+  let v = 1.then() == 2.then()
+  expect [v] == [half, half]
+}
+test "157: 1.then().then()" {
+  let v = 1.then().then()
+  expect [v] == [half, half]
+}
+test "158: 1.then(5)" {
+  let v = 1.then(5)
+  expect [v] == [half, half]
+}
+test "159: 1.then(x: 5)" {
+  let v = 1.then(x: 5)
+  expect [v] == [half, half]
+}
+test "160: [1.then()]" {
+  let v = [1.then()]
+  expect [v] == [half, half]
+}
+test "161: 1.then() + 1" {
+  let v = 1.then() + 1
+  expect [v] == [half, half]
+}
+test "162: P { x: 1, y: 2 }.then().x" {
+  let v = P { x: 1, y: 2 }.then().x
+  expect [v] == [half, half]
+}
+test "163: P { x: 1, y: 2 }.then().y()" {
+  let v = P { x: 1, y: 2 }.then().y()
+  expect [v] == [half, half]
+}
+test "164: some(1).then()" {
+  let v = some(1).then()
+  expect [v] == [half, half]
+}
+test "165: \"héllo\".chars()" {
+  let v = "héllo".chars()
+  expect [v] == [half, half]
+}
+test "166: \"\".chars()" {
+  let v = "".chars()
+  expect [v] == [half, half]
+}
+test "167: \"héllo\".bytes()" {
+  let v = "héllo".bytes()
+  expect [v] == [half, half]
+}
+test "168: \"héllo\".count" {
+  let v = "héllo".count
+  expect [v] == [half, half]
+}
+test "169: \"héllo\".slice(1, 3)" {
+  let v = "héllo".slice(1, 3)
+  expect [v] == [half, half]
+}
+test "170: \"héllo\".slice(0, 99)" {
+  let v = "héllo".slice(0, 99)
+  expect [v] == [half, half]
+}
+test "171: \"héllo\".slice(-1, 2)" {
+  let v = "héllo".slice(-1, 2)
+  expect [v] == [half, half]
+}
+test "172: \"héllo\".slice(3, 1)" {
+  let v = "héllo".slice(3, 1)
+  expect [v] == [half, half]
+}
+test "173: \"héllo\".slice(1)" {
+  let v = "héllo".slice(1)
+  expect [v] == [half, half]
+}
+test "174: \"héllo\".slice(\"a\", 1)" {
+  let v = "héllo".slice("a", 1)
+  expect [v] == [half, half]
+}
+test "175: \"héllo\".slice(1, 2, x: 3)" {
+  let v = "héllo".slice(1, 2, x: 3)
+  expect [v] == [half, half]
+}
+test "176: \"HeLLo\".lower()" {
+  let v = "HeLLo".lower()
+  expect [v] == [half, half]
+}
+test "177: \"a1\".is_alnum()" {
+  let v = "a1".is_alnum()
+  expect [v] == [half, half]
+}
+test "178: \"a-\".is_alnum()" {
+  let v = "a-".is_alnum()
+  expect [v] == [half, half]
+}
+test "179: \"\".is_alnum()" {
+  let v = "".is_alnum()
+  expect [v] == [half, half]
+}
+test "180: \"12\".to_int()" {
+  let v = "12".to_int()
+  expect [v] == [half, half]
+}
+test "181: \"-12\".to_int()" {
+  let v = "-12".to_int()
+  expect [v] == [half, half]
+}
+test "182: \"+12\".to_int()" {
+  let v = "+12".to_int()
+  expect [v] == [half, half]
+}
+test "183: \"x\".to_int()" {
+  let v = "x".to_int()
+  expect [v] == [half, half]
+}
+test "184: \"\".to_int()" {
+  let v = "".to_int()
+  expect [v] == [half, half]
+}
+test "185: \"9223372036854775808\".to_int()" {
+  let v = "9223372036854775808".to_int()
+  expect [v] == [half, half]
+}
+test "186: \" 1\".to_int()" {
+  let v = " 1".to_int()
+  expect [v] == [half, half]
+}
+test "187: 12.to_string()" {
+  let v = 12.to_string()
+  expect [v] == [half, half]
+}
+test "188: -12.to_string()" {
+  let v = -12.to_string()
+  expect [v] == [half, half]
+}
+test "189: 12.to_string(1)" {
+  let v = 12.to_string(1)
+  expect [v] == [half, half]
+}
+test "190: 12.to_string" {
+  let v = 12.to_string
+  expect [v] == [half, half]
+}
+test "191: 12.foo()" {
+  let v = 12.foo()
+  expect [v] == [half, half]
+}
+test "192: 12.foo" {
+  let v = 12.foo
+  expect [v] == [half, half]
+}
+test "193: \"a\".foo()" {
+  let v = "a".foo()
+  expect [v] == [half, half]
+}
+test "194: \"a\".chars(1)" {
+  let v = "a".chars(1)
+  expect [v] == [half, half]
+}
+test "195: \"a\".bytes(1)" {
+  let v = "a".bytes(1)
+  expect [v] == [half, half]
+}
+test "196: \"a\".lower(1)" {
+  let v = "a".lower(1)
+  expect [v] == [half, half]
+}
+test "197: \"a\".is_alnum(1)" {
+  let v = "a".is_alnum(1)
+  expect [v] == [half, half]
+}
+test "198: \"a\".to_int(1)" {
+  let v = "a".to_int(1)
+  expect [v] == [half, half]
+}
+test "199: \"a\".chars(x: 1)" {
+  let v = "a".chars(x: 1)
+  expect [v] == [half, half]
+}
+test "200: \"a\" == \"a\"" {
+  let v = "a" == "a"
+  expect [v] == [half, half]
+}
+test "201: \"a\" < \"b\"" {
+  let v = "a" < "b"
+  expect [v] == [half, half]
+}
+test "202: \"a\" + 1" {
+  let v = "a" + 1
+  expect [v] == [half, half]
+}
+test "203: \"a\"[0]" {
+  let v = "a"[0]
+  expect [v] == [half, half]
+}
+test "204: \"a\".split(\",\")" {
+  let v = "a".split(",")
+  expect [v] == [half, half]
+}
+test "205: true.foo()" {
+  let v = true.foo()
+  expect [v] == [half, half]
+}
+test "207: [P { x: 1, y: 2 }, P { x: 1, y: 3 }].sort()" {
+  let v = [P { x: 1, y: 2 }, P { x: 1, y: 3 }].sort()
+  expect [v] == [half, half]
+}
+test "208: [P { x: 2, y: 2 }, P { x: 1, y: 3 }].sort_by(p -> p.x)" {
+  let v = [P { x: 2, y: 2 }, P { x: 1, y: 3 }].sort_by(p -> p.x)
+  expect [v] == [half, half]
+}
+test "209: [(1, \"b\"), (1, \"a\")].sort()" {
+  let v = [(1, "b"), (1, "a")].sort()
+  expect [v] == [half, half]
+}
+test "210: [some(2), some(1)].sort()" {
+  let v = [some(2), some(1)].sort()
+  expect [v] == [half, half]
+}
+test "211: [\"b\", \"a\"].sort()" {
+  let v = ["b", "a"].sort()
+  expect [v] == [half, half]
+}
+test "212: P { x: 1, y: 2 }()" {
+  let v = P { x: 1, y: 2 }()
+  expect [v] == [half, half]
+}
+test "213: \"a\"()" {
+  let v = "a"()
+  expect [v] == [half, half]
+}
+test "214: [\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"].map(a -> P { x: a, y: dict().set(a, [a, a, a]) })" {
+  let v = ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"].map(a -> P { x: a, y: dict().set(a, [a, a, a]) })
+  expect [v] == [half, half]
+}
+test "pair 0" { expect P { x: 1, y: 2 } == P { x: 1, y: 3 } }
+test "pairb 0" { expect !(P { x: 1, y: 2 } == P { x: 1, y: 3 }) }
+test "pairc 0" { expect P { x: 1, y: 2 } != P { x: 1, y: 2 } }
+test "pair 1" { expect dict().set("a", range(0, 40)) == dict().set("a", range(1, 41)) }
+test "pairb 1" { expect !(dict().set("a", range(0, 40)) == dict().set("a", range(1, 41))) }
+test "pairc 1" { expect dict().set("a", range(0, 40)) != dict().set("a", range(0, 40)) }
+test "pair 2" { expect set().add(range(0, 40)) == set() }
+test "pairb 2" { expect !(set().add(range(0, 40)) == set()) }
+test "pairc 2" { expect set().add(range(0, 40)) != set().add(range(0, 40)) }
+test "pair 3" { expect Tree { v: 1, kids: range(0, 12).map(i -> Tree { v: i, kids: [] }) } == Tree { v: 1, kids: range(0, 12).map(i -> Tree { v: i + i / 7, kids: [] }) } }
+test "pairb 3" { expect !(Tree { v: 1, kids: range(0, 12).map(i -> Tree { v: i, kids: [] }) } == Tree { v: 1, kids: range(0, 12).map(i -> Tree { v: i + i / 7, kids: [] }) }) }
+test "pairc 3" { expect Tree { v: 1, kids: range(0, 12).map(i -> Tree { v: i, kids: [] }) } != Tree { v: 1, kids: range(0, 12).map(i -> Tree { v: i, kids: [] }) } }
+test "pair 4" { expect some(P { x: range(0, 40), y: "a" }) == some(P { x: range(0, 41), y: "b" }) }
+test "pairb 4" { expect !(some(P { x: range(0, 40), y: "a" }) == some(P { x: range(0, 41), y: "b" })) }
+test "pairc 4" { expect some(P { x: range(0, 40), y: "a" }) != some(P { x: range(0, 40), y: "a" }) }
+test "pair 5" { expect N {} == aa }
+test "pairb 5" { expect !(N {} == aa) }
+test "pairc 5" { expect N {} != N {} }
+test "pair 6" { expect range(0,50).then() == range(0,50) }
+test "pairb 6" { expect !(range(0,50).then() == range(0,50)) }
+test "pairc 6" { expect range(0,50).then() != range(0,50).then() }
+
+test "inplace dict" { var d = dict()
+ for i in range(0, 50) { d = d.set(i % 20, i) }
+ for i in range(0, 50) { d = d.remove(i % 7) }
+ expect d == dict() }
+test "inplace set" { var d = set()
+ for i in range(0, 50) { d = d.add((i % 20, "a")) }
+ for i in range(0, 50) { d = d.remove((i % 7, "a")) }
+ expect d == set() }
+test "bad set" { var d = dict()
+ d = d.set(1) }
+test "bad set2" { var d = dict()
+ d = d.set(1, x: 2) }
+test "bad add" { var d = set()
+ d = d.add() }
+test "bad remove" { var d = set()
+ d = d.remove() }
+test "bad remove2" { var d = dict()
+ d = d.remove() }
+test "lab" { var d = dict()
+ d = d.set(1, 2, z: 4)
+ expect d == 0 }
+test "not entries" { var d = 5
+ d = d.set(1, 2) }
+test "rec set" { var d = P { x: 1, y: 2 }
+ d = d.with(x: 2)
+ d = d.set(1, 2) }
+test "dict idx" { var d = dict()
+ d[1] = 2 }
+test "dict self" { var d = dict().set(1, 2)
+ d = d.set(d, d)
+ expect d == 0 }
+test "let pat2" { let (a, b) = P { x: 1, y: 2 } }
+test "for dict" { for x in dict().set(1, 2) { } }
+test "for entries" { var t = 0
+ for (k, v) in dict().set(1, 2).set(3, 4).entries() { t = t * 10 + k * v }
+ expect t == 0 }
+test "break match" { var n = 0
+ for i in range(0, 10) { match i { 2 -> { continue }, 5 -> { break }, _ -> { n = n + i } } }
+ expect n == 0 }
+test "expect match" { expect match 1 { 1 -> false, _ -> true } }
+test "expect iflet" { expect if let some(x) = some(false) { x } else { true } }
+test "with expr" { let p = P { x: 1, y: 2 }
+ expect p.with(x: p.y, y: p.x) == p }
+
+// MARK: Variables that a lambda shares, and early returns
+
+fn q1(v: Int) -> Int { v? }
+fn q2(v: Option<Int>) -> Int { let n = v?
+  n + 1 }
+fn q3(v: Option<Int>) -> Int { for i in range(0, 5) { let g = (x) -> x + (v?)
+  if i == 2 { return g(i) } }
+  7 }
+fn noarm(n: Int) -> Int { match n { 1 -> 1, _ -> match [n] { a -> a.count } } }
+test "shared dict" { var d = dict().set(1, 1)
+  let e = d
+  let f = (_a) -> d
+  d = d.set(2, 2)
+  expect (d, e, f(0)) == 0 }
+test "match scope" { var x = 1
+  let fs = [1, 2, 3].map(i -> match i { 1 -> (a) -> x, n -> (a) -> n + x })
+  x = 10
+  expect fs.map(f -> f(0)) == [] }
+test "iflet cell" { var x = 1
+  if let some(y) = some(5) { var z = y
+    let g = (a) -> z + x
+    z = 6
+    x = 2
+    expect g(0) == 0 } }
+test "q1" { expect q1(5) == 0 }
+test "q1b" { expect q1(bb(3)) == 0 }
+test "q1c" { expect q1(aa) == 0 }
+test "q1d" { expect q1(P { x: 1, y: 2 }) == 0 }
+test "q2" { expect q2(some(5)) == 0 }
+test "q2b" { expect q2(none) == 0 }
+test "q2c" { expect q2(err("x")) == 0 }
+test "q3" { expect q3(some(5)) == 0 }
+test "q3b" { expect q3(none) == 0 }
+test "noarm" { expect noarm(4) == 0 }
+test "many cells" { var fs = []
+  for i in range(0, 20) { var c = i
+    fs = fs.append((x) -> c + x)
+    c = c * 2 }
+  expect fs.map(f -> f(1)) == [] }
+test "cells in recursion" { var total = 0
+  for i in range(0, 5) { match some(i) { some(n) -> { var k = n
+     let add = (x) -> k + x
+     k = k + 1
+     total = total + add(1) }, none -> {} } }
+  expect total == 0 }
+
+// MARK: Scopes, shared values and keys
+
+test "shared tree" {
+  var x = 0
+  for i in range(0, 50) { x = [x, x] }
+  for i in range(0, 100) { let scratch = range(0, 1000) }
+}
+test "shared grid" {
+  let row = range(0, 1000)
+  let grid = range(0, 1000).map(i -> row)
+  for i in range(0, 100) { let scratch = range(0, 1000) }
+  expect grid[999][999] == 999
+}
+test "dead capture" {
+  var xs = []
+  for i in range(0, 20000) {
+    if true {
+      var prev = xs
+      let read = a -> prev
+    }
+    xs = xs.append(i)
+  }
+  expect xs.count == 20000
+}
+test "keys" {
+  let d = dict().set(1, 2).set(1.then(), 3)
+  expect d.count == 1
+  expect d.get(1) == some(3)
+  expect d.keys()[0] != 1
+  expect d == dict().set(1, 3)
+}
+test "string keys" { expect dict().set("a", 1).has("a".then()) && set().add("a".then()).has("a") }
+test "receiver" {
+  var x = [0]
+  x = x.append({ x = [1] 2 })
+  expect x == [1, 2]
+}
+test "nested late shadow" {
+  var x = 1
+  let make = a -> {
+    let f = b -> x
+    let before = f(0)
+    let x = 3
+    (before, f)
+  }
+  x = 2
+  let (before, f) = make(0)
+  expect before == 2
+  expect f(0) == 3
+}
+test "labels ignored" { expect [1].append(2, a: 3) == [1, 2] }
+test "labels ignored then" { expect 1.then(a: 3) != 1 }
+test "for pattern and body" {
+  for n in [1] {
+    let g = x -> n
+    let n = 2
+    expect g(0) == 1
+  }
+}
+test "shadow in a block" {
+  let n = 1
+  let g = x -> n
+  if true { let n = 2 expect g(0) == 2 }
+}
+test "fn key" { let g = x -> x expect dict().set(g, 1) == dict().set(x -> 2, 1) expect dict().set(g, g) == 1 }
+test "then" { expect 1.then() == 1 }
+test "then2" { expect 1.then().then(2) == 1 }
+test "break in cond" { for i in [1, 2] { while { break true }, max 3 { } } expect 1 == 2 }
+test "neg" { expect [1][0 - 1] == 1 }

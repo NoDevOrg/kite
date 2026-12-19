@@ -342,7 +342,7 @@ def is_utf8(data):
         return False
 
 
-def in_interpreter(parts, command, sources):
+def in_interpreter(parts, command, sources, budgets=()):
     """Runs the command's Kite function on each of `sources`, which are valid UTF-8, and requires the
     bytes that the command prints."""
     cases = []
@@ -353,7 +353,7 @@ def in_interpreter(parts, command, sources):
                 file.write(data)
             out, _, status = reference(path, command)
             cases.append((command.replace("-", "_"), [path.encode(), data], status, out))
-    calls_in_interpreter(parts, cases)
+    calls_in_interpreter(parts, cases, budgets)
 
 
 def calls_in_interpreter(parts, cases, budgets=()):

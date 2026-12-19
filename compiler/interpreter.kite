@@ -1867,9 +1867,9 @@ fn run_count_error(name: String, args: List<RunValue>, labels: Int, wanted: Int)
   }
 }
 
-// How many items `range(a, b)` has, or -1 if that isn't an Int.
+// How many items `range(a, b)` has, or the largest Int if it has more.
 fn run_distance(from: Int, to: Int) -> Int {
-  if from >= to { 0 } else if from < 0 && to > 9223372036854775807 + from { -1 } else { to - from }
+  if from >= to { 0 } else if from < 0 && to > 9223372036854775807 + from { 9223372036854775807 } else { to - from }
 }
 
 fn run_builtin_cost(name: String, args: List<RunValue>, limit: Int) -> Int {
@@ -1877,7 +1877,8 @@ fn run_builtin_cost(name: String, args: List<RunValue>, limit: Int) -> Int {
   let from = match args[0] { val_int(n) -> n, _ -> 0 }
   let to = match args[1] { val_int(n) -> n, _ -> 0 }
   let size = run_distance(from, to)
-  if size < 0 || size > limit { 1 } else { size + 1 }
+  // The largest ranges count as less than they are, so that the sum of all sizes stays an Int.
+  if size > limit { 1 } else { min(size, 4611686018427387904) + 1 }
 }
 
 fn run_builtin(name: String, args: List<RunValue>, labels: Int, limit: Int, id: Int) -> RunDone {
@@ -1906,7 +1907,6 @@ fn run_builtin(name: String, args: List<RunValue>, labels: Int, limit: Int, id: 
     _ -> {
       let size = run_distance(x, y)
       let what = "range(" + x.to_string() + ", " + y.to_string() + ")"
-      if size < 0 { return run_fail(run_too_many(what, 9223372036854775807, limit)) }
       if size > limit { return run_fail(run_too_many(what, size, limit)) }
       if size == 0 { return run_give(val_list([], 0)) }
       run_count(val_list(range(x, y).map(n -> val_int(n)), id), size).with(large: size >= 16384)
@@ -2897,13 +2897,37 @@ fn run_uses_app(program: Program, size: Int) -> Bool {
 }
 
 // What the tests look at: the report without its last line, which has the time.
-fn run_report(source: String) -> String { run_limited(source, "20", "10000000") }
+fn run_report(source: String) -> String { run_limited(source, "text", "20", "10000000", "256", "1000000") }
 
-fn run_limited(source: String, failures: String, steps: String) -> String {
-  match dump_tests("a", source, "text", failures, steps, "256", "1000000") {
+fn run_limited(source: String, form: String, failures: String, steps: String, memory: String, items: String) -> String {
+  match dump_tests("a", source, form, failures, steps, memory, items) {
     ok(text) -> text
     err(text) -> text
   }
+}
+
+fn run_split(text: String) -> List<String> {
+  var lines = []
+  var line = ""
+  for char in text.chars() {
+    if char == "\n" {
+      lines = lines.append(line)
+      line = ""
+    } else { line = line + char }
+  }
+  lines.append(line)
+}
+
+// The value of an expression as a failure prints it.
+fn run_shown(declared: String, text: String) -> String {
+  let lines = run_split(run_report(declared + "\ntest \"b\" { let v = " + text + " expect (v, 0) == 1 }"))
+  if lines.count < 6 { lines.join("|") } else { lines.slice(5, lines.count - 1).map(line -> line.slice(8, line.count)).join("|") }
+}
+
+// The place and the message of the failure, without the line that says which test it is.
+fn run_failure(source: String, steps: String, memory: String, items: String) -> String {
+  let lines = run_split(run_limited(source, "text", "20", steps, memory, items))
+  if lines.count < 3 { "passed" } else { lines[0].slice(9, lines[0].count) + " " + lines[1].slice(6, lines[1].count) }
 }
 
 test "interpreter: a report" {
@@ -2912,4 +2936,56 @@ test "interpreter: a report" {
     "ok    a", "FAIL  b  (a:3:3)", "      expect 1 + 1 failed", "      - expected", "      + actual", "      - 3", "      + 2",
     "1 passed, 1 failed in ",
   ].join("\n")
+}
+
+test "interpreter: the forms of the report" {
+  let source = "fn f(n: Int) -> Int { n }\ntest \"a\" { expect f(1) == 2 }\ntest \"b\" { expect f(2) == 3 }\ntest \"c\" { f(1) }"
+  expect run_limited(source, "quiet", "0", "10000000", "256", "1000000") == [
+    "... 2 more failure(s) not shown (--max-failures 0), grouped:", "          2 test(s)  expect f(...) failed", "1 passed, 2 failed in ",
+  ].join("\n")
+  expect run_limited("test \"a\" { 1 / 0 }", "json", "20", "100", "256", "10") == [
+    "{", "  \"failed\" : 1,", "  \"failures\" : [", "    {", "      \"col\" : 14,", "      \"line\" : 1,",
+    "      \"message\" : \"division by zero\",", "      \"test\" : \"a\"", "    }", "  ],", "  \"file\" : \"a\",",
+    "  \"milliseconds\" : " + [0].decode_utf8() + ",", "  \"passed\" : 0,", "  \"snapshots_written\" : 0", "}\n",
+  ].join("\n")
+}
+
+test "interpreter: values" {
+  let types = "type P { x: Int, y: Int } enum E { e0, e1(Int) }"
+  expect run_shown(types, "P { y: 1, x: 2 }.with(x: 3)") == "(P { x: 3, y: 1 }, 0)"
+  expect run_shown(types, "[e0, e1(4)].map(e -> match e { e0 -> 0, e1(n) -> n + 1 })") == "([0, 5], 0)"
+  expect run_shown("", "dict().set(\"b\", 1).set(\"a\", 2).set(\"b\", 3)") == "(dict().set(\"b\", 3).set(\"a\", 2), 0)"
+  expect run_shown("", "set().add(2).add(1).add(2).remove(2).add(2)") == "(set().add(1).add(2), 0)"
+  expect run_shown("", "dict().set(1, 2).set(\"1\", 3).get(1)") == "(some(2), 0)"
+  expect run_shown("", "[(2, \"a\"), (1, \"b\")].sort().map(p -> p.1).join(\"-\")") == "(\"b-a\", 0)"
+  expect run_shown("fn f(n: Option<Int>) -> Option<Int> { some(n? + 1) }", "[f(some(1)), f(none)]") == "([some(2), none], 0)"
+}
+
+test "interpreter: lambdas see what is assigned after them" {
+  expect run_report("test \"a\" { var n = 1 let f = x -> x + n n = 10 expect f(1) == 11 }") == "ok    a\n1 passed, 0 failed in "
+  let loop = "test \"a\" { var fs = [] for i in range(0, 3) { var n = i fs = fs.append(x -> x + n) n = n * 2 } expect fs.map(f -> f(0)) == [0, 2, 4] }"
+  expect run_report(loop) == "ok    a\n1 passed, 0 failed in "
+}
+
+test "interpreter: the limits" {
+  let steps = "test \"a\" { let x = 1 + 2 }"
+  expect run_failure(steps, "3", "256", "10") == "passed"
+  expect run_failure(steps, "2", "256", "10") == "(a:1:1) test \"a\" ran out of steps: it took more than 2 (--max-steps)"
+  let items = "test \"a\" { var xs = [1] xs = xs.append(2) }"
+  expect run_failure(items, "100", "256", "2") == "passed"
+  expect run_failure(items, "100", "256", "1") == "(a:1:39) this list would hold 2 items; a value can hold at most 1 (--max-items)"
+  expect run_failure("test \"a\" { range(0, 21844) }", "100", "1", "1000000") == "passed"
+  expect run_failure("test \"a\" { range(0, 21845) }", "100", "1", "1000000") ==
+    "(a:1:17) test \"a\" needed more than 1 MB of memory (--max-memory)"
+}
+
+test "interpreter: the memory count looks at a shared value once" {
+  let source = "type T { v: Int, kids: List<T> }\ntest \"a\" { var t = T { v: 0, kids: [] } for i in range(0, 3000) { t = T { v: i, kids: [t, t] } } expect t.v == 2999 }"
+  expect run_failure(source, "100000", "1", "1000000") == "passed"
+}
+
+test "interpreter: programs with an app core are refused" {
+  expect run_report("fn update(s: Int, a: Int) -> Int { s }\ntest \"a\" { start(1) }") == ""
+  expect run_report("test \"a\" { let f = x -> http }") == ""
+  expect run_report("test \"a\" { let http = 1 expect http == 1 }") == "ok    a\n1 passed, 0 failed in "
 }

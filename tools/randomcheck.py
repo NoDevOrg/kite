@@ -416,6 +416,12 @@ class Generator:
         tests += [self.sort_test(i) for i in range(count)]
         return "\n\n".join(out + [core] + tests) + "\n", len(tests)
 
+    def functions_only(self, count):
+        """A program without an app core, which the interpreter in Kite doesn't run yet."""
+        out = [self.declare_function(i) for i in range(count)]
+        tests = [self.function_test(f, i) for f in self.functions for i in range(3)] + [self.sort_test(i) for i in range(count)]
+        return "\n\n".join(out + tests) + "\n", len(tests)
+
 
 def report(command, name):
     """Runs a command that prints a JSON report, and returns its failures and pass count."""
