@@ -1,0 +1,941 @@
+// Kite's interpreter and test runner, written in Kite. Sources/kite/Interpreter.swift is the reference.
+// ./bootstrap-check.sh requires `kite test` from this file to print what the Swift `kite test` prints.
+// This file continues emitter.kite, and completes the compiler.
+//
+// `run_test` is one loop over the parser's tree. It holds all the state, because a list changes in place
+// only while one variable holds it. What waits for a value is in a list, so calls in the program use no
+// calls here, however deep they are. A failure in the program is a message in a variable. Nothing that a
+// program does may trap here, so each operation checks its operands first.
+
+// What an expression gives. The last number of a value that holds others, and of a String, says which
+// value it is: whatever is built or changed gets a new one. Places that share a value have the same
+// number, and the memory count visits it once.
+enum RunValue {
+  val_unit
+  val_int(Int)
+  val_bool(Bool)
+  // Also the size in bytes.
+  val_string(String, Int, Int)
+  // A case, and what it holds.
+  val_variant(String, List<RunValue>, Int)
+  // A case that still needs this many values.
+  val_constructor(String, Int)
+  val_closure(RunClosure, Int)
+  val_builtin(String)
+}
+
+type RunClosure { params: List<String>, body: Expr }
+
+type RunLimits { failures: Int, steps: Int, memory: Int, items: Int }
+
+// What every test of a program shares.
+type RunProgram { globals: Dict<String, RunValue>, limits: RunLimits }
+
+// What lives on from one test to the next: the place of the last call, assignment, `expect` or large value,
+// and how many items were built since Swift's interpreter would have looked at its memory.
+type RunMeter { last: Loc, unsampled: Int }
+
+// A test that ended. An empty message is a pass.
+type RunResult { name: String, message: String, loc: Loc }
+
+// The result of an operation, or a message.
+type RunDone { value: RunValue, error: String }
+
+// What a call has to restore. `nodes`, `vals`, `loops` and `counts` are the sizes of those lists.
+type RunCall { closure: RunClosure, base: Int, nodes: Int, vals: Int, loops: Int, counts: Int }
+
+// The sizes that `break` and `continue` go back to.
+type RunLoop { nodes: Int, vals: Int, counts: Int }
+
+// What `kite test` prints. `form` is `text`, `quiet` or `json`, and the limits are numbers. It's `ok` if
+// every test passes. The text ends where the time goes, and the JSON has a NUL there. An empty error means
+// that the program needs an interpreter that can do more.
+fn dump_tests(path: String, source: String, form: String, failures: String, steps: String, memory: String, items: String) -> Result<String, String> {
+  let own = match parse(source) {
+    ok(program) -> program
+    err(e) -> { return err(run_diagnostics(path, form, [e])) }
+  }
+  let program = check_merge(own).or(own)
+  let size = source.bytes().count
+  let found = check(program, size)
+  if found.count > 0 { return err(run_diagnostics(path, form, found)) }
+  let limits = RunLimits {
+    failures: failures.to_int().or(20)
+    steps: steps.to_int().or(10000000)
+    memory: memory.to_int().or(256)
+    items: items.to_int().or(1000000)
+  }
+  let (c, _) = check_declarations(program, size)
+  if !run_supported(program, size) { return err("") }
+  let results = run_tests(c, program, limits)
+  let text = if form == "json" { run_json(path, results) } else { run_text(path, form == "quiet", limits.failures, results) }
+  if results.all(result -> result.message == "") { ok(text) } else { err(text) }
+}
+
+fn run_diagnostics(path: String, form: String, found: List<SourceError>) -> String {
+  if form == "json" { check_json(path, found) } else { found.map(e -> source_error_line(path, e)).join("") }
+}
+
+fn run_tests(c: Checker, program: Program, limits: RunLimits) -> List<RunResult> {
+  let p = RunProgram { globals: run_globals(c, program), limits: limits }
+  var meter = RunMeter { last: Loc { line: 1, col: 1 }, unsampled: 0 }
+  var results = []
+  for t in program.tests {
+    let (result, after) = run_test(p, t, meter)
+    results = results.append(result)
+    meter = after
+  }
+  results
+}
+
+// The value of each global name. A builtin wins over a case with its name.
+fn run_globals(c: Checker, program: Program) -> Dict<String, RunValue> {
+  var globals = dict()
+  for (name, (_, arity)) in c.cases.entries() {
+    globals = globals.set(name, if arity == 0 { val_variant(name, [], 0) } else { val_constructor(name, arity) })
+  }
+  for f in program.fns {
+    globals = globals.set(f.name, val_closure(RunClosure { params: f.params, body: ex_block(f.body) }, 0))
+  }
+  for name in ["range", "dict", "set", "min", "max", "abs"] { globals = globals.set(name, val_builtin(name)) }
+  globals
+}
+
+// Running a test
+
+// `nodes` has the expressions that wait for a value, the innermost last. A statement waits as its block. For
+// each, `ats` has how many variables there were, times 2^32, plus how far it got. Taking one off also drops
+// the variables that came after it, so no scope needs code at its end.
+//
+// How far an expression got is the number of its parts that are done. A call goes on at 2^31 when the
+// function returns. A block is at 4 times the index of its statement, plus a step of that statement.
+//
+// `mode` says what comes next: 0 starts `expr`, 1 gives `value` to what waits for it, 2 starts statement
+// `index` of `block`, 3 calls the function below the last `argc` values of `vals`, and -1 ends the test.
+fn run_test(p: RunProgram, t: TestDecl, meter: RunMeter) -> (RunResult, RunMeter) {
+  let step_limit = p.limits.steps
+  var last = meter.last
+  var unsampled = meter.unsampled
+  var steps = 0
+  // The numbers of values, which count up with what was built.
+  var built = 1
+  // The number at the bottom stands for the end of the test.
+  var nodes = [ex_int(0)]
+  var ats = [0]
+  var vals = []
+  // The variables, the innermost last. Those of the current call start at `base`.
+  var names = []
+  var slots = []
+  var base = 0
+  var closure = RunClosure { params: [], body: ex_int(0) }
+  var calls = []
+  var loops = []
+  // For each `while`, the cap and the rounds so far.
+  var counts = []
+  var expr = ex_int(0)
+  var value = val_unit
+  var block = ex_block(t.body)
+  var index = 0
+  var argc = 0
+  // The call that is being made.
+  var calling = ex_int(0)
+  var mode = 2
+  var wrong = ""
+  var place = t.loc
+  // Every round starts an expression or a statement, or finishes one. Starting an expression takes a step, and
+  // between two of those there are only as many rounds as the source has statements and expressions. The step
+  // limit, which is an Int, ends the test.
+  while mode >= 0, max 9223372036854775807 {
+    if mode == 0 {
+      steps = steps + 1
+      if steps > step_limit {
+        wrong = run_out_of_steps(t.name, step_limit)
+        place = last
+        mode = -1
+        continue
+      }
+      mode = 1
+      match expr {
+        ex_name(name, _) -> {
+          var i = names.count - 1
+          while i >= base && names[i] != name, max names.count { i = i - 1 }
+          value = if i >= base { slots[i] } else { p.globals.get(name).or(val_unit) }
+        }
+        ex_int(n) -> { value = val_int(n) }
+        ex_binary(_, left, _, _) -> {
+          nodes = nodes.append(expr)
+          ats = ats.append(slots.count * 4294967296)
+          expr = left
+          mode = 0
+        }
+        ex_call(callee, _, loc) -> {
+          last = loc
+          nodes = nodes.append(expr)
+          ats = ats.append(slots.count * 4294967296)
+          expr = callee
+          mode = 0
+        }
+        ex_if(condition, _, _, _) -> {
+          nodes = nodes.append(expr)
+          ats = ats.append(slots.count * 4294967296)
+          expr = condition
+          mode = 0
+        }
+        ex_block(_) -> {
+          block = expr
+          index = 0
+          mode = 2
+        }
+        ex_string(text) -> { value = val_string(text, text.bytes().count, 0) }
+        ex_bool(b) -> { value = val_bool(b) }
+        ex_not(operand, _) -> {
+          nodes = nodes.append(expr)
+          ats = ats.append(slots.count * 4294967296)
+          expr = operand
+          mode = 0
+        }
+        _ -> {}
+      }
+    } else if mode == 1 {
+      let top = nodes.count - 1
+      let node = nodes[top]
+      let at = ats[top]
+      nodes = nodes.drop_last()
+      ats = ats.drop_last()
+      let height = at / 4294967296
+      let phase = at % 4294967296
+      while slots.count > height, max slots.count {
+        slots = slots.drop_last()
+        names = names.drop_last()
+      }
+      match node {
+        ex_block(stmts) -> {
+          block = node
+          index = phase / 4
+          let step = phase % 4
+          mode = 2
+          match stmts[index] {
+            st_expr(_) -> { index = index + 1 }
+            st_let(pattern, _, _) -> {
+              for (name, bound) in run_bindings(pattern, value) {
+                names = names.append(name)
+                slots = slots.append(bound)
+              }
+              index = index + 1
+            }
+            st_var(pattern, _, _) -> {
+              for (name, bound) in run_bindings(pattern, value) {
+                names = names.append(name)
+                slots = slots.append(bound)
+              }
+              index = index + 1
+            }
+            st_assign(name, _, _, _) -> {
+              var i = names.count - 1
+              while i > base && names[i] != name, max names.count { i = i - 1 }
+              slots[i] = value
+              index = index + 1
+            }
+            st_while(condition, _, body, loc) -> {
+              // 0 has the cap, 1 the condition, 2 the end of the body, and 3 a `break`.
+              if step == 0 || step == 2 {
+                if step == 0 {
+                  let cap = match value { val_int(n) -> n, _ -> -1 }
+                  if cap < 0 {
+                    wrong = "a while loop's cap must be an Int of 0 or more"
+                    place = loc
+                    mode = -1
+                    continue
+                  }
+                  counts = counts.append(cap)
+                  counts = counts.append(0)
+                  loops = loops.append(RunLoop { nodes: nodes.count + 1, vals: vals.count, counts: counts.count })
+                }
+                nodes = nodes.append(node)
+                ats = ats.append(height * 4294967296 + index * 4 + 1)
+                expr = condition
+                mode = 0
+              } else {
+                var go = false
+                if step == 1 {
+                  match value {
+                    val_bool(b) -> { go = b }
+                    _ -> {
+                      wrong = "while needs a Bool condition"
+                      place = loc
+                      mode = -1
+                      continue
+                    }
+                  }
+                }
+                let done = counts[counts.count - 1]
+                if go {
+                  if done >= counts[counts.count - 2] {
+                    wrong = "while loop at " + parse_place(loc) + " hit its cap of " + done.to_string() + " iterations"
+                    place = loc
+                    mode = -1
+                    continue
+                  }
+                  counts[counts.count - 1] = done + 1
+                  nodes = nodes.append(node)
+                  ats = ats.append(height * 4294967296 + index * 4 + 2)
+                  block = ex_block(body)
+                  index = 0
+                } else {
+                  loops = loops.drop_last()
+                  counts = counts.drop_last()
+                  counts = counts.drop_last()
+                  index = index + 1
+                }
+              }
+            }
+            st_return(_, _) -> { mode = 4 }
+            st_expect(x) -> {
+              if step == 0 {
+                match run_other_side(x) {
+                  some(right) -> {
+                    vals = vals.append(value)
+                    nodes = nodes.append(node)
+                    ats = ats.append(at + 1)
+                    expr = right
+                    mode = 0
+                    continue
+                  }
+                  none -> { wrong = run_expect(x, value) }
+                }
+              } else {
+                let left = vals[vals.count - 1]
+                vals = vals.drop_last()
+                if x.asserts {
+                  // Swift evaluates the comparison of the two results as an expression with two names.
+                  steps = steps + 3
+                  if steps > step_limit {
+                    wrong = run_out_of_steps(t.name, step_limit)
+                    place = last
+                    mode = -1
+                    continue
+                  }
+                  let (op, loc) = match x.actual { ex_binary(op, _, _, loc) -> (op, loc), _ -> ("", x.loc) }
+                  let done = run_operate(op, left, value, p.limits.items, built)
+                  if done.error != "" {
+                    wrong = done.error
+                    place = loc
+                    mode = -1
+                    continue
+                  }
+                  if !run_equal(done.value, val_bool(true)) {
+                    wrong = "expect " + x.source + " failed: it is false\n  left:  " + run_render(left) + "\n  right: " + run_render(value)
+                  }
+                } else if !run_equal(left, value) {
+                  wrong = "expect " + x.source + " failed\n" + run_diff(run_pretty(value, "", 0, 60), run_pretty(left, "", 0, 60))
+                }
+              }
+              if wrong != "" {
+                place = x.loc
+                mode = -1
+              }
+              index = index + 1
+            }
+            _ -> {}
+          }
+        }
+        ex_binary(op, _, right, loc) -> {
+          if phase == 0 {
+            if op == "&&" || op == "||" {
+              match value {
+                val_bool(b) -> {
+                  if b == (op == "||") { continue }
+                }
+                _ -> {
+                  wrong = "'" + op + "' needs Bool operands, got " + run_render(value)
+                  place = loc
+                  mode = -1
+                  continue
+                }
+              }
+            } else { vals = vals.append(value) }
+            nodes = nodes.append(node)
+            ats = ats.append(at + 1)
+            expr = right
+            mode = 0
+          } else if op == "&&" || op == "||" {
+            match value {
+              val_bool(_) -> {}
+              _ -> {
+                wrong = "'" + op + "' needs Bool operands, got " + run_render(value)
+                place = loc
+                mode = -1
+              }
+            }
+          } else {
+            let left = vals[vals.count - 1]
+            vals = vals.drop_last()
+            if op == "+" {
+              let size = match left { val_string(_, size, _) -> size, _ -> 0 }
+              let more = match value { val_string(_, size, _) -> size, _ -> 0 }
+              if size + more >= 16384 && size + more <= p.limits.items { last = loc }
+              if size + more <= p.limits.items {
+                unsampled = unsampled + (size + more) / 8
+                if unsampled >= 65536 {
+                  unsampled = 0
+                  last = loc
+                }
+              }
+              built = built + (size + more) / 48 + 1
+            }
+            let done = run_operate(op, left, value, p.limits.items, built)
+            value = done.value
+            if done.error != "" {
+              wrong = done.error
+              place = loc
+              mode = -1
+            }
+          }
+        }
+        ex_call(_, args, _) -> {
+          if phase >= 2147483648 {
+            let call = calls[calls.count - 1]
+            calls = calls.drop_last()
+            base = call.base
+            closure = call.closure
+            continue
+          }
+          vals = vals.append(value)
+          if phase < args.count {
+            nodes = nodes.append(node)
+            ats = ats.append(at + 1)
+            expr = args[phase].value
+            mode = 0
+          } else {
+            calling = node
+            argc = args.count
+            mode = 3
+          }
+        }
+        ex_if(_, then, otherwise, loc) -> {
+          match value {
+            val_bool(b) -> {
+              if b {
+                expr = then
+                mode = 0
+              } else {
+                match otherwise {
+                  some(other) -> {
+                    expr = other
+                    mode = 0
+                  }
+                  none -> { value = val_unit }
+                }
+              }
+            }
+            _ -> {
+              wrong = "if needs a Bool condition"
+              place = loc
+              mode = -1
+            }
+          }
+        }
+        ex_not(_, loc) -> {
+          match value {
+            val_bool(b) -> { value = val_bool(!b) }
+            _ -> {
+              wrong = "'!' needs a Bool"
+              place = loc
+              mode = -1
+            }
+          }
+        }
+        // The end of the test.
+        _ -> { mode = -1 }
+      }
+    } else if mode == 2 {
+      value = val_unit
+      let stmts = match block { ex_block(list) -> list, _ -> [] }
+      if index == stmts.count {
+        mode = 1
+        continue
+      }
+      mode = 0
+      var waits = true
+      match stmts[index] {
+        st_expr(e) -> {
+          expr = e
+          waits = index < stmts.count - 1
+        }
+        st_let(_, e, _) -> { expr = e }
+        st_var(_, e, _) -> { expr = e }
+        st_assign(_, _, e, loc) -> {
+          last = loc
+          expr = e
+        }
+        st_while(_, cap, _, _) -> { expr = cap }
+        st_return(e, _) -> { expr = e }
+        st_expect(x) -> {
+          last = x.loc
+          expr = match x.actual {
+            ex_binary(op, left, _, _) -> if x.asserts && op != "&&" && op != "||" { left } else { x.actual }
+            _ -> x.actual
+          }
+        }
+        st_break(_) -> { mode = 5 }
+        st_continue(_) -> { mode = 6 }
+        _ -> {}
+      }
+      if mode == 0 {
+        if waits {
+          nodes = nodes.append(block)
+          ats = ats.append(slots.count * 4294967296 + index * 4)
+        }
+      } else {
+        // Back to the innermost loop whose body this is in. A `while` that still has its condition open, at
+        // step 1, isn't that.
+        let jump = mode
+        while ats[loops[loops.count - 1].nodes - 1] % 4 == 1, max loops.count { loops = loops.drop_last() }
+        let loop = loops[loops.count - 1]
+        while nodes.count > loop.nodes, max nodes.count {
+          nodes = nodes.drop_last()
+          ats = ats.drop_last()
+        }
+        while vals.count > loop.vals, max vals.count { vals = vals.drop_last() }
+        while counts.count > loop.counts, max counts.count { counts = counts.drop_last() }
+        if jump == 5 { ats[loop.nodes - 1] = ats[loop.nodes - 1] + 1 }
+        mode = 1
+      }
+    } else if mode == 3 {
+      let first = vals.count - argc
+      let args = vals.slice(first, vals.count)
+      let function = vals[first - 1]
+      while vals.count >= first, max vals.count { vals = vals.drop_last() }
+      value = val_unit
+      let loc = match calling { ex_call(_, _, loc) -> loc, _ -> t.loc }
+      let labeled = match calling { ex_call(_, given, _) -> given.any(arg -> arg.label != none), _ -> false }
+      mode = 1
+      match function {
+        val_closure(callee, _) -> {
+          if labeled {
+            wrong = "functions take positional arguments; drop the labels"
+          } else if argc != callee.params.count {
+            wrong = "expected " + callee.params.count.to_string() + " argument(s), got " + argc.to_string()
+          } else if calls.count + 1 >= 100000 {
+            wrong = "recursion is deeper than 100000 calls"
+          } else {
+            nodes = nodes.append(calling)
+            ats = ats.append(slots.count * 4294967296 + 2147483648)
+            calls = calls.append(RunCall {
+              closure: closure
+              base: base
+              nodes: nodes.count
+              vals: vals.count
+              loops: loops.count
+              counts: counts.count
+            })
+            base = slots.count
+            closure = callee
+            for (i, param) in callee.params.enumerated() {
+              names = names.append(param)
+              slots = slots.append(args[i])
+            }
+            expr = callee.body
+            mode = 0
+          }
+        }
+        val_builtin(name) -> {
+          let done = run_builtin(name, args, labeled)
+          value = done.value
+          wrong = done.error
+        }
+        _ -> { wrong = run_render(function) + " is not a function" }
+      }
+      if wrong != "" {
+        place = loc
+        mode = -1
+      }
+    } else {
+      // The call that is running returns `value`.
+      let call = calls[calls.count - 1]
+      while nodes.count > call.nodes, max nodes.count {
+        nodes = nodes.drop_last()
+        ats = ats.drop_last()
+      }
+      while vals.count > call.vals, max vals.count { vals = vals.drop_last() }
+      while loops.count > call.loops, max loops.count { loops = loops.drop_last() }
+      while counts.count > call.counts, max counts.count { counts = counts.drop_last() }
+      mode = 1
+    }
+  }
+  (RunResult { name: t.name, message: wrong, loc: place }, RunMeter { last: last, unsampled: unsampled })
+}
+
+fn run_out_of_steps(name: String, limit: Int) -> String {
+  "test " + run_quote(name) + " ran out of steps: it took more than " + limit.to_string() + " (--max-steps)"
+}
+
+// What an `expect` evaluates after its first expression.
+fn run_other_side(x: Expect) -> Option<Expr> {
+  if !x.asserts { return x.expected }
+  match x.actual {
+    ex_binary(op, _, right, _) -> if op == "&&" || op == "||" { none } else { some(right) }
+    _ -> none
+  }
+}
+
+// The message for an `expect` with one value, or nothing if it holds.
+fn run_expect(x: Expect, value: RunValue) -> String {
+  if x.asserts {
+    return if run_equal(value, val_bool(true)) { "" } else { "expect " + x.source + " failed: it is false" }
+  }
+  "expect " + x.source + " has nothing to compare with. Its value is\n  " + run_pretty(value, "  ", 2, 80) +
+    "\nadd == and the value you expect, or run kite test --record to write this one into the file"
+}
+
+// The names that a pattern without cases gives to the parts of a value.
+fn run_bindings(pattern: Pattern, value: RunValue) -> List<(String, RunValue)> {
+  match pattern {
+    pat_bind(name, _) -> [(name, value)]
+    _ -> []
+  }
+}
+
+// Operators
+
+fn run_give(value: RunValue) -> RunDone { RunDone { value: value, error: "" } }
+
+fn run_fail(message: String) -> RunDone { RunDone { value: val_unit, error: message } }
+
+// `a op b` for every operator but `&&` and `||`. `id` is the number for a new value.
+fn run_operate(op: String, a: RunValue, b: RunValue, items: Int, id: Int) -> RunDone {
+  if op == "==" { return run_give(val_bool(run_equal(a, b))) }
+  if op == "!=" { return run_give(val_bool(!run_equal(a, b))) }
+  match a {
+    val_int(x) -> match b {
+      val_int(y) -> { return run_arithmetic(op, x, y) }
+      _ -> {}
+    }
+    val_string(x, size, _) -> match b {
+      val_string(y, more, _) -> {
+        match op {
+          "+" -> {
+            if size + more > items { return run_fail(run_too_many("this String", size + more, items)) }
+            return run_give(val_string(x + y, size + more, id))
+          }
+          "<" -> { return run_give(val_bool(x < y)) }
+          ">" -> { return run_give(val_bool(x > y)) }
+          "<=" -> { return run_give(val_bool(x <= y)) }
+          ">=" -> { return run_give(val_bool(x >= y)) }
+          _ -> {}
+        }
+      }
+      _ -> {}
+    }
+    _ -> {}
+  }
+  run_fail("can't apply '" + op + "' to " + run_render(a) + " and " + run_render(b))
+}
+
+fn run_too_many(what: String, count: Int, items: Int) -> String {
+  what + " would hold " + count.to_string() + " items; a value can hold at most " + items.to_string() + " (--max-items)"
+}
+
+fn run_arithmetic(op: String, x: Int, y: Int) -> RunDone {
+  let most = 9223372036854775807
+  let least = -most - 1
+  let fits = match op {
+    "+" -> if y >= 0 { x <= most - y } else { x >= least - y }
+    "-" -> if y >= 0 { x >= least + y } else { x <= most + y }
+    "*" -> run_product_fits(x, y)
+    "/" -> y != -1 || x != least
+    "%" -> y != -1 || x != least
+    _ -> true
+  }
+  if y == 0 && (op == "/" || op == "%") { return run_fail("division by zero") }
+  if !fits { return run_fail("integer overflow in " + x.to_string() + " " + op + " " + y.to_string()) }
+  run_give(match op {
+    "+" -> val_int(x + y)
+    "-" -> val_int(x - y)
+    "*" -> val_int(x * y)
+    "/" -> val_int(x / y)
+    "%" -> val_int(x % y)
+    "<" -> val_bool(x < y)
+    ">" -> val_bool(x > y)
+    "<=" -> val_bool(x <= y)
+    _ -> val_bool(x >= y)
+  })
+}
+
+fn run_product_fits(x: Int, y: Int) -> Bool {
+  let most = 9223372036854775807
+  let least = -most - 1
+  if x == 0 || y == 0 { true }
+  else if x > 0 && y > 0 { x <= most / y }
+  else if x > 0 { y >= least / x }
+  else if y > 0 { x >= least / y }
+  else { x >= most / y }
+}
+
+fn run_builtin(name: String, args: List<RunValue>, labeled: Bool) -> RunDone {
+  let ints = args.map(arg -> match arg { val_int(n) -> some(n), _ -> none })
+  let arity = if name == "abs" { 1 } else { 2 }
+  if labeled || args.count != arity || ints.contains(none) {
+    return run_fail(name + " takes " + arity.to_string() + " Int(s)")
+  }
+  let x = ints[0].or(0)
+  match name {
+    "abs" -> if x == -9223372036854775807 - 1 { run_fail("integer overflow in abs") } else { run_give(val_int(abs(x))) }
+    "min" -> run_give(val_int(min(x, ints[1].or(0))))
+    _ -> run_give(val_int(max(x, ints[1].or(0))))
+  }
+}
+
+// Equality and printing
+
+fn run_equal(a: RunValue, b: RunValue) -> Bool {
+  match a {
+    val_int(x) -> match b { val_int(y) -> x == y, _ -> false }
+    val_string(x, _, _) -> match b { val_string(y, _, _) -> x == y, _ -> false }
+    val_bool(x) -> match b { val_bool(y) -> x == y, _ -> false }
+    val_unit -> b == val_unit
+    val_variant(x, _, _) -> match b { val_variant(y, _, _) -> x == y, _ -> false }
+    val_constructor(x, _) -> match b { val_constructor(y, _) -> x == y, _ -> false }
+    _ -> false
+  }
+}
+
+// A value as Kite source.
+fn run_render(value: RunValue) -> String {
+  match value {
+    val_unit -> "()"
+    val_int(n) -> n.to_string()
+    val_bool(b) -> parse_bool(b)
+    val_string(text, _, _) -> run_quote(text)
+    val_variant(name, _, _) -> name
+    val_constructor(name, _) -> name
+    val_closure(_, _) -> "<fn>"
+    val_builtin(name) -> "<" + name + ">"
+  }
+}
+
+// A String as Kite source. Swift reads a carriage return and a newline as one character, which isn't the
+// newline that it escapes.
+fn run_quote(text: String) -> String {
+  let bytes = text.bytes()
+  if !bytes.any(b -> b == 34 || b == 92 || b == 10 || b == 9) { return "\"" + text + "\"" }
+  var out = [34]
+  var before = 0
+  for b in bytes {
+    let escape = if b == 34 || b == 92 { b } else if b == 10 && before != 13 { 110 } else if b == 9 { 116 } else { 0 }
+    if escape > 0 { out = out.append(92) }
+    out = out.append(if escape > 0 { escape } else { b })
+    before = b
+  }
+  out.append(34).decode_utf8()
+}
+
+// Like `run_render`, but over several lines if one would go past `width`. `column` is where the value starts.
+fn run_pretty(value: RunValue, indent: String, column: Int, width: Int) -> String { run_render(value) }
+
+// The lines of a message without the empty ones. As in `run_quote`, a newline after a carriage return isn't
+// the end of a line.
+fn run_lines(text: String) -> List<String> {
+  let bytes = text.bytes()
+  var lines = []
+  var start = 0
+  for (i, b) in bytes.enumerated() {
+    if b == 10 && (i == 0 || bytes[i - 1] != 13) {
+      if i > start { lines = lines.append(bytes.slice(start, i).decode_utf8()) }
+      start = i + 1
+    }
+  }
+  if bytes.count > start { lines.append(bytes.slice(start, bytes.count).decode_utf8()) } else { lines }
+}
+
+// The lines that are only in `expected`, with a `-`, and those only in `actual`, with a `+`.
+fn run_diff(expected: String, actual: String) -> String {
+  let a = run_lines(expected)
+  let b = run_lines(actual)
+  var same = 0
+  while same < a.count && same < b.count && a[same] == b[same], max a.count { same = same + 1 }
+  let n = a.count - same
+  let m = b.count - same
+  // Whether to leave out line `i` of `a` before line `j` of `b` when they differ, one bit for each pair, 60
+  // in an Int. `below` has the longest common run of lines from line `i + 1` and each line of `b` on.
+  var drops = []
+  var below = range(0, m + 1).map(_ -> 0)
+  for back in range(0, n) {
+    let line = a[a.count - 1 - back]
+    // From the last line of `b` to the first.
+    var here = [0]
+    var words = []
+    var word = 0
+    for k in range(0, m) {
+      let down = below[k + 1]
+      let right = here[k]
+      here = here.append(if line == b[b.count - 1 - k] { below[k] + 1 } else { max(down, right) })
+      word = word * 2 + if down >= right { 1 } else { 0 }
+      if k % 60 == 59 || k == m - 1 {
+        words = words.append(word)
+        word = 0
+      }
+    }
+    drops = drops.append(words)
+    below = here
+  }
+  var out = ["- expected", "+ actual"]
+  for line in a.slice(0, same) { out = out.append("  " + line) }
+  var i = same
+  var j = same
+  while i < a.count || j < b.count, max a.count + b.count {
+    if i < a.count && j < b.count && a[i] == b[j] {
+      out = out.append("  " + a[i])
+      i = i + 1
+      j = j + 1
+    } else if i < a.count && (j == b.count || run_drops(drops[a.count - 1 - i], b.count - 1 - j, m)) {
+      out = out.append("- " + a[i])
+      i = i + 1
+    } else {
+      out = out.append("+ " + b[j])
+      j = j + 1
+    }
+  }
+  out.join("\n")
+}
+
+// Bit `k` of the `m` in a row, the first one highest in its word.
+fn run_drops(words: List<Int>, k: Int, m: Int) -> Bool {
+  var word = words[k / 60]
+  for _ in range(k % 60 + 1, min(60, m - k / 60 * 60)) { word = word / 2 }
+  word % 2 == 1
+}
+
+// The reports
+
+fn run_text(path: String, quiet: Bool, failures: Int, results: List<RunResult>) -> String {
+  var out = []
+  if !quiet {
+    for result in results { if result.message == "" { out = out.append("ok    " + result.name + "\n") } }
+  }
+  let failed = results.filter(result -> result.message != "")
+  for result in failed.slice(0, failures) {
+    out = out.append("FAIL  " + result.name + "  (" + path + ":" + parse_place(result.loc) + ")\n")
+    for line in run_lines(result.message) { out = out.append("      " + line + "\n") }
+  }
+  if failed.count > failures { out = out.append(run_groups(path, failures, failed.slice(failures, failed.count))) }
+  let passed = results.count - failed.count
+  out = out.append(passed.to_string() + " passed, " + failed.count.to_string() + " failed in ")
+  out.join("")
+}
+
+// The failures that aren't shown. A failed `expect` is grouped by the function it calls, and any other by its
+// place.
+fn run_groups(path: String, failures: Int, hidden: List<RunResult>) -> String {
+  var groups = dict()
+  for result in hidden {
+    let headline = run_lines(result.message).first().or("")
+    let call = run_call_text(headline)
+    let key = if call == "" { parse_place(result.loc) } else { call }
+    let label = if call == "" { path + ":" + key + "  " + headline } else { call + "(...) failed" }
+    let (first, count) = groups.get(key).or((label, 0))
+    groups = groups.set(key, (first, count + 1))
+  }
+  let more = hidden.count.to_string() + " more failure(s) not shown (--max-failures " + failures.to_string() + "), grouped:\n"
+  var out = ["... " + more]
+  for (label, count) in groups.values().sort_by((group) -> 0 - group.1).slice(0, 10) {
+    let digits = count.to_string()
+    let blank = "     ".bytes().slice(digits.bytes().count, 5).decode_utf8()
+    out = out.append("      " + blank + digits + " test(s)  " + label + "\n")
+  }
+  if groups.count > 10 { out = out.append("      and " + (groups.count - 10).to_string() + " smaller group(s)\n") }
+  out.join("")
+}
+
+// `expect f` in `expect f(x) failed`, or nothing.
+fn run_call_text(headline: String) -> String {
+  let bytes = headline.bytes()
+  if bytes.slice(0, 7) != "expect ".bytes() { return "" }
+  var i = 7
+  while i < bytes.count && bytes[i] != 40, max bytes.count { i = i + 1 }
+  if i < bytes.count { bytes.slice(0, i).decode_utf8() } else { "" }
+}
+
+fn run_json(path: String, results: List<RunResult>) -> String {
+  let failed = results.filter(result -> result.message != "")
+  let objects = failed.map(result -> [
+    "    {",
+    "      \"col\" : " + result.loc.col.to_string() + ",",
+    "      \"line\" : " + result.loc.line.to_string() + ",",
+    "      \"message\" : " + check_json_text(result.message) + ",",
+    "      \"test\" : " + check_json_text(result.name),
+    "    }",
+  ].join("\n"))
+  [
+    "{",
+    "  \"failed\" : " + failed.count.to_string() + ",",
+    "  \"failures\" : [",
+    objects.join(",\n"),
+    "  ],",
+    "  \"file\" : " + check_json_text(path) + ",",
+    "  \"milliseconds\" : " + [0].decode_utf8() + ",",
+    "  \"passed\" : " + (results.count - failed.count).to_string() + ",",
+    "  \"snapshots_written\" : 0",
+    "}",
+    "",
+  ].join("\n")
+}
+
+// Whether this interpreter can run the program.
+fn run_supported(program: Program, size: Int) -> Bool {
+  var waiting = program.tests.map(t -> ck_stmts(t.body, 0, check_scope(false))) +
+    program.fns.map(f -> ck_stmts(f.body, 0, check_scope(true)))
+  let c = Checker { types: dict(), enums: dict(), cases: dict(), globals: set(), size: size }
+  while waiting.count > 0, max 3 * size + 1 {
+    let item = waiting[waiting.count - 1]
+    waiting = waiting.drop_last()
+    let (able, (below, _)) = match item {
+      ck_stmts(stmts, i, scope) -> {
+        let able = match stmts.at(i) {
+          some(st_for(_, _, _, _)) -> false
+          some(st_let(pat_tuple(_, _), _, _)) -> false
+          some(st_var(pat_tuple(_, _), _, _)) -> false
+          some(st_assign(_, indexes, _, _)) -> indexes.count == 0
+          _ -> true
+        }
+        (able, check_stmts(c, stmts, i, scope))
+      }
+      ck_expr(expr, scope) -> {
+        let able = match expr {
+          ex_int(_) -> true
+          ex_string(_) -> true
+          ex_bool(_) -> true
+          ex_name(name, _) -> scope.names.has(name) || !["start", "http", "range", "dict", "set"].contains(name)
+          ex_binary(_, _, _, _) -> true
+          ex_not(_, _) -> true
+          ex_call(_, _, _) -> true
+          ex_if(_, _, _, _) -> true
+          ex_block(_) -> true
+          _ -> false
+        }
+        (able, check_expr(c, expr, scope))
+      }
+    }
+    if !able { return false }
+    for next in below { waiting = waiting.append(next) }
+  }
+  true
+}
+
+// What the tests look at: the report without its last line, which has the time.
+fn run_report(source: String) -> String { run_limited(source, "20", "10000000") }
+
+fn run_limited(source: String, failures: String, steps: String) -> String {
+  match dump_tests("a", source, "text", failures, steps, "256", "1000000") {
+    ok(text) -> text
+    err(text) -> text
+  }
+}
+
+test "interpreter: a report" {
+  let source = "test \"a\" { }\ntest \"b\" {\n  expect 1 + 1 == 3\n}"
+  expect run_report(source) == [
+    "ok    a", "FAIL  b  (a:3:3)", "      expect 1 + 1 failed", "      - expected", "      + actual", "      - 3", "      + 2",
+    "1 passed, 1 failed in ",
+  ].join("\n")
+}

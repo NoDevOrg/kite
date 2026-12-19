@@ -65,9 +65,9 @@ fixed_point() {
   echo "seed-check: the seed is a fixed point: $2 bytes, cksum $1, from the kite it builds and from the one that kite builds"
 }
 
-# Every .kite file in the checkout. The five with errors continue another file. Change the numbers when you
+# Every .kite file in the checkout. The six with errors continue another file. Change the numbers when you
 # add or remove a file.
-files=30 clean=25 errors=349
+files=31 clean=25 errors=432
 check_files() {
   (cd "$root" && find . \( -name .git -o -name .build -o -name build \) -prune -o -name '*.kite' -type f -print) > files.txt
   seen=0 good=0 bad=0
@@ -118,11 +118,13 @@ checker.kite:2:27: error: unknown name 'nope'; did you mean 'none'?
 2 error(s)" "" "$kite" check checker.kite
   says 1 "" "checker.kite:1:23: error: unknown name 'b'; did you mean 'a'?" "$kite" emit-program checker.kite
   says 1 "" "gone.kite:1:1: error: can't read gone.kite" "$kite" emit-program gone.kite
-  for command in test watch emit-c emit-header emit-swift emit-ts; do
+  for command in watch emit-c emit-header emit-swift emit-ts; do
     says 2 "" "kite: $command needs the kite that is built with Swift for now, see README.md" "$kite" "$command" checker.kite
   done
   says 2 "" "usage: $kite dump-tokens|dump-ast|emit-program <file.kite>
-       $kite check <file.kite> [--json]" "$kite"
+       $kite check <file.kite> [--json]
+       $kite test <file.kite> [--json] [--quiet] [--max-failures N]
+       $(printf '%*s' "${#kite}" "")                  [--max-steps N] [--max-memory MB] [--max-items N]" "$kite"
   echo "seed-check: $said commands with an error print the message and exit with the status they should"
 }
 
@@ -151,10 +153,10 @@ update-plain 0 1
 update-pair 0 1
 cart 9 0
 search 6 0
-compiler 46 0"
+compiler 47 0"
 # The cksum of all the reports without their times. program-check.sh compares the same reports with the
 # interpreter's. This one says that they don't depend on the C compiler, the C library or the host.
-reports="3646570673 67849"
+reports="1133102046 67849"
 number() { sed -n "s/^  \"$2\" : \([0-9]*\),\$/\1/p" "$1.json"; }
 program() {
   "$kite" emit-program "$1.kite" > "$1.c" || fail "kite can't compile $1.kite"
