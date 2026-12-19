@@ -12,8 +12,11 @@ trap 'rm -rf "$work"' EXIT
 cp fixtures/calls.kite fixtures/calls.c "$work"
 # Each part uses only itself and the parts before it, so the files make one program in this order.
 parts=(lexer parser)
+sources=()
 for part in "${parts[@]}"; do
+  sources+=("$root/compiler/$part.kite")
   cat "compiler/$part.kite" >> "$work/compiler.kite"
+  cp "$work/compiler.kite" "$work/up-to-$part.kite"
 done
 cd "$work"
 
@@ -50,6 +53,14 @@ if [ "$(uname)" = Darwin ]; then
   echo "bootstrap-check: skipped leak detection, which Apple's clang doesn't support"
 fi
 
+# The names keep to their conventions, and each part needs only the ones before it.
+export PYTHONDONTWRITEBYTECODE=1
+names=$(python3 "$root/tools/namecheck.py" "${sources[@]}") || fail "a name in compiler/ breaks the conventions"
+echo "bootstrap-check: $names"
+for part in "${parts[@]}"; do
+  "$kite" check "up-to-$part.kite" > checked.txt || { cat checked.txt >&2; fail "the parts up to $part.kite don't check"; }
+done
+
 "$kite" emit-program calls.kite > calls.gen.c
 "$kite" emit-program compiler.kite > compiler.gen.c
 start build calls -DKITE_NO_MAIN calls.gen.c calls.c
@@ -85,7 +96,6 @@ jq -e --argjson n "$tests" '.passed == $n and .failed == 0 and .snapshots_writte
   fail "compiler/ should have $tests tests"
 echo "bootstrap-check: $tests tests in compiler/ pass in the interpreter and compiled"
 
-export PYTHONDONTWRITEBYTECODE=1
 # The compiled parts against the Swift ones. The number of .kite files that git tracks keeps an empty
 # list from passing. Change it when you add or remove a file.
 files=28
