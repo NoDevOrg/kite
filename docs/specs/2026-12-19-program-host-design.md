@@ -139,6 +139,8 @@ The fourth row is a mistake the first change made. Three of the first 200 seeds 
 
 The code review found that the runtime printed a carriage return followed by a newline as two characters. Swift reads the pair as one and doesn't escape it. `app.expect_failure("\\n")` passed in a compiled program where the interpreter failed. The generator didn't find this because it writes no carriage returns. `program-check.sh` now compares a file of them. The review also found that the generator and the sanitizer runs ignored an exit status that didn't fit the report. Both now check it.
 
+The first CI run failed on Linux. Slicing an empty list added 0 to a null pointer, which C11 doesn't allow. The clang 17 in CI's image reports it and clang 21 doesn't, so it never showed up by hand. The random programs slice empty lists and no fixture did. `programs.kite` now has one. After the fix, 11 fixtures and examples and 100 random programs (seeds 201 to 300) gave no sanitizer reports in that image.
+
 So the fixed seed is a check against broad mistakes. A mistake that needs one rare value takes many seeds or a fixture.
 
 ## Not in this change
