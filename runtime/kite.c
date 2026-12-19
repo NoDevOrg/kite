@@ -58,6 +58,10 @@ static void add_int(Buffer *b, int64_t n) {
   add_bytes(b, digits, (size_t)snprintf(digits, sizeof digits, "%lld", (long long)n));
 }
 
+static void add_spaces(Buffer *b, int64_t n) {
+  while (n-- > 0) add_bytes(b, " ", 1);
+}
+
 // A string whose bytes the caller fills in.
 static KStr *new_string(size_t size) {
   KStr *s = allocate(sizeof *s + size);
@@ -67,6 +71,80 @@ static KStr *new_string(size_t size) {
 
 static char *string_bytes(KStr *s) { return (char *)(s + 1); }
 
+static V string_of(const char *bytes, size_t size) {
+  KStr *s = new_string(size);
+  if (size) memcpy(string_bytes(s), bytes, size);
+  return k_str(s);
+}
+
+struct KMethod {
+  KObj head;
+  V receiver;
+  KName *name;
+};
+
+static V data_value(KData *d) { return (V){.kind = d->head.kind, .data = d}; }
+
+// Items with room for `capacity` of them. The caller fills in `items` and `count`.
+static KData *new_data(KKind kind, int64_t capacity) {
+  KData *d = allocate(sizeof *d);
+  *d = (KData){.head = {.refs = 1, .kind = kind}, .capacity = capacity};
+  if (capacity) d->items = allocate((size_t)capacity * sizeof(V));
+  return d;
+}
+
+// Adds an item, which must already be owned.
+static void push(KData *d, V item) {
+  if (d->count == d->capacity) {
+    d->capacity = d->capacity * 2 + 4;
+    d->items = resize(d->items, (size_t)d->capacity * sizeof(V));
+  }
+  d->items[d->count++] = item;
+}
+
+static void push_copies(KData *d, V *items, int64_t count) {
+  for (int64_t i = 0; i < count; i++) push(d, k_dup(items[i]));
+}
+
+// The data in `slot`, copied first if anything else refers to it.
+static KData *unique_data(V *slot) {
+  KData *d = slot->data;
+  if (d->head.refs == 1) return d;
+  KData *copy = new_data(d->head.kind, d->count + 1);
+  push_copies(copy, d->items, d->count);
+  k_set(slot, data_value(copy));
+  return copy;
+}
+
+static V tuple_of(V a, V b) {
+  KData *t = new_data(K_TUPLE, 2);
+  push(t, a);
+  push(t, b);
+  return data_value(t);
+}
+
+V k_new_cell(void) {
+  KCell *cell = allocate(sizeof *cell);
+  *cell = (KCell){{{1}, K_CELL}, {.kind = K_EMPTY}};
+  return (V){.kind = K_CELL, .cell = cell};
+}
+
+static void build(V *s, KKind kind, int n) {
+  KData *d = new_data(kind, n);
+  for (int i = 0; i < n; i++) push(d, k_move(&s[i]));
+  s[0] = data_value(d);
+}
+
+void k_list(V *s, int n) { build(s, K_LIST, n); }
+void k_tuple(V *s, int n) { build(s, K_TUPLE, n); }
+
+void k_closure(V *s, KCode code, int params, int captures) {
+  KFn *f = allocate(sizeof *f + (size_t)captures * sizeof(V));
+  *f = (KFn){.head = {.refs = 1, .kind = K_FN}, .code = code, .params = params, .captures = captures};
+  k_take(f->captured, s, captures);
+  s[0] = k_fn(f);
+}
+
 // Objects whose count reached zero, waiting to be freed. A list keeps long chains of values
 // from recursing once per link.
 static KObj *dying;
@@ -74,6 +152,15 @@ static bool draining;
 
 static void free_object(KObj *obj) {
   switch (obj->kind) {
+  case K_LIST:
+  case K_TUPLE: {
+    KData *d = (KData *)obj;
+    for (int64_t i = 0; i < d->count; i++) k_drop(&d->items[i]);
+    free(d->items);
+    break;
+  }
+  case K_METHOD: k_drop(&((KMethod *)obj)->receiver); break;
+  case K_CELL: k_drop(&((KCell *)obj)->value); break;
   case K_FN: k_clear(((KFn *)obj)->captured, 0, ((KFn *)obj)->captures); break;
   default: break;
   }
@@ -133,9 +220,27 @@ static void quote(Buffer *out, const KStr *s) {
   add_text(out, "\"");
 }
 
+static void render(Buffer *out, V v);
+
+static void render_items(Buffer *out, const KData *d, const char *open, const char *close) {
+  add_text(out, open);
+  for (int64_t i = 0; i < d->count; i++) {
+    if (i) add_text(out, ", ");
+    render(out, d->items[i]);
+  }
+  add_text(out, close);
+}
+
 // Prints a value as Kite source.
 static void render(Buffer *out, V v) {
   switch (v.kind) {
+  case K_LIST: render_items(out, v.data, "[", "]"); break;
+  case K_TUPLE: render_items(out, v.data, "(", ")"); break;
+  case K_METHOD:
+    add_text(out, "<method ");
+    add_text(out, v.method->name->text);
+    add_text(out, ">");
+    break;
   case K_UNIT: add_text(out, "()"); break;
   case K_INT: add_int(out, v.i); break;
   case K_BOOL: add_text(out, v.i ? "true" : "false"); break;
@@ -146,7 +251,9 @@ static void render(Buffer *out, V v) {
     add_text(out, v.builtin->name);
     add_text(out, ">");
     break;
-  case K_EMPTY: break;
+  case K_EMPTY:
+  case K_MEMBER:
+  case K_CELL: break;  // never the value of an expression
   }
 }
 
@@ -206,7 +313,37 @@ static bool equal(V a, V b) {
   case K_INT:
   case K_BOOL: return a.i == b.i;
   case K_STR: return same_string(a.str, b.str);
+  case K_LIST:
+  case K_TUPLE:
+    if (a.data->count != b.data->count) return false;
+    for (int64_t i = 0; i < a.data->count; i++) {
+      if (!equal(a.data->items[i], b.data->items[i])) return false;
+    }
+    return true;
   default: return false;  // functions are never equal, not even to themselves
+  }
+}
+
+// Natural order: Ints, Strings, Bools, and lists and tuples of those. Returns false for values
+// that don't compare.
+static bool compare(V a, V b, int *order) {
+  *order = 0;
+  if (a.kind != b.kind) return false;
+  switch (a.kind) {
+  case K_INT:
+  case K_BOOL: *order = (a.i > b.i) - (a.i < b.i); return true;
+  case K_STR: *order = compare_strings(a.str, b.str); return true;
+  case K_LIST:
+  case K_TUPLE: {
+    int64_t n = a.data->count, m = b.data->count;
+    for (int64_t i = 0; i < n && i < m; i++) {
+      if (!compare(a.data->items[i], b.data->items[i], order)) return false;
+      if (*order) return true;
+    }
+    *order = (n > m) - (n < m);
+    return true;
+  }
+  default: return false;
   }
 }
 
@@ -250,6 +387,12 @@ static V add_strings(const KStr *a, const KStr *b, int line, int col) {
   return k_str(joined);
 }
 
+static V add_lists(V *a, V *b, int line, int col) {
+  check_size(a->data->count + b->data->count, "this list", line, col);
+  push_copies(unique_data(a), b->data->items, b->data->count);
+  return k_move(a);
+}
+
 void k_binary(V *s, KOp op, int line, int col) {
   V a = s[0], b = s[1], result;
   if (op == K_EQ || op == K_NE) {
@@ -258,6 +401,8 @@ void k_binary(V *s, KOp op, int line, int col) {
     result = int_op(a.i, op, b.i, line, col);
   } else if (a.kind == K_STR && b.kind == K_STR && op == K_ADD) {
     result = add_strings(a.str, b.str, line, col);
+  } else if (a.kind == K_LIST && b.kind == K_LIST && op == K_ADD) {
+    result = add_lists(&s[0], &s[1], line, col);
   } else if (a.kind == K_STR && b.kind == K_STR && op < K_ADD) {
     result = k_bool(in_order(compare_strings(a.str, b.str), op));
   } else {
@@ -296,6 +441,55 @@ bool k_while(V condition, int64_t done, int64_t cap, int line, int col) {
   return true;
 }
 
+void k_for(V list, int line, int col) {
+  if (list.kind == K_LIST) return;
+  trap(line, col, "for needs a List, got %v; use s.chars() for a String, d.entries() for a Dict and s.items() for a Set", list);
+}
+
+bool k_next(V list, int64_t i, V *item) {
+  if (i >= list.data->count) return false;
+  *item = k_dup(list.data->items[i]);
+  return true;
+}
+
+_Noreturn void k_no_match(V v, const char *what, int line, int col) {
+  trap(line, col, "%s pattern doesn't match %v", what, v);
+}
+
+// MARK: Indexing
+
+static V *item_at(KData *list, int64_t i, int line, int col) {
+  if (i < 0 || i >= list->count) {
+    trap(line, col, "index %d is out of range for a list of %d item(s)", i, list->count);
+  }
+  return &list->items[i];
+}
+
+void k_index(V *s, int line, int col) {
+  switch (s[0].kind) {
+  case K_LIST: break;
+  case K_STR: trap(line, col, "Strings can't be indexed; index their characters with s.chars()[i]");
+  case K_TUPLE: trap(line, col, "tuples can't be indexed; read fields with t.0, t.1");
+  default: trap(line, col, "%v can't be indexed", s[0]);
+  }
+  if (s[1].kind != K_INT) trap(line, col, "a list index must be an Int, got %v", s[1]);
+  k_set(&s[0], k_dup(*item_at(s[0].data, s[1].i, line, col)));
+}
+
+void k_set_index(V *variable, V *s, int n, int line, int col) {
+  V *target = variable;
+  for (int k = 0; k < n; k++) {
+    if (target->kind != K_LIST) {
+      trap(line, col, "only list items can be assigned with [i], not items of %v", *target);
+    }
+    if (s[k].kind != K_INT) trap(line, col, "an index must be an Int");
+    item_at(target->data, s[k].i, line, col);
+    target = &unique_data(target)->items[s[k].i];
+  }
+  k_set(target, k_move(&s[n]));
+  k_clear(s, 0, n);
+}
+
 // MARK: Builtins
 
 static void need_ints(const KBuiltin *self, int arity, V *args, int argc, bool labeled, int line, int col) {
@@ -320,18 +514,426 @@ static V run_abs(const KBuiltin *self, V *args, int argc, bool labeled, int line
   return k_int(args[0].i < 0 ? -args[0].i : args[0].i);
 }
 
+static V run_range(const KBuiltin *self, V *args, int argc, bool labeled, int line, int col) {
+  (void)self;
+  if (argc != 2 || labeled || args[0].kind != K_INT || args[1].kind != K_INT) {
+    trap(line, col, "range takes (from, to) and counts from up to, not including, to");
+  }
+  int64_t from = args[0].i, to = args[1].i, count;
+  if (from >= to) return data_value(new_data(K_LIST, 0));
+  if (__builtin_sub_overflow(to, from, &count)) count = INT64_MAX;
+  if (count > MAX_ITEMS) {
+    char what[64];
+    snprintf(what, sizeof what, "range(%lld, %lld)", (long long)from, (long long)to);
+    check_size(count, what, line, col);
+  }
+  KData *list = new_data(K_LIST, count);
+  for (int64_t i = from; i < to; i++) push(list, k_int(i));
+  return data_value(list);
+}
+
 const KBuiltin k_min = {"min", run_min}, k_max = {"max", run_max}, k_abs = {"abs", run_abs};
+const KBuiltin k_range = {"range", run_range};
 
 // MARK: Fields
 
-void k_field(V *s, KName *name, int line, int col) {
-  V result;
-  if (s[0].kind == K_STR && strcmp(name->text, "count") == 0) {
-    result = k_int(character_count(s[0].str->bytes, s[0].str->size));
-  } else {
-    trap(line, col, "%v has no field '%s'", s[0], name->text);
+#define METHODS(X) \
+  X(append) X(set) X(drop_last) X(remove) X(add) \
+  X(with) X(then) X(map) X(filter) X(send) X(expect_effect) X(respond) X(expect_failure) \
+  X(at) X(slice) X(reverse) X(fold) X(sort) X(sort_by) X(contains) X(join) \
+  X(chars) X(lower) X(is_alnum) X(to_int) X(to_string) X(get) X(has) X(keys) X(values) \
+  X(enumerated) X(entries) X(or) X(or_err) X(first) X(last) X(any) X(all) X(sum) X(items)
+
+#define ID(name) M_##name,
+typedef enum { M_unresolved, METHODS(ID) M_unknown } Method;
+#define TEXT(name) #name,
+static const char *const method_names[] = {"", METHODS(TEXT)};
+
+static Method method_of(KName *name) {
+  if (name->method == M_unresolved) {
+    int m = 1;
+    while (m < M_unknown && strcmp(method_names[m], name->text) != 0) m++;
+    name->method = m;
   }
-  k_set(&s[0], result);
+  return name->method;
+}
+
+static bool parse_int(const char *bytes, int64_t size, int64_t *result);
+
+// Reads a field into `out`. Returns false when `name` is a method, and traps when it's neither.
+static bool read_field(V v, KName *name, V *out, int line, int col) {
+  int64_t i;
+  bool count = strcmp(name->text, "count") == 0;
+  if (v.kind == K_LIST && count) {
+    *out = k_int(v.data->count);
+    return true;
+  }
+  if (v.kind == K_STR && count) {
+    *out = k_int(character_count(v.str->bytes, v.str->size));
+    return true;
+  }
+  if (v.kind == K_TUPLE && parse_int(name->text, (int64_t)strlen(name->text), &i)) {
+    if (i >= v.data->count) trap(line, col, "a %d-tuple has no field .%s", v.data->count, name->text);
+    *out = k_dup(v.data->items[i]);
+    return true;
+  }
+  if (method_of(name) == M_unknown) trap(line, col, "%v has no field '%s'", v, name->text);
+  return false;
+}
+
+void k_field(V *s, KName *name, int line, int col) {
+  V value;
+  if (read_field(s[0], name, &value, line, col)) {
+    k_set(&s[0], value);
+    return;
+  }
+  KMethod *bound = allocate(sizeof *bound);
+  *bound = (KMethod){{{1}, K_METHOD}, s[0], name};
+  s[0] = (V){.kind = K_METHOD, .method = bound};
+}
+
+void k_member(V *s, KName *name, int line, int col) {
+  V value;
+  if (read_field(s[0], name, &value, line, col)) {
+    k_set(&s[0], value);
+  } else {
+    s[1] = (V){.kind = K_MEMBER, .name = name};
+  }
+}
+
+// MARK: Sorting
+
+static void call(V *s, int argc, KName *const *labels, int labeled, int line, int col);
+
+// Calls `f` with `n` arguments, which it takes over.
+static V apply(V f, int n, V a, V b, int line, int col) {
+  V s[4] = {k_dup(f), k_unit(), a, b};
+  call(s, n, NULL, 0, line, col);
+  return s[0];
+}
+
+typedef struct {
+  V *keys;
+  int line, col;
+} Sort;
+
+typedef struct {
+  int64_t start, end;
+} Run;
+
+// Whether item `i` goes before item `j`. Equal keys keep their order, so no two items tie.
+static bool before(const Sort *s, int64_t i, int64_t j) {
+  int order;
+  if (!compare(s->keys[i], s->keys[j], &order)) {
+    trap(s->line, s->col, "can't sort: %v and %v don't compare", s->keys[i], s->keys[j]);
+  }
+  return order ? order < 0 : i < j;
+}
+
+static void reverse_run(int64_t *order, Run run) {
+  for (int64_t i = run.start, j = run.end - 1; i < j; i++, j--) {
+    int64_t swapped = order[i];
+    order[i] = order[j];
+    order[j] = swapped;
+  }
+}
+
+// The ascending run at `start`, reversing it first if it descends.
+static Run next_run(const Sort *s, int64_t *order, int64_t start, int64_t end) {
+  int64_t i = start + 1;
+  if (i >= end) return (Run){start, end};
+  bool descending = before(s, order[i], order[i - 1]);
+  do i++;
+  while (i < end && before(s, order[i], order[i - 1]) == descending);
+  Run run = {start, i};
+  if (descending) reverse_run(order, run);
+  return run;
+}
+
+static void insertion_sort(const Sort *s, int64_t *order, int64_t start, int64_t sorted, int64_t end) {
+  for (; sorted < end; sorted++) {
+    for (int64_t i = sorted; i > start && before(s, order[i], order[i - 1]); i--) {
+      int64_t swapped = order[i];
+      order[i] = order[i - 1];
+      order[i - 1] = swapped;
+    }
+  }
+}
+
+// Merges the runs at `at - 1` and `at`.
+static void merge_runs(const Sort *s, int64_t *order, int64_t *space, Run *runs, int *count, int at) {
+  int64_t low = runs[at - 1].start, middle = runs[at].start, high = runs[at].end;
+  int64_t lows = middle - low, highs = high - middle;
+  if (lows < highs) {
+    memcpy(space, order + low, (size_t)lows * sizeof *space);
+    int64_t i = 0, j = middle, to = low;
+    while (i < lows && j < high) order[to++] = before(s, order[j], space[i]) ? order[j++] : space[i++];
+    while (i < lows) order[to++] = space[i++];
+  } else {
+    memcpy(space, order + middle, (size_t)highs * sizeof *space);
+    int64_t i = highs, j = middle, to = high;
+    while (i > 0 && j > low) order[--to] = before(s, space[i - 1], order[j - 1]) ? order[--j] : space[--i];
+    while (i > 0) order[--to] = space[--i];
+  }
+  runs[at - 1].end = high;
+  memmove(&runs[at], &runs[at + 1], (size_t)(*count - at - 1) * sizeof *runs);
+  (*count)--;
+}
+
+static int64_t run_size(const Run *runs, int i) { return runs[i].end - runs[i].start; }
+
+// Sorts `items` by `keys`, which has as many. The steps follow the sort in Swift 6's standard
+// library (stdlib/public/core/Sort.swift), because the first pair it finds that doesn't compare
+// is the pair the error names.
+static V sorted(KData *items, V *keys, int line, int col) {
+  Sort s = {keys, line, col};
+  int64_t n = items->count;
+  int64_t *order = allocate((size_t)n * 2 * sizeof *order), *space = order + n;
+  for (int64_t i = 0; i < n; i++) order[i] = i;
+  int64_t shortest = n;
+  if (n >= 64) {
+    int shift = 58 - __builtin_clzll((unsigned long long)n);
+    shortest = (n >> shift) + ((n & ((1LL << shift) - 1)) != 0);
+  }
+  Run runs[64];
+  int count = 0;
+  for (int64_t start = 0; start < n; start = runs[count - 1].end) {
+    Run run = next_run(&s, order, start, n);
+    if (run.end < n && run.end - start < shortest) {
+      int64_t end = start + shortest < n ? start + shortest : n;
+      insertion_sort(&s, order, start, run.end, end);
+      run.end = end;
+    }
+    runs[count++] = run;
+    if (run.end == n) break;
+    while (count > 1) {
+      int last = count - 1;
+      if ((last >= 3 && run_size(runs, last - 3) <= run_size(runs, last - 2) + run_size(runs, last - 1)) ||
+          (last >= 2 && run_size(runs, last - 2) <= run_size(runs, last - 1) + run_size(runs, last))) {
+        if (run_size(runs, last - 2) < run_size(runs, last)) last--;
+      } else if (run_size(runs, last - 1) > run_size(runs, last)) {
+        break;
+      }
+      merge_runs(&s, order, space, runs, &count, last);
+    }
+  }
+  while (count > 1) merge_runs(&s, order, space, runs, &count, count - 1);
+  KData *result = new_data(K_LIST, n);
+  for (int64_t i = 0; i < n; i++) push(result, k_dup(items->items[order[i]]));
+  free(order);
+  return data_value(result);
+}
+
+// MARK: Methods
+
+// The parts of a method call that its helpers need.
+typedef struct {
+  const char *name;
+  V *args;
+  int argc;
+  // Labeled arguments follow the positional ones.
+  KName *const *labels;
+  int labeled;
+  int line, col;
+} Call;
+
+static void need_args(const Call *c, int n) {
+  static const char *const shapes[] = {"no arguments", "one argument", "two arguments"};
+  if (c->argc != n || c->labeled) trap(c->line, c->col, "%s takes %s", c->name, shapes[n]);
+}
+
+// The methods that also run in place count their arguments themselves and ignore labels.
+static void need_shape(const Call *c, int n, const char *shape) {
+  if (c->argc != n) trap(c->line, c->col, "%s takes %s", c->name, shape);
+}
+
+_Noreturn static void no_method(V receiver, const Call *c) {
+  trap(c->line, c->col, "%v has no method '%s'", receiver, c->name);
+}
+
+// Runs a method that returns a changed copy of its receiver, changing `target` itself when
+// nothing else refers to it. Checks everything that can fail before it changes anything.
+static void change(V *target, Method m, const Call *c) {
+  V *args = c->args;
+  if (target->kind == K_LIST && m == M_append) {
+    need_shape(c, 1, "one item");
+    check_size(target->data->count + 1, "this list", c->line, c->col);
+    push(unique_data(target), k_move(&args[0]));
+  } else if (target->kind == K_LIST && m == M_set) {
+    need_shape(c, 2, "(index, value)");
+    if (args[0].kind != K_INT) trap(c->line, c->col, "set needs an Int index");
+    item_at(target->data, args[0].i, c->line, c->col);
+    k_set(&unique_data(target)->items[args[0].i], k_move(&args[1]));
+  } else if (target->kind == K_LIST && m == M_drop_last) {
+    need_shape(c, 0, "no arguments");
+    KData *list = unique_data(target);
+    if (list->count) k_drop(&list->items[--list->count]);
+  } else {
+    no_method(*target, c);
+  }
+}
+
+void k_update(V *variable, KName *name, V *args, int argc, int line, int col) {
+  Call c = {.name = name->text, .args = args, .argc = argc, .line = line, .col = col};
+  change(variable, method_of(name), &c);
+  k_clear(args, 0, argc);
+}
+
+static bool test_item(const Call *c, V item) {
+  V result = apply(c->args[0], 1, k_dup(item), k_unit(), c->line, c->col);
+  if (result.kind != K_BOOL) trap(c->line, c->col, "%s's function must return a Bool", c->name);
+  return result.i;
+}
+
+// The bounds of a slice, clamped to 0...count.
+static void slice_bounds(const Call *c, int64_t count, int64_t *from, int64_t *to) {
+  need_args(c, 2);
+  if (c->args[0].kind != K_INT || c->args[1].kind != K_INT) {
+    trap(c->line, c->col, "slice takes (from, to) Ints");
+  }
+  int64_t a = c->args[0].i, b = c->args[1].i;
+  *from = a < 0 ? 0 : a > count ? count : a;
+  *to = b < *from ? *from : b > count ? count : b;
+}
+
+static V join(KData *list, const Call *c) {
+  need_args(c, 1);
+  if (c->args[0].kind != K_STR) trap(c->line, c->col, "join takes a String separator");
+  const KStr *separator = c->args[0].str;
+  int64_t size = 0;
+  for (int64_t i = 0; i < list->count; i++) {
+    if (list->items[i].kind != K_STR) {
+      trap(c->line, c->col, "join needs a list of Strings, found %v", list->items[i]);
+    }
+    size += list->items[i].str->size;
+  }
+  // The interpreter counts a separator per item, not per gap.
+  check_size(size + separator->size * list->count, "this String", c->line, c->col);
+  Buffer out = {0};
+  for (int64_t i = 0; i < list->count; i++) {
+    if (i) add_bytes(&out, separator->bytes, (size_t)separator->size);
+    add_bytes(&out, list->items[i].str->bytes, (size_t)list->items[i].str->size);
+  }
+  V joined = string_of(out.bytes, out.size);
+  free(out.bytes);
+  return joined;
+}
+
+static V sum(const KData *list, const Call *c) {
+  need_args(c, 0);
+  int64_t total = 0;
+  for (int64_t i = 0; i < list->count; i++) {
+    if (list->items[i].kind != K_INT) trap(c->line, c->col, "sum needs a list of Ints");
+    if (__builtin_add_overflow(total, list->items[i].i, &total)) {
+      trap(c->line, c->col, "integer overflow in sum");
+    }
+  }
+  return k_int(total);
+}
+
+static V list_method(V receiver, Method m, const Call *c) {
+  KData *list = receiver.data;
+  V *args = c->args;
+  int64_t n = list->count;
+  switch (m) {
+  case M_map: {
+    need_args(c, 1);
+    KData *out = new_data(K_LIST, n);
+    for (int64_t i = 0; i < n; i++) push(out, apply(args[0], 1, k_dup(list->items[i]), k_unit(), c->line, c->col));
+    return data_value(out);
+  }
+  case M_filter: {
+    need_args(c, 1);
+    KData *out = new_data(K_LIST, 0);
+    for (int64_t i = 0; i < n; i++) {
+      if (test_item(c, list->items[i])) push(out, k_dup(list->items[i]));
+    }
+    return data_value(out);
+  }
+  case M_any:
+  case M_all: {
+    need_args(c, 1);
+    bool stop = m == M_any;
+    for (int64_t i = 0; i < n; i++) {
+      if (test_item(c, list->items[i]) == stop) return k_bool(stop);
+    }
+    return k_bool(!stop);
+  }
+  case M_fold: {
+    need_args(c, 2);
+    V total = k_move(&args[0]);
+    for (int64_t i = 0; i < n; i++) total = apply(args[1], 2, total, k_dup(list->items[i]), c->line, c->col);
+    return total;
+  }
+  case M_sum: return sum(list, c);
+  case M_enumerated: {
+    need_args(c, 0);
+    KData *out = new_data(K_LIST, n);
+    for (int64_t i = 0; i < n; i++) push(out, tuple_of(k_int(i), k_dup(list->items[i])));
+    return data_value(out);
+  }
+  case M_slice: {
+    int64_t from, to;
+    slice_bounds(c, n, &from, &to);
+    KData *out = new_data(K_LIST, to - from);
+    push_copies(out, list->items + from, to - from);
+    return data_value(out);
+  }
+  case M_reverse: {
+    need_args(c, 0);
+    KData *out = new_data(K_LIST, n);
+    for (int64_t i = n - 1; i >= 0; i--) push(out, k_dup(list->items[i]));
+    return data_value(out);
+  }
+  case M_sort:
+    need_args(c, 0);
+    return sorted(list, list->items, c->line, c->col);
+  case M_sort_by: {
+    need_args(c, 1);
+    KData *keys = new_data(K_LIST, n);
+    for (int64_t i = 0; i < n; i++) push(keys, apply(args[0], 1, k_dup(list->items[i]), k_unit(), c->line, c->col));
+    V result = sorted(list, keys->items, c->line, c->col), used = data_value(keys);
+    k_drop(&used);
+    return result;
+  }
+  case M_contains:
+    need_args(c, 1);
+    for (int64_t i = 0; i < n; i++) {
+      if (equal(list->items[i], args[0])) return k_bool(true);
+    }
+    return k_bool(false);
+  case M_join: return join(list, c);
+  default: no_method(receiver, c);
+  }
+}
+
+static V string_method(V receiver, Method m, const Call *c) {
+  const KStr *s = receiver.str;
+  switch (m) {
+  case M_chars: {
+    need_args(c, 0);
+    KData *out = new_data(K_LIST, 0);
+    for (int64_t i = 0, end; i < s->size; i = end) {
+      for (end = i + 1; end < s->size && !starts_character(s->bytes[end]);) end++;
+      push(out, string_of(s->bytes + i, (size_t)(end - i)));
+    }
+    return data_value(out);
+  }
+  default: no_method(receiver, c);
+  }
+}
+
+static void call_method(V *s, KName *name, const Call *c) {
+  Method m = method_of(name);
+  if (m >= M_append && m <= M_add) {
+    change(&s[0], m, c);
+    return;
+  }
+  switch (s[0].kind) {
+  case K_LIST: k_set(&s[0], list_method(s[0], m, c)); break;
+  case K_STR: k_set(&s[0], string_method(s[0], m, c)); break;
+  default: no_method(s[0], c);
+  }
 }
 
 // MARK: Calls
@@ -350,24 +952,44 @@ static void call_function(V *s, int argc, bool labeled, int line, int col) {
   k_set(&s[0], result);
 }
 
-void k_call_labeled(V *s, int argc, KName *const *labels, int line, int col) {
-  int positional = 0;
-  for (int i = 0; i < argc; i++) positional += !labels || !labels[i];
-  bool labeled = positional < argc;
-  switch (s[0].kind) {
-  case K_FN: call_function(s, argc, labeled, line, col); break;
-  case K_BUILTIN: {
-    // Labeled arguments only ever cause an error here, so what stays in place is positional.
-    V result = s[0].builtin->run(s[0].builtin, s + 2, positional, labeled, line, col);
-    k_clear(s, 2, 2 + argc);
-    s[0] = result;
-    break;
+// Calls s[0] with `argc` positional arguments and then `labeled` labeled ones.
+static void call(V *s, int argc, KName *const *labels, int labeled, int line, int col) {
+  V *args = s + 2;
+  if (s[0].kind == K_METHOD && s[1].kind != K_MEMBER) {
+    s[1] = (V){.kind = K_MEMBER, .name = s[0].method->name};
+    k_set(&s[0], k_dup(s[0].method->receiver));
   }
-  default: trap(line, col, "%v is not a function", s[0]);
+  if (s[1].kind == K_MEMBER) {
+    KName *name = k_move(&s[1]).name;
+    Call c = {name->text, args, argc, labels, labeled, line, col};
+    call_method(s, name, &c);
+  } else if (s[0].kind == K_FN) {
+    call_function(s, argc, labeled, line, col);
+  } else if (s[0].kind == K_BUILTIN) {
+    s[0] = s[0].builtin->run(s[0].builtin, args, argc, labeled, line, col);
+  } else {
+    trap(line, col, "%v is not a function", s[0]);
   }
+  k_clear(args, 0, argc + labeled);
 }
 
-void k_call(V *s, int argc, int line, int col) { k_call_labeled(s, argc, NULL, line, col); }
+void k_call(V *s, int argc, int line, int col) { call(s, argc, NULL, 0, line, col); }
+
+void k_call_labeled(V *s, int argc, KName *const *labels, int line, int col) {
+  V values[argc];
+  KName *names[argc];
+  int positional = 0, labeled = 0;
+  for (int i = 0; i < argc; i++) values[i] = k_move(&s[2 + i]);
+  for (int i = 0; i < argc; i++) {
+    if (!labels[i]) s[2 + positional++] = values[i];
+  }
+  for (int i = 0; i < argc; i++) {
+    if (!labels[i]) continue;
+    s[2 + positional + labeled] = values[i];
+    names[labeled++] = labels[i];
+  }
+  call(s, positional, names, labeled, line, col);
+}
 
 // MARK: Printing for failures
 
@@ -399,8 +1021,21 @@ static Line *split_lines(const char *bytes, size_t size, int64_t *count) {
 // Like render, but breaks values across lines once the flat form would run past `width`.
 // `column` is where the value starts on its first line.
 static void pretty(Buffer *out, V v, int64_t indent, int64_t column, int64_t width) {
-  (void)indent, (void)column, (void)width;
+  size_t start = out->size;
   render(out, v);
+  if (column + character_count(out->bytes + start, (int64_t)(out->size - start)) <= width) return;
+  int64_t inner = indent + 2;
+  if (v.kind == K_LIST && v.data->count) {
+    out->size = start;
+    add_text(out, "[\n");
+    for (int64_t i = 0; i < v.data->count; i++) {
+      add_spaces(out, inner);
+      pretty(out, v.data->items[i], inner, inner, width);
+      add_text(out, ",\n");
+    }
+    add_spaces(out, indent);
+    add_text(out, "]");
+  }
 }
 
 // Adds a line diff of two values, printed the way they would be written in a test.

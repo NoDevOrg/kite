@@ -122,3 +122,224 @@ test "values of different kinds are never equal" {
   expect fib != fib
   expect {} == {}
 }
+
+// MARK: Lists, tuples and lambdas
+
+fn later(n: Int) -> Int { 1 }
+
+fn param_shadowed_later(n: Int) -> Int {
+  let f = x -> n + x
+  let before = f(0)
+  let n = 5
+  before * 100 + f(1)
+}
+
+fn make_counter(start: Int) -> Int {
+  var n = start
+  let read = _ -> n
+  n = n + 1
+  read
+}
+
+fn nest(a: Int) -> Int {
+  var b = 10
+  let f = x -> y -> z -> a + b + x + y + z
+  b = 20
+  f(1)
+}
+
+fn find(xs: List<Int>, wanted: Int) -> Int {
+  for (i, x) in xs.enumerated() {
+    if x == wanted { return i }
+  }
+  -1
+}
+
+fn break_in_items() -> Int {
+  var rounds = 0
+  for x in range(0, 9) {
+    rounds = rounds + 1
+    for y in if x == 2 { break } else { [] } {}
+  }
+  rounds
+}
+
+test "lists are values" {
+  let a = [1, 2, 3]
+  var b = a
+  b[0] = 9
+  b = b.append(4)
+  expect a == [1, 2, 3]
+  expect b == [9, 2, 3, 4]
+  let grid = [[1, 2], [3, 4]]
+  var g = grid
+  let row = g[1]
+  g[1][0] = 7
+  expect grid == [[1, 2], [3, 4]]
+  expect row == [3, 4]
+  expect g == [[1, 2], [7, 4]]
+  g[0] = g[1]
+  g[0][1] = 8
+  expect g == [[7, 8], [7, 4]]
+  var same = [0]
+  same = same.append(same)
+  expect same == [0, [0]]
+  same[0] = same
+  expect same == [[0, [0]], [0]]
+}
+
+test "for loops" {
+  var seen = []
+  for x in range(0, 10) {
+    if x == 2 { continue }
+    if x == 5 { break }
+    let x = x * 10
+    seen = seen.append(x)
+  }
+  expect seen == [0, 10, 30, 40]
+  for _ in [1, 2] { seen = seen.drop_last() }
+  expect seen == [0, 10]
+  var xs = [1, 2, 3]
+  for x in xs { xs = xs.append(x) }
+  expect xs == [1, 2, 3, 1, 2, 3]
+  expect find([4, 5, 6], 6) == 2
+  expect find([], 6) == -1
+  expect break_in_items() == 3
+}
+
+test "destructuring" {
+  let (a, (b, _)) = (1, (2, 3))
+  var (c, d) = (a, b)
+  (c, d).0
+  c = c + 10
+  d = d + c
+  expect (a, b, c, d) == (1, 2, 11, 13)
+  let (e, e) = (1, 2)
+  expect e == 2
+  expect ((1, 2), 3).0.1 == 2
+}
+
+test "lambdas read the current value of a var" {
+  var n = 1
+  let add = x -> x + n
+  expect add(1) == 2
+  n = 10
+  expect add(1) == 11
+  n = n + add(0)
+  expect add(0) == 20
+  var xs = [1]
+  let count = _ -> xs.count
+  xs = xs.append(2)
+  xs[0] = 5
+  expect count(0) == 2
+}
+
+test "lambdas see names their block declares later" {
+  let f = x -> later(x)
+  expect f(1) == 1
+  let later = x -> 2
+  expect f(1) == 2
+  expect param_shadowed_later(3) == 306
+  let g = _ -> f(0) + 1
+  let f = _ -> 40
+  expect g(0) == 41
+  if true {
+    let h = _ -> f(0)
+    let first = h(0)
+    let f = _ -> 50
+    expect (first, h(0)) == (40, 50)
+  }
+  let twice = y -> z -> later(y) + z
+  let later = x -> 7
+  expect twice(0)(1) == 8
+}
+
+test "each round of a loop has its own variables" {
+  var readers = []
+  for i in range(0, 3) {
+    var total = i
+    readers = readers.append(_ -> (i, total))
+    total = total * 10
+  }
+  expect readers.map(f -> f(0)) == [(0, 0), (1, 10), (2, 20)]
+  var i = 0
+  var more = []
+  while i < 3, max 3 {
+    let here = i
+    more = more.append(_ -> here * 100 + i)
+    i = i + 1
+  }
+  expect more.map(f -> f(0)) == [3, 103, 203]
+}
+
+test "lambdas outlive the block that made them" {
+  expect make_counter(4)(0) == 5
+  expect nest(100)(2)(3) == 126
+  expect [1, 2].map(x -> { if x == 1 { return 7 }
+    let y = x * 2
+    y
+  }) == [7, 4]
+  let outer = [1, 2].map(x -> [10, 20].map(y -> x * y))
+  expect outer == [[10, 20], [20, 40]]
+}
+
+test "a lambda that calls itself" {
+  var fact = n -> n
+  fact = n -> if n < 2 { 1 } else { n * fact(n - 1) }
+  expect fact(10) == 3628800
+}
+
+test "functions and methods as values" {
+  expect [3, 1, 2].fold(0, max) == 3
+  expect [1, 2].map(fib) == [1, 1]
+  let push = [1, 2].append
+  expect push(3) == [1, 2, 3]
+  expect push(4) == [1, 2, 4]
+  expect [[1], [1, 2]].map(xs -> xs.count) == [1, 2]
+}
+
+test "list methods" {
+  let xs = [3, 1, 2]
+  expect xs.sort() == [1, 2, 3]
+  expect xs.reverse() == [2, 1, 3]
+  expect xs.slice(1, 99) == [1, 2]
+  expect xs.slice(-5, 1) == [3]
+  expect xs.slice(2, 1) == []
+  expect xs.slice(9, 10) == []
+  expect xs.filter(x -> x > 1) == [3, 2]
+  expect xs.sum() == 6
+  expect xs.contains(2) && !xs.contains(5)
+  expect xs.any(x -> x == 1) && !xs.all(x -> x == 1)
+  expect [].any(x -> 1 / 0 == 1) == false
+  expect [].all(x -> 1 / 0 == 1) == true
+  expect ["a", "b", "c"].join(", ") == "a, b, c"
+  expect [].join(", ") == ""
+  expect [1].append(2).append(3).set(0, 9).drop_last() == [9, 2]
+  expect [].drop_last() == []
+  expect [1].append(2, why: 3) == [1, 2]
+  expect [1, 2] + [3] == [1, 2, 3]
+  expect "héy".chars() == ["h", "é", "y"]
+  expect range(3, 3) == []
+  expect range(-2, 2) == [-2, -1, 0, 1]
+}
+
+test "sorting" {
+  expect [(2, "b"), (1, "z"), (2, "a")].sort() == [(1, "z"), (2, "a"), (2, "b")]
+  expect [[1, 2], [1], []].sort() == [[], [1], [1, 2]]
+  expect [true, false].sort() == [false, true]
+  expect ["b", "B", "a", ""].sort() == ["", "B", "a", "b"]
+  let words = ["ccc", "a", "bb", "c", "aa", "b"]
+  expect words.sort_by(w -> w.count) == ["a", "c", "b", "bb", "aa", "ccc"]
+  let many = range(0, 1000).map(i -> i * 7919 % 1000)
+  expect many.sort() == range(0, 1000)
+  expect many.sort_by(n -> -n) == range(0, 1000).reverse()
+  expect range(0, 300).sort_by(n -> n % 3).slice(98, 103) == [294, 297, 1, 4, 7]
+  expect (range(50, 200) + range(0, 50) + range(200, 230)).sort() == range(0, 230)
+}
+
+test "a big list built in place" {
+  var xs = []
+  for i in range(0, 200000) { xs = xs.append(i) }
+  for i in range(0, 200000) { xs[i] = xs[i] + 1 }
+  expect xs.sum() == 20000100000
+}

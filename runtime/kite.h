@@ -17,9 +17,14 @@ typedef enum {
   K_INT,
   K_BOOL,
   K_BUILTIN,
+  K_MEMBER,  // the method of a call, in the slot after its receiver
   // Kinds from here on point to a counted object.
   K_STR,
+  K_LIST,
+  K_TUPLE,
   K_FN,
+  K_METHOD,
+  K_CELL,
 } KKind;
 
 // The head of every counted object. The link is used once the count has reached zero.
@@ -32,7 +37,11 @@ typedef struct KObj {
 } KObj;
 
 typedef struct KStr KStr;
+typedef struct KData KData;
 typedef struct KFn KFn;
+typedef struct KMethod KMethod;
+typedef struct KCell KCell;
+typedef struct KName KName;
 typedef struct KBuiltin KBuiltin;
 
 typedef struct V {
@@ -41,7 +50,11 @@ typedef struct V {
     int64_t i;
     KObj *obj;
     KStr *str;
+    KData *data;
     KFn *fn;
+    KMethod *method;
+    KCell *cell;
+    KName *name;
     const KBuiltin *builtin;
   };
 } V;
@@ -50,6 +63,19 @@ struct KStr {
   KObj head;
   int64_t size;
   const char *bytes;
+};
+
+// The items of a list or a tuple.
+struct KData {
+  KObj head;
+  int64_t count, capacity;
+  V *items;
+};
+
+// A variable that lambdas share with the block that declares it.
+struct KCell {
+  KObj head;
+  V value;
 };
 
 // `args` holds the arguments, which the function moves out. `captured` belongs to the closure.
@@ -64,9 +90,10 @@ struct KFn {
 };
 
 // A field, method or label name. Each program has one per spelling, so names compare by address.
-typedef struct KName {
+struct KName {
   const char *text;
-} KName;
+  int method;  // the runtime's number for a method with this name, filled in on first use
+};
 
 typedef struct KTest {
   KStr *name;
@@ -127,7 +154,25 @@ static inline void k_take(V *t, V *args, int n) {
   for (int i = 0; i < n; i++) t[i] = k_move(&args[i]);
 }
 
-extern const KBuiltin k_min, k_max, k_abs;
+extern const KBuiltin k_min, k_max, k_abs, k_range;
+
+// Cells. The compiled program only passes slots that hold one.
+V k_new_cell(void);
+static inline V *k_cell(V v) { return &v.cell->value; }
+// The variable in `cell`, or `otherwise` while its block hasn't declared it.
+static inline V k_first(V cell, V otherwise) {
+  return cell.cell->value.kind == K_EMPTY ? otherwise : cell.cell->value;
+}
+
+// Builds a value from `n` operands.
+void k_list(V *s, int n);
+void k_tuple(V *s, int n);
+void k_closure(V *s, KCode code, int params, int captures);
+
+// Pattern tests. They borrow their operand, and `k_at` borrows the item it returns.
+static inline bool k_is_tuple(V v, int n) { return v.kind == K_TUPLE && v.data->count == n; }
+static inline V k_at(V v, int i) { return v.data->items[i]; }
+_Noreturn void k_no_match(V v, const char *what, int line, int col);
 
 // Operators.
 typedef enum { K_EQ, K_NE, K_LT, K_GT, K_LE, K_GE, K_ADD, K_SUB, K_MUL, K_DIV, K_REM } KOp;
@@ -141,10 +186,21 @@ bool k_if(V v, int line, int col);
 int64_t k_cap(V *s, int line, int col);
 bool k_while(V condition, int64_t done, int64_t cap, int line, int col);
 
+// `for` loops over a list that stays in its slot. `k_next` copies item `i` if there is one.
+void k_for(V list, int line, int col);
+bool k_next(V list, int64_t i, V *item);
+
+// Indexing. `k_set_index` takes `n` indexes and then the value. `k_update` runs `x = x.name(...)`.
+void k_index(V *s, int line, int col);
+void k_set_index(V *variable, V *s, int n, int line, int col);
+void k_update(V *variable, KName *name, V *args, int argc, int line, int col);
+
 // Calls. The callee is in s[0], s[1] is for the runtime, and the arguments start at s[2].
 void k_call(V *s, int argc, int line, int col);
 // `labels` has one entry per argument, NULL for a positional one.
 void k_call_labeled(V *s, int argc, KName *const *labels, int line, int col);
+// Looks up a callee written as `value.name`.
+void k_member(V *s, KName *name, int line, int col);
 // Reads a field, as in `value.name`.
 void k_field(V *s, KName *name, int line, int col);
 

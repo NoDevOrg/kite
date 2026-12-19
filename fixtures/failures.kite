@@ -108,3 +108,172 @@ test "group 3" { expect double(3) == 0 }
 test "group 4" { expect yes() == false }
 test "group 5" { expect yes() == false }
 test "group 6" { forever(1) }
+
+// MARK: Lists and tuples
+
+fn pair() -> (Int, Int) { (1, 2) }
+fn long() -> List<String> { ["the first of several strings", "the second of several strings", "ok"] }
+
+test "diff of short lists" { expect [1, 2, 3] == [1, 3] }
+test "diff across lines" {
+  expect long() == ["the first of several strings", "ok", "the second of several strings"]
+}
+test "diff of nested lists" {
+  expect [long(), [], long()] == [long(), long()]
+}
+test "diff of a long tuple stays on one line" {
+  expect (long(), 1) == (long(), 2)
+}
+test "a bare value across lines" { expect [long(), [["é"]], [pair(), (3, "a")]] }
+test "width counts characters" {
+  expect ["ééééééééééééé", "ééééééééééééé", "ééééééééééééé", "ab"] == []
+}
+test "expect list comparison" { expect [1, 2] != [1, 2] }
+test "order lists with <" { expect [1] < [2] }
+test "add a list and an Int" { let x = [1] + 2 }
+test "subtract lists" { let x = [1] - [1] }
+
+test "index past the end" { let x = [1, 2, 3][5] }
+test "index below zero" { let x = [1, 2, 3][-1] }
+test "index with a String" { let x = [1]["a"] }
+test "index a String" { let x = "abc"[0] }
+test "index a tuple" { let x = (1, 2)[0] }
+test "index an Int" { let x = 5[0] }
+test "index evaluates its base first" { let x = (1 / 0)[1 % 0] }
+test "assign past the end" {
+  var xs = [1]
+  xs[1] = 2
+}
+test "assign past the end of an inner list" {
+  var g = [[1], [2, 3]]
+  g[1][2] = 4
+}
+test "assign an item of an Int" {
+  var g = [1]
+  g[0][0] = 4
+}
+test "assign with a String index" {
+  var xs = [1]
+  xs["a"] = 2
+}
+test "index assignment evaluates the value first" {
+  var xs = [1]
+  xs[9] = 1 / 0
+}
+
+test "let pattern" { let (a, b, c) = pair() }
+test "var pattern" { var (a, (b, c)) = pair() }
+test "for pattern" { for (a, b) in [(1, 2), (3, 4, 5)] { } }
+test "for over an Int" { for x in 5 {} }
+test "for over a String" { for x in "abc" {} }
+test "tuple field past the end" { let x = pair().2 }
+test "tuple field with a name" { let x = pair().size }
+test "tuple field too big for an Int" { let x = pair().99999999999999999999 }
+test "list field" { let x = [1].size }
+test "Int field with a number" { let x = 5.0 }
+
+// MARK: Lambdas and functions as values
+
+test "lambda with too many arguments" { (x -> x)(1, 2) }
+test "a lambda's value" { expect [x -> x, double] }
+test "a method's value" { expect [1].append }
+test "call a count" { [1].count() }
+test "a trap inside a lambda" { [1, 0].map(x -> 1 / x) }
+test "recursion through map" {
+  var f = x -> x
+  f = x -> [x].map(y -> f(y))
+  f(1)
+}
+
+// MARK: List methods
+
+test "unknown method" { [1].push(2) }
+test "method of another type" { [1].remove(2) }
+test "Int method" { 5.append(1) }
+test "tuple method" { pair().append(1) }
+test "function method" { double.map(1) }
+test "String method" { "a".append("b") }
+test "append takes one item" { [1].append() }
+test "append in place takes one item" {
+  var xs = [1]
+  xs = xs.append(1, 2)
+}
+test "append in place on an Int" {
+  var n = 1
+  n = n.append(1)
+}
+test "set takes an index and a value" { [1].set(0) }
+test "set needs an Int index" { [1].set("0", 1) }
+test "set past the end" { [1].set(1, 1) }
+test "set in place past the end" {
+  var xs = [1, 2]
+  xs = xs.set(-1, 1)
+}
+test "set in place evaluates its arguments first" {
+  var n = 5
+  n = n.set(1 / 0, 1)
+}
+test "drop_last takes nothing" { [1].drop_last(1) }
+test "remove in place on a list" {
+  var xs = [1, 2]
+  xs = xs.remove(1)
+}
+test "map takes one argument" { [1].map() }
+test "map takes no labels" { [1].map(f: double) }
+test "map needs a function" { [1].map(2) }
+test "map calls with one argument" { [1].map((a, b) -> a) }
+test "filter needs a Bool" { [1].filter(x -> x) }
+test "any needs a Bool" { [1].any(x -> "s") }
+test "all needs a Bool" { [1].all(double) }
+test "fold takes two arguments" { [1].fold(0) }
+test "fold calls with two arguments" { [1].fold(0, x -> x) }
+test "sum needs Ints" { [1, "a"].sum() }
+test "sum overflow" { [9223372036854775807, 1].sum() }
+test "sum takes nothing" { [1].sum(1) }
+test "reverse takes nothing" { [1].reverse(1) }
+test "enumerated takes nothing" { [1].enumerated(1) }
+test "slice takes two arguments" { [1].slice(1) }
+test "slice takes Ints" { [1].slice(0, "a") }
+test "contains takes one argument" { [1].contains() }
+test "join takes a separator" { ["a"].join(1) }
+test "join needs Strings" { ["a", 2].join("") }
+test "chars takes nothing" { "a".chars(1) }
+test "sort takes nothing" { [1].sort(x -> x) }
+test "sort an Int and a String" { [1, "a"].sort() }
+test "sort functions" { [double, double].sort() }
+test "sort nested values that don't compare" { [[1, 2], [1, "b"], [0, 0]].sort() }
+test "sort_by a key that doesn't compare" { [1, 2, 3].sort_by(x -> if x == 3 { "c" } else { x }) }
+test "sort meets the same first pair" {
+  [5, 4, 3, 7, 9, 8, "a", 1, 2, "b", 0].sort()
+}
+
+// Ints in a scrambled order with a String at each index in `marks`. Sorting long lists takes
+// runs and merges, so each list meets its first Int and String pair in a different place.
+fn mixed(count: Int, step: Int, marks: List<Int>) -> List<Int> {
+  range(0, count).map(i -> if marks.contains(i) { "s" } else { i * step % 101 })
+}
+test "sort 63 items" { mixed(63, 37, [62]).sort() }
+test "sort 64 items" { mixed(64, 37, [40]).sort() }
+test "sort 100 items" { mixed(100, 59, [99]).sort() }
+test "sort 200 items" { mixed(200, 13, [130]).sort() }
+test "sort 300 items that rise" { mixed(300, 1, [250]).sort() }
+test "sort 500 items with two marks" { mixed(500, 43, [499, 320]).sort() }
+test "sort two long runs" { (range(0, 150) + range(0, 90).map(i -> "s")).sort() }
+test "sort a long run and a longer one" { (range(0, 90) + range(0, 200).map(i -> "s")).sort() }
+test "sort four runs" {
+  (range(0, 300).map(i -> (i, 0)) + range(0, 80).map(i -> (i, 0)) + range(0, 40).map(i -> (i, 0)) + range(0, 90).map(i -> (i, "s"))).sort()
+}
+
+// MARK: range and limits
+
+test "range takes two arguments" { range(1) }
+test "range takes Ints" { range(0, "3") }
+test "range takes no labels" { range(0, 3, by: 2) }
+test "range too long" { range(5, 1000006) }
+test "range past Int" { range(-9223372036854775807, 9223372036854775807) }
+test "append past the limit" {
+  var xs = range(0, 1000000)
+  xs = xs.append(1)
+}
+test "a list joined past the limit" { let x = range(0, 600000) + range(0, 400001) }
+test "join past the limit" { range(0, 500001).map(i -> "a").join(",") }
