@@ -383,7 +383,8 @@ enum CheckSearch {
 fn check_missing(c: Checker, patterns: List<Pattern>) -> List<String> {
   var waiting = [ck_rows(patterns.map(p -> ck_column(p, ck_end)), 1, ck_start)]
   var missing = []
-  // This can take exponentially many rounds, as it can in Checker.swift. The cap is out of reach.
+  // This can take exponentially many rounds, as it can in Checker.swift, so no cap follows from the
+  // source. This one is days of work.
   while waiting.count > 0 && missing.count < 8, max 1000000000000 {
     let next = waiting[waiting.count - 1]
     waiting = waiting.drop_last()

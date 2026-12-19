@@ -2,6 +2,7 @@
 // `<driver> dump-ast <file>` and `<driver> check <file> [--json]` have the output and exit status of
 // the `kite` command. Build it with the C that `kite emit-program` prints for the joined parts, and
 // with runtime/kite.c, compiled with -DKITE_NO_MAIN.
+#define _POSIX_C_SOURCE 200809L  // for clock_gettime
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -48,8 +49,8 @@ static bool read_file(const char *path, KText *text) {
 }
 
 static double milliseconds(void) {
-  struct timespec now;
-  timespec_get(&now, TIME_UTC);
+  struct timespec now = {0};
+  clock_gettime(CLOCK_MONOTONIC, &now);
   return (double)now.tv_sec * 1e3 + (double)now.tv_nsec / 1e6;
 }
 
