@@ -13,6 +13,27 @@ Goal: the compiled `compiler/lexer.kite` prints the same bytes and exits with th
 
 UTF-8 repair in C against Swift, ownership across the trap target in `k_call_strings`, byte offsets and columns after escapes, and checks that can't fail.
 
+## Changes from review
+
+A different model, gpt-6.3-astra, reviewed the spec and plan against the source. This section wins over the tasks below.
+
+Accepted:
+
+- `calls.c` recurses too deep only in the plain build, and checks for leaks only around calls that return.
+- `k_call_strings` takes its own reference to the function. Without it the call frees a static object, which a prototype did. It sets the trap target before anything can trap, clears it at the end, copies the result before it lets go of the value, and ends the apps on every path.
+- `KText.bytes` is a plain `char *`, so a caller can free it without a cast.
+- The size limit applies to every value the lexer makes, not only to the source and the dump. Each way to reach it has a case.
+- Three bytes can't finish a character of four, so the passing fixture adds sequences of four bytes after each class of first byte, and exact results for the boundaries.
+- The error cases pin the whole output. The file group needs one `eof` token per file. The interpreter group pins its number of tests.
+- `tools/lexcheck.py` finds the files itself, with `git -c safe.directory=<root> ls-files -z`, because a shell can hide a failing `git`. The script works in a container whose checkout belongs to another user.
+- The runtime changed, so `tools/randomcheck.py` runs by hand with more seeds.
+- `examples/language.kite` gets new lines in an existing test, so no count changes.
+- The pinned dump comes with task 3.
+
+Declined:
+
+- Dropping the bare String return from `k_call_strings`. The task asks for a function that returns a String. The fixture has one.
+
 ## Tasks
 
 ### 1. Byte access

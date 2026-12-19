@@ -44,14 +44,14 @@ One line per token, the end of the file included:
 - `line` and `col` count from 1. `col` counts bytes.
 - `start` and `end` are byte offsets. The parser slices the source with them.
 - `kind` is `ident`, `type`, `int`, `string`, `symbol` or `eof`. Keywords are `ident`, because the parser tells them apart.
-- `text` runs to the end of the line. Bytes 32 to 126 print as they are, except the backslash. A backslash and every other byte print as `\x` and two lowercase hex digits. So the dump is ASCII, and no token text can look like the start of another line.
+- One space separates the fields, also before an empty text. Every line ends with a newline, the last one too. `text` runs to the end of the line. Bytes 32 to 126 print as they are, except the backslash. A backslash and every other byte print as `\x` and two lowercase hex digits. So the dump is ASCII, and no token text can look like the start of another line.
 - The text of a string token is its value, after escapes and after invalid UTF-8 is repaired. The text of `eof` is `end of file`, as in the Swift token.
 
-These are all the fields of the Swift `Token`.
+These are all the fields of the Swift `Token`. The parser also reads the source itself, for the text and the indentation of an `expect`, so a parser needs the source next to the tokens.
 
 ## Errors
 
-The lexer stops at the first error, so the output is one error line and no tokens.
+The lexer stops at the first error, so the output is one error and no tokens.
 
 | Message | Place | When |
 |---|---|---|
@@ -66,7 +66,7 @@ The lexer stops at the first error, so the output is one error line and no token
 ## Calling a compiled function from C
 
 ```c
-typedef struct { const char *bytes; size_t size; } KText;
+typedef struct { char *bytes; size_t size; } KText;
 typedef enum { K_RETURNED, K_RETURNED_ERR, K_TRAPPED } KStatus;
 KStatus k_call_strings(KFn *function, const KText *arguments, int count, KText *result);
 ```
@@ -74,16 +74,18 @@ KStatus k_call_strings(KFn *function, const KText *arguments, int count, KText *
 - It copies the arguments into Strings and calls the function on a thread with the 1 GB stack that tests get.
 - A String or an `ok` of a String is `K_RETURNED`. An `err` of a String is `K_RETURNED_ERR`.
 - A trap is `K_TRAPPED`. The result is then the message, with the place in the Kite source in front. Any other return value is reported the same way.
-- The caller frees `result->bytes`. One call runs at a time, and a later call works after a trap.
+- A message about the call itself, such as a wrong number of arguments or a wrong return type, has no place in the source and prints without one.
+- If the function starts an app, nothing checks its effects or failed updates. Those checks belong to tests. The app is freed when the call ends.
+- The caller frees `result->bytes`. One call runs at a time, and a later call works after a trap. What a trapped call held stays in memory, as it does after a failed test.
 
 The driver `compiler/main.c` prints both kinds of result to stdout and exits with 0 or 1. It prints a trap to stderr and exits with 3.
 
 ## Conventions for the rest of the compiler
 
 1. **Files.** Sources are in `compiler/`, one file per part: `lexer.kite`, `parser.kite`, `checker.kite`, `emitter.kite`. A build concatenates them in that order. A part uses only names from itself and the parts before it, so every prefix of the list is a program too.
-2. **Enum cases.** Case names are global and no variable, parameter or function may use one. Every case in `compiler/` has a prefix, and the prefixes belong to one part each: `tok_` for the lexer, `ex_`, `st_` and `pat_` for the parser, `ck_` for the checker and `em_` for the emitter.
+2. **Enum cases.** Case names are global and no variable, parameter or function may use one. A bare name in a pattern turns into a case as soon as some part declares a case with that name. Every case in `compiler/` has a prefix, and the prefixes belong to one part each: `tok_` for the lexer, `ex_`, `st_` and `pat_` for the parser, `ck_` for the checker and `em_` for the emitter.
 3. **Functions.** Each part prefixes its functions: `lex_`, `parse_`, `check_` and `emit_`. The exceptions are the entry points `lex`, `parse`, `check` and `emit`, the dumps `dump_tokens`, `dump_tree` and `dump_diagnostics`, and the shared `source_error_line`.
-4. **Other names.** Variables, parameters and fields never start with a case prefix. Types have no prefix, and a part may not declare a type that an earlier part has.
+4. **Other names.** Variables, parameters, fields, lambda parameters, loop variables and names bound in patterns never start with a case prefix. Types have no prefix. A part may not declare a type that an earlier part or the prelude has (`Result`, `Option`, `HttpError`). `kite check` on the concatenated files reports every clash.
 5. **Shared types.** `lexer.kite` declares `Token`, `TokenKind` and `SourceError { message, line, col }`. Later parts return `err(SourceError { ... })` for their errors.
 6. **Dumps.** Each part has `fn dump_...(path: String, source: String) -> Result<String, String>`, and the Swift CLI has a command that prints the same bytes. One line per item, ASCII only, with the text escape above.
 7. **Caps.** Every `while` moves a byte offset or an index forward by at least one each time round, so its cap is the number of bytes or items it walks over. A loop whose progress isn't obvious states its measure in a comment.
@@ -91,19 +93,19 @@ The driver `compiler/main.c` prints both kinds of result to stdout and exits wit
 
 ## Where the two lexers differ
 
-- A List or String holds at most 1,000,000 items. A source over 1,000,000 bytes, or one whose dump is longer than that, traps in the compiled lexer. The Swift lexer has no such limit. The driver reports the trap and exits with 3.
+A List or String holds at most 1,000,000 items, and every value the Kite lexer makes has to fit. It traps on a source over 1,000,000 bytes, on a dump longer than that, and on a string token that grows past it when invalid bytes become U+FFFD. The Swift lexer has no such limit. The driver reports the trap and exits with 3.
 
 ## Checks
 
 `bootstrap-check.sh` runs from `check.sh`. It builds the compiled lexer with `-Wall -Wextra -Werror`, and again with the address and undefined behavior sanitizers. `tools/lexcheck.py` compares it with `kite dump-tokens` on stdout, stderr and exit status.
 
-- **Files.** Every `.kite` file that git tracks. The script pins their number.
+- **Files.** Every `.kite` file that git tracks. The script pins their number, and each has to lex to one `eof` token on the last line.
 - **Errors.** Each of the three errors, in every way the lexer can reach it. The tool checks the message too, so two lexers that are wrong in the same way don't pass.
-- **Edges.** All 256 bytes alone, after a token, in a string, after a backslash and in a comment. An empty file, no newline at the end, carriage returns, tabs, NUL bytes, non-ASCII text, invalid UTF-8 in strings, long tokens and deep brackets. A file that can't be read. A file over the limit, which has to trap.
+- **Edges.** All 256 bytes alone, after a token, in a string, after a backslash and in a comment. An empty file, no newline at the end, carriage returns, tabs, NUL bytes, non-ASCII text, invalid UTF-8 in strings, long tokens and deep brackets. A file that can't be read. Sources at the limit and one byte over it, a dump over it and a repaired string over it. The last three have to trap.
 - **Random edits.** Byte edits to the repository's files from a fixed seed, with the sanitized build.
 - **The interpreter.** It runs `dump_tokens` on the text of every tracked file under its default budgets, and the result has to be the Swift dump.
 - **The lexer's own tests** pass in the interpreter and as a compiled program, with the same report.
-- **Calls from C.** `fixtures/calls.c` calls functions in `fixtures/calls.kite` that return, fail, trap, return the wrong type and recurse too deep.
+- **Calls from C.** `fixtures/calls.c` calls functions in `fixtures/calls.kite` that return, fail, trap, return the wrong type and take another number of arguments. Each failure is followed by a call that works. It also recurses too deep, in the plain build only. The address sanitizer can't follow a `longjmp` out of 100,000 calls.
 
 `program-check.sh` covers the two members in `fixtures/programs.kite` and `fixtures/failures.kite`.
 
