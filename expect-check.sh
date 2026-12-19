@@ -2,6 +2,8 @@
 # What `expect` accepts, what a failure says, and when the source file is written.
 set -euo pipefail
 cd "$(dirname "$0")"
+# Put the tools pinned in mise.toml on PATH. The script changes directory later.
+eval "$(mise env -s bash)"
 kite="$PWD/.build/release/kite"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

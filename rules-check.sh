@@ -2,6 +2,8 @@
 # Compiles examples/rules.kite and calls it from Swift (native) and Node (Wasm).
 set -euo pipefail
 cd "$(dirname "$0")"
+# Put the tools pinned in mise.toml on PATH. The script changes directory later.
+eval "$(mise env -s bash)"
 kite="$PWD/.build/release/kite"
 source="$PWD/examples/rules.kite"
 work=$(mktemp -d)
@@ -36,7 +38,7 @@ SWIFT
 clang -O2 -Wall -Wextra -Werror -include rules.h -c rules.c
 swiftc -import-objc-header rules.h rules.swift main.swift rules.o -o native
 ./native
-mise exec zig@0.15.2 -- zig cc -target wasm32-freestanding -Oz -s -nostdlib -Wl,--no-entry \
+zig cc -target wasm32-freestanding -Oz -s -nostdlib -Wl,--no-entry \
   -Wl,--export=__heap_base -Wl,--export=kite_room_left \
   -Wl,--export=kiter_0_summary -Wl,--export=kiter_1_summary -Wl,--export=kiter_2_summary \
   -Wl,--export=kiter_0_checkout_button -Wl,--export=kiter_1_checkout_button rules.c -o rules.wasm

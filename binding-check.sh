@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
+# Put the tools pinned in mise.toml on PATH. The script changes directory later.
+eval "$(mise env -s bash)"
 kite="$PWD/.build/release/kite"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -94,7 +96,7 @@ export function check(wasm: WebAssembly.Exports) {
 }
 TS
 npm exec --yes --package=typescript@6.0.3 -- tsc --strict --target es2022 --module esnext --moduleResolution bundler --noEmit caller.ts
-mise exec zig@0.15.2 -- zig cc -target wasm32-freestanding -nostdlib -Wl,--no-entry \
+zig cc -target wasm32-freestanding -nostdlib -Wl,--no-entry \
   -Wl,--export=kiter_0_unpack -Wl,--export=kiter_1_unpack -Wl,--export=kiter_2_unpack -Wl,--export=kite_read \
   -Wl,--export=kite_selectItem -Wl,--export=kite_probe -Wl,--export=kite_switch -Wl,--export=kite_number -Wl,--export=kite_flag api.c -o api.wasm
 cat > test.mjs <<'JS'
