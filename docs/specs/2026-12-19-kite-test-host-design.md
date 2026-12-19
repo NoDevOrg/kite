@@ -230,7 +230,7 @@ The interpreter was 1.7 to 4 times as slow as Swift's before this change, so not
 
 ## CI
 
-The new parts are `host`, `host-sanitized`, `record-sanitized-1` and `record-sanitized-2`. The comparison of whole files has 14 sets of flags and not 11, so it is in four parts and not three. Linux has 16 jobs for the compiler in Kite, and macOS has five for everything.
+The new parts are `host`, `host-sanitized`, `record-sanitized-1` and `record-sanitized-2`. The comparison of whole files has 14 sets of flags and not 11, so it is in four parts and not three. Linux has 16 jobs for the compiler in Kite, and macOS has five. With the programs and the seed that makes 26 jobs.
 
 GitHub started no job for pull request 13 at commit `0ec6b7d`, because of the billing of the account. So there are no times from its machines, and nothing here ran on macOS. These Linux jobs ran in the same containers on Linux arm64, as root, from a clean clone:
 
