@@ -6,7 +6,7 @@ swift build -c release
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 
-# A bare expectation records its own answer and passes. Never run on the originals.
+# Run on copies, and fail if a run wrote to one.
 check() {
   local file="$1.kite" count="$2"
   cp "examples/$file" "$scratch/$file"
@@ -21,10 +21,11 @@ check() {
 
 check algorithms 9
 check effects 5
-check language 8
+check language 9
 check rules 3
 check todos 3
 
+./expect-check.sh
 ./compiler-check.sh
 ./binding-check.sh
 ./arithmetic-check.sh

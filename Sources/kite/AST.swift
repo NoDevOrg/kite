@@ -61,6 +61,9 @@ enum Stmt {
 struct Expect {
   let actual: Expr
   let expected: Expr?
+  /// True when the expression is a comparison or a logical operation other than `==`.
+  /// The test then needs it to be true, and nothing is ever written for it.
+  let asserts: Bool
   /// The actual expression as written, for failure messages.
   let source: String
   /// Byte offset just past the actual expression, where a new snapshot is inserted.

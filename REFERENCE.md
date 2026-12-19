@@ -6,6 +6,7 @@ Kite is a small language for app logic. A program is one `.kite` file of `type`,
 ./kite check file.kite             # names, patterns, scopes; no tests run
 ./kite test file.kite              # check, then run every test
     --quiet                        # print failures only
+    --record                       # write missing and wrong expected values into the file
     --max-failures N               # show N failures in full, then group the rest (default 20)
     --json                         # every result as JSON, for tools
 ```
@@ -153,8 +154,8 @@ test "parse_age rejects words" {
 ```
 
 - `expect a == b` fails the test with a diff when `a != b`. The first failing `expect` stops its test.
-- `expect` splits at its top-level `==`, so wrap `&&`, `||` and `!=` in parentheses: `expect (a && b) == true`, `expect (a != b) == true`.
-- `expect a` with no `== b` is a snapshot: the first run writes the current value of `a` into the file after `==`.
+- `expect a < b`, `expect a != b`, `expect a && b`, `expect a || b` and `expect !a` fail the test when the expression is false. A failed comparison prints both sides.
+- `expect a` with no operator has nothing to compare with, so it fails and prints the value of `a`. Write the `== b` yourself. `kite test --record` instead writes each missing value into the file, and replaces each wrong one, so read the diff before you keep it.
 - A trap fails only its own test, and the rest still run. Past `--max-failures`, failures are grouped by the function an `expect` called or the place a trap fired.
 
 ## App cores (not needed for algorithms)

@@ -63,7 +63,7 @@ mise install zig@0.15.2
 ./check.sh
 ```
 
-`check.sh` tests each example on a temporary copy. A bare `expect value` with no `==` writes the current value into the source file, even without `--record`, and CI rejects those writes. Update the counts in [check.sh](check.sh) when you add tests to an example.
+`check.sh` tests each example on a temporary copy and fails if a run changed the copy. Only `kite test --record` writes to a source file. Update the counts in [check.sh](check.sh) when you add tests to an example.
 
 ## Write Kite
 

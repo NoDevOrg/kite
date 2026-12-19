@@ -180,3 +180,10 @@ test "a runaway update runs out of steps and is rolled back" {
   app.expect_failure("ran out of steps")
   expect app.state == Counter { values: [7] }
 }
+
+test "expect asserts comparisons and logical operations" {
+  let xs = [1, 2, 3]
+  expect xs.count > 2
+  expect xs.count != 0 && xs[0] < xs[2]
+  expect !xs.contains(9) || xs.count == 0
+}
