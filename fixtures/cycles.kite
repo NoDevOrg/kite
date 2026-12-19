@@ -1,0 +1,15 @@
+// These tests pass. They are apart from programs.kite because a lambda that reaches itself is
+// never freed, which the leak check would report.
+
+test "a lambda that calls itself" {
+  var fact = n -> n
+  fact = n -> if n < 2 { 1 } else { n * fact(n - 1) }
+  expect fact(10) == 3628800
+}
+
+test "two lambdas that call each other" {
+  var odd = n -> false
+  let even = n -> if n == 0 { true } else { odd(n - 1) }
+  odd = n -> if n == 0 { false } else { even(n - 1) }
+  expect even(10) && odd(7) && !even(7)
+}

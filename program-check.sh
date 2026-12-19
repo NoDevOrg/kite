@@ -28,6 +28,7 @@ build() {
   "$kite" emit-program "$1.kite" > "$1.c"
   clang "${cflags[@]}" -O2 "$1.c" "$root/runtime/kite.c" -o "$1"
 }
+passing=(programs cycles algorithms rules)
 tests() { grep -c '^test ' "$1.kite"; }
 
 # Drops the timing, the only part of a report that may differ.
@@ -52,7 +53,7 @@ counts() {
     "$1--json.actual" >/dev/null || fail "$1 should have $2 passed and $3 failed"
 }
 
-for name in failures limits programs algorithms rules; do start build "$name"; done
+for name in failures limits "${passing[@]}"; do start build "$name"; done
 join
 
 for flags in "--json" "" "--quiet" "--max-failures 0" "--max-failures 3" "--max-failures 1000"; do
@@ -61,16 +62,44 @@ done
 join
 # The interpreter needs a bigger budget than its default to reach these limits.
 INTERPRETER="--max-memory 8000 --max-steps 100000000" start same limits --json
-for name in programs algorithms rules; do
+for name in "${passing[@]}"; do
   start same "$name" --json
   start same "$name" ""
 done
 join
 counts failures 0 "$(tests failures)"
 counts limits 0 "$(tests limits)"
-for name in programs algorithms rules; do counts "$name" "$(tests "$name")" 0; done
+for name in "${passing[@]}"; do counts "$name" "$(tests "$name")" 0; done
 echo "program-check: $(($(tests failures) + $(tests limits))) failing tests report the same messages and places"
-echo "program-check: $(tests programs) fixture tests, $(tests algorithms) of algorithms.kite and $(tests rules) of rules.kite pass in both"
+echo "program-check: $(($(tests programs) + $(tests cycles))) fixture tests, $(tests algorithms) of algorithms.kite and $(tests rules) of rules.kite pass in both"
+
+# The generated cases, through both. algocheck.py prints how many passed.
+mkdir interpreted compiled
+start env ALGO_RUNNER=interpreter python3 "$root/tools/algocheck.py" interpreted/cases.kite 20 42
+start env ALGO_RUNNER=compiled python3 "$root/tools/algocheck.py" compiled/cases.kite 20 42
+join
+echo "program-check: algocheck.py passes through the interpreter and through the compiled program"
+
+# sanitized <name> <leaks>: the same report under the address and undefined behavior sanitizers.
+sanitized() {
+  clang "${cflags[@]}" -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all \
+    "$1.c" "$root/runtime/kite.c" -o "$1.sanitized" 2> "$1.link.err" || { cat "$1.link.err" >&2; return 1; }
+  ASAN_OPTIONS="detect_leaks=$2" "./$1.sanitized" --json > "$1.sanitized.actual" 2> "$1.sanitized.err" || true
+  if [ -s "$1.sanitized.err" ] || ! diff <(untimed "$1--json.actual") <(untimed "$1.sanitized.actual"); then
+    head -40 "$1.sanitized.err" >&2
+    fail "$1 fails under the sanitizers"
+  fi
+}
+leaks=1
+if [ "$(uname)" = Darwin ]; then
+  leaks=0
+  echo "program-check: skipped leak detection, which Apple's clang doesn't support"
+fi
+for name in algorithms programs rules; do start sanitized "$name" "$leaks"; done
+# A trap leaves what its test held, and a lambda that reaches itself is never freed.
+for name in failures cycles; do start sanitized "$name" 0; done
+join
+echo "program-check: the sanitizers found nothing in algorithms, programs, rules, failures and cycles (leaks=$leaks)"
 
 # refuses <place> <message> <source>: emit-program fails with the message and prints no C. An
 # empty place matches any.

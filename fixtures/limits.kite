@@ -1,5 +1,16 @@
-// Both tests fail at the item limit. The interpreter needs more than its default memory to get
-// there, so program-check.sh raises its budgets for this file.
+// Every test in this file fails at a limit. They are apart from failures.kite for two reasons.
+// The interpreter needs more than its default memory to fill a dict, so program-check.sh raises
+// its budgets for this file. And the address sanitizer can't follow a trap out of 100,000 calls.
+
+fn forever(n: Int) -> Int { forever(n + 1) }
+
+test "recursion that never ends" { expect forever(0) == 0 }
+test "recursion after a trap starts from zero" { expect forever(0) == 0 }
+test "recursion through map" {
+  var f = x -> x
+  f = x -> [x].map(y -> f(y))
+  f(1)
+}
 
 test "a dict past the limit" {
   var d = dict()

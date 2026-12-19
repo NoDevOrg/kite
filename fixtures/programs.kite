@@ -283,12 +283,6 @@ test "lambdas outlive the block that made them" {
   expect outer == [[10, 20], [20, 40]]
 }
 
-test "a lambda that calls itself" {
-  var fact = n -> n
-  fact = n -> if n < 2 { 1 } else { n * fact(n - 1) }
-  expect fact(10) == 3628800
-}
-
 test "functions and methods as values" {
   expect [3, 1, 2].fold(0, max) == 3
   expect [1, 2].map(fib) == [1, 1]

@@ -4,7 +4,6 @@
 // MARK: expect
 
 fn double(n: Int) -> Int { n * 2 }
-fn forever(n: Int) -> Int { forever(n + 1) }
 fn yes() -> Bool { true }
 
 test "expect equal" { expect double(2) == 5 }
@@ -75,8 +74,6 @@ test "while evaluates its cap before its condition" { while 1 / 0 == 1, max 5 % 
 
 // MARK: Calls
 
-test "recursion that never ends" { expect forever(0) == 0 }
-test "recursion after a trap starts from zero" { expect forever(0) == 0 }
 test "too few arguments" { double() }
 test "too many arguments" { double(1, 2) }
 test "labeled arguments" { double(n: 1) }
@@ -107,7 +104,7 @@ test "group 2" { expect double(2) == 0 }
 test "group 3" { expect double(3) == 0 }
 test "group 4" { expect yes() == false }
 test "group 5" { expect yes() == false }
-test "group 6" { forever(1) }
+test "group 6" { [1, 0].map(double).map(x -> 1 / x) }
 
 // MARK: Lists and tuples
 
@@ -179,11 +176,6 @@ test "a lambda's value" { expect [x -> x, double] }
 test "a method's value" { expect [1].append }
 test "call a count" { [1].count() }
 test "a trap inside a lambda" { [1, 0].map(x -> 1 / x) }
-test "recursion through map" {
-  var f = x -> x
-  f = x -> [x].map(y -> f(y))
-  f(1)
-}
 
 // MARK: List methods
 
