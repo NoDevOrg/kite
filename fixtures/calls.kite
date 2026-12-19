@@ -30,6 +30,7 @@ fn run_app_and_trap(action: String) -> String {
   app.send(action)
   [app.state][1]
 }
+fn twice(text: String) -> String { text + text }
 
 test "the functions work from Kite too" {
   expect greet("ada") == "hello ada"

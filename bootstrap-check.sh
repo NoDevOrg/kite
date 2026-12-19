@@ -67,11 +67,11 @@ called() {
     fail "$* should make $count calls and exit 0, but exited $status"
   fi
 }
-called 43 ./calls --deep
+called 48 ./calls --deep
 called 7 env ASAN_OPTIONS="detect_leaks=$leaks" ./calls.sanitized
 # A trap leaves what its call held in memory.
-called 27 env ASAN_OPTIONS=detect_leaks=0 ./calls.sanitized --traps
-echo "bootstrap-check: 43 calls from C return, fail or trap as they should, also with the sanitizers"
+called 32 env ASAN_OPTIONS=detect_leaks=0 ./calls.sanitized --traps
+echo "bootstrap-check: 48 calls from C return, fail or trap as they should, also with the sanitizers"
 
 # The compiler's own tests, in the interpreter and compiled.
 tests=11
