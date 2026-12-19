@@ -113,7 +113,7 @@ final class Interpreter {
     "at", "set", "slice", "reverse", "fold", "sort", "sort_by", "contains", "join",
     "chars", "lower", "is_alnum", "to_int", "to_string", "get", "has", "remove", "keys", "values",
     "enumerated", "entries", "or", "or_err", "first", "last", "drop_last", "any", "all", "sum",
-    "add", "items",
+    "add", "items", "bytes", "decode_utf8",
   ]
   /// Methods that never call user code, so `x = x.method(...)` can update `x` in place.
   private static let inPlaceMethods: Set<String> = ["append", "set", "drop_last", "remove", "add"]
@@ -965,6 +965,21 @@ final class Interpreter {
       try checkSize(strings.reduce(0) { $0 + $1.utf8.count } + separator.utf8.count * strings.count, "this String", loc)
       return .string(strings.joined(separator: separator))
 
+    case (.list(let items), "decode_utf8"):
+      try none()
+      try allocated(items.count, loc)
+      let bytes = try items.map { item -> UInt8 in
+        guard case .int(let n) = item, let byte = UInt8(exactly: n) else {
+          throw KiteError(
+            message: "decode_utf8 needs a list of bytes, Ints from 0 to 255, found \(render(item))", loc: loc)
+        }
+        return byte
+      }
+      // Each invalid part becomes U+FFFD. `decode_utf8` in runtime/kite.c does the same.
+      let text = String(decoding: bytes, as: UTF8.self)
+      try checkSize(text.utf8.count, "this String", loc)
+      return .string(text)
+
     case (.variant(let tag, let payload), "or"):
       let fallback = try one()
       switch (tag, payload.count) {
@@ -984,6 +999,11 @@ final class Interpreter {
       try none()
       try allocated(s.utf8.count, loc)
       return .list(s.map { .string(String($0)) })
+    case (.string(let s), "bytes"):
+      try none()
+      try checkSize(s.utf8.count, "this list", loc)
+      try allocated(s.utf8.count, loc)
+      return .list(s.utf8.map { .int(Int($0)) })
     case (.string(let s), "slice"):
       let chars = Array(s)
       return .string(String(chars[try bounds(chars.count)]))

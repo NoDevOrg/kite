@@ -158,6 +158,9 @@ class Generator:
                 lambda s, d: f"({e(STR, s, d)}).slice({e(INT, s, d)}, {e(INT, s, d)})",
                 lambda s, d: f"({e(STR, s, d)}).lower()",
                 lambda s, d: f"({e(PAIR, s, d)}).1",
+                # Bytes that print, then control bytes below a carriage return and, for a trap, negative Ints.
+                lambda s, d: f"({e(INTS, s, d)}).map({(a := self.fresh())} -> 32 + abs({a} % 95)).decode_utf8()",
+                lambda s, d: f"({e(INTS, s, d)}).map({(a := self.fresh())} -> {a} % 13).decode_utf8()",
             ]
         if t == INTS:
             return [
@@ -169,6 +172,7 @@ class Generator:
                 lambda s, d: self.indexed(s, d, lambda xs, i: f"{xs}.set({i}, {e(INT, s, d)})"),
                 lambda s, d: f"({e(INTS, s, d)}).slice({e(INT, s, d)}, {e(INT, s, d)})",
                 lambda s, d: f"({e(INTS, s, d)} + {self.literal(INTS)})",
+                lambda s, d: f"({e(STR, s, d)}).bytes()",
                 lambda s, d: f"range(0, min(6, {e(INT, s, d)}))",
                 lambda s, d: f"({e(INTS, s, d)}).fold(set(), ({(a := self.fresh())}, {(b := self.fresh())}) -> {a}.add({b})).items()",
             ]

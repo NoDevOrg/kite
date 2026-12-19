@@ -235,6 +235,16 @@ test "contains takes one argument" { [1].contains() }
 test "join takes a separator" { ["a"].join(1) }
 test "join needs Strings" { ["a", 2].join("") }
 test "chars takes nothing" { "a".chars(1) }
+test "bytes takes nothing" { "a".bytes(1) }
+test "bytes of a list" { [1].bytes() }
+test "decode_utf8 takes nothing" { [1].decode_utf8(1) }
+test "decode_utf8 of a String" { "a".decode_utf8() }
+test "decode_utf8 past a byte" { [97, 256, "a"].decode_utf8() }
+test "decode_utf8 below a byte" { [0 - 1].decode_utf8() }
+test "decode_utf8 of a String in a list" { [97, "a"].decode_utf8() }
+test "decode_utf8 prints what it made" { expect [97, 195, 169, 255, 13, 10, 34, 0, 98].decode_utf8() }
+test "decode_utf8 past the limit" { range(0, 333334).map(i -> 255).decode_utf8() }
+test "decode_utf8 at the limit" { expect range(0, 1000000).map(i -> 97).decode_utf8().bytes().count }
 test "sort takes nothing" { [1].sort(x -> x) }
 test "sort an Int and a String" { [1, "a"].sort() }
 test "sort functions" { [double, double].sort() }

@@ -822,7 +822,8 @@ const KBuiltin k_dict = {"dict", run_dict}, k_empty_set = {"set", run_set};
   X(with) X(then) X(map) X(filter) X(send) X(expect_effect) X(respond) X(expect_failure) \
   X(at) X(slice) X(reverse) X(fold) X(sort) X(sort_by) X(contains) X(join) \
   X(chars) X(lower) X(is_alnum) X(to_int) X(to_string) X(get) X(has) X(keys) X(values) \
-  X(enumerated) X(entries) X(or) X(or_err) X(first) X(last) X(any) X(all) X(sum) X(items)
+  X(enumerated) X(entries) X(or) X(or_err) X(first) X(last) X(any) X(all) X(sum) X(items) \
+  X(bytes) X(decode_utf8)
 
 #define ID(name) M_##name,
 typedef enum { M_unresolved, METHODS(ID) M_unknown } Method;
@@ -1140,6 +1141,52 @@ static V join(KData *list, const Call *c) {
   return joined;
 }
 
+// How many bytes of `bytes` form one valid character at its start. If none do, returns 0 and sets
+// `bad` to the size of the part that one U+FFFD stands for: the longest start of a character that
+// isn't finished, or a single byte.
+static int character_size(const unsigned char *bytes, size_t size, int *bad) {
+  unsigned char first = bytes[0], low = 0x80, high = 0xBF;
+  int length = first < 0x80 ? 1 : first < 0xC2 ? 0 : first < 0xE0 ? 2 : first < 0xF0 ? 3 : first < 0xF5 ? 4 : 0;
+  // The second byte has a smaller range after these, which rules out overlong forms, surrogates
+  // and anything past U+10FFFF.
+  if (first == 0xE0) low = 0xA0;
+  if (first == 0xED) high = 0x9F;
+  if (first == 0xF0) low = 0x90;
+  if (first == 0xF4) high = 0x8F;
+  int i = 1;
+  for (; i < length; i++) {
+    if ((size_t)i >= size || bytes[i] < low || bytes[i] > high) break;
+    low = 0x80, high = 0xBF;
+  }
+  *bad = i;
+  return i == length ? length : 0;
+}
+
+static V decode_utf8(const KData *list, const Call *c) {
+  need_args(c, 0);
+  size_t size = (size_t)list->count;
+  unsigned char *bytes = allocate(size);
+  for (size_t i = 0; i < size; i++) {
+    V item = list->items[i];
+    if (item.kind != K_INT || item.i < 0 || item.i > 255) {
+      trap(c->line, c->col, "decode_utf8 needs a list of bytes, Ints from 0 to 255, found %v", item);
+    }
+    bytes[i] = (unsigned char)item.i;
+  }
+  Buffer out = {0};
+  for (size_t i = 0; i < size;) {
+    int bad, length = character_size(bytes + i, size - i, &bad);
+    if (length) add_bytes(&out, (const char *)bytes + i, (size_t)length);
+    else add_text(&out, "\xEF\xBF\xBD");
+    i += (size_t)(length ? length : bad);
+  }
+  free(bytes);
+  check_size((int64_t)out.size, "this String", c->line, c->col);
+  V text = string_of(out.bytes, out.size);
+  free(out.bytes);
+  return text;
+}
+
 static V sum(const KData *list, const Call *c) {
   need_args(c, 0);
   int64_t total = 0;
@@ -1235,6 +1282,7 @@ static V list_method(V receiver, Method m, const Call *c) {
     }
     return k_bool(false);
   case M_join: return join(list, c);
+  case M_decode_utf8: return decode_utf8(list, c);
   default: no_method(receiver, c);
   }
 }
@@ -1258,6 +1306,13 @@ static V string_method(V receiver, Method m, const Call *c) {
       for (end = i + 1; end < s->size && !starts_character(s->bytes[end]);) end++;
       push(out, string_of(s->bytes + i, (size_t)(end - i)));
     }
+    return data_value(out);
+  }
+  case M_bytes: {
+    need_args(c, 0);
+    check_size(s->size, "this list", c->line, c->col);
+    KData *out = new_data(K_LIST, s->size);
+    for (int64_t i = 0; i < s->size; i++) push(out, k_int((unsigned char)s->bytes[i]));
     return data_value(out);
   }
   case M_slice: {
