@@ -1,0 +1,1000 @@
+// Kite's emitter, written in Kite. Sources/kite/ProgramCompiler.swift is the reference.
+// ./bootstrap-check.sh requires `dump_program` to give the bytes that `kite emit-program` prints. This
+// file continues checker.kite, and completes the compiler.
+//
+// The output is C for runtime/kite.c. It only orders runtime calls and assigns slots. What an operation
+// does, and every message, belongs to the runtime. Names and string constants are numbered in the order
+// in which the walk first meets them, so that order shows in the output.
+//
+// The tree can be deeper than calls can nest, so nothing here calls itself. `emit_functions` keeps what
+// it still has to do in a list, the next one last, and holds all the state, because a list changes in
+// place only while one variable holds it. The other functions return text or more to do.
+
+// Part of a line. A name or a string gets its constant when the line is written.
+enum EmitPart { em_text(String), em_name(String), em_string(String) }
+
+// What is still to do. A number `d` is a slot: the code for an expression leaves its value in slot `d`,
+// and may use the ones above it. Some steps leave the first free slot in `free`, for the next one.
+enum EmitOp {
+  // A line of code, at the current indentation.
+  em_line(String)
+  em_parts(List<EmitPart>)
+  // Gives a string its constant now.
+  em_register(String)
+  em_indent
+  em_dedent
+  // A top-level function or a test: the C name, the parameters and the body.
+  em_declaration(String, List<String>, List<Stmt>)
+  // A C function. The last part is the slot for the closure, if it's a lambda.
+  em_function(String, List<String>, Expr, Int)
+  em_function_end
+  em_expr(Expr, Int)
+  // The first free slot, and a slot that counts as used though nothing is written to it.
+  em_free(Int)
+  em_used(Int)
+  // The statements from an index on.
+  em_stmts(List<Stmt>, Int)
+  // Opens the scope of a statement list that declares these names, with slots from `d` on.
+  em_open(List<String>, Int)
+  em_close
+  // The end of a block that started at slot `d`, and whether it has a value.
+  em_block_end(Int, Bool)
+  // Matches the value in slot `d` with the pattern of a `let`, a `var` or a `for`, and names its parts.
+  em_bind(Pattern, String, Int, Loc)
+  // Copies the part of a matched value at a place into the next free slot, and names it.
+  em_part(String, String)
+  // Names the value in a slot, and then the next free slot if it stays there and if it moves.
+  em_declare(String, Int, Int, Int)
+  // The body of an arm, once the names of its pattern are bound.
+  em_matched(Expr, Int)
+  em_for(Pattern, List<Stmt>, Int, Loc)
+  em_while(Expr, List<Stmt>, Int, Loc)
+  em_enter(Int)
+  // The loop's number, its first slot and the highest slot before it.
+  em_loop_end(Int, Int, Int)
+}
+
+// A name that a scope declares. Its slot holds the value, or a cell that lambdas share. A cell isn't
+// `declared` until the block reaches its declaration. Only lambdas can see it before that.
+type EmitVariable { name: String, slot: Int, cell: Bool, declared: Bool }
+
+// Where a name may be, as the current function sees it. `slot` is C: `t[3]` or `c[0]`.
+type EmitPlace { slot: String, cell: Bool, declared: Bool }
+
+// A C function that isn't finished, and what its end restores for the function around it. `line` and
+// `variable` are the indexes of its first line and its first variable.
+type EmitFrame {
+  code: String
+  params: Int
+  slot: Int
+  line: Int
+  variable: Int
+  outer_high: Int
+  outer_indent: String
+}
+
+type EmitOutput { names: Set<String>, strings: Dict<String, Int>, prototypes: List<String>, functions: List<String> }
+
+// What `kite emit-program` prints: the C, or one error.
+fn dump_program(path: String, source: String) -> Result<String, String> {
+  match emit_source(path, source) {
+    ok(text) -> ok(text)
+    err(e) -> err(source_error_line(path, e))
+  }
+}
+
+fn emit_source(path: String, source: String) -> Result<String, SourceError> {
+  let own = parse(source)?
+  let program = check_merge(own)?
+  let size = source.bytes().count
+  match check(program, size).first() {
+    some(e) -> err(e)
+    none -> ok(emit(program, own, path, size))
+  }
+}
+
+// The C for a program without diagnostics. `program` has the prelude and `own` doesn't. `size` is the
+// number of bytes in the source.
+fn emit(program: Program, own: Program, path: String, size: Int) -> String {
+  let (c, _) = check_declarations(program, size)
+  var statics = []
+  for t in program.types {
+    let fields = t.fields.map(field -> "&kn_" + field + ", ").join("")
+    statics = statics.append("static KName *const fields_" + t.name + "[] = {" + fields + "NULL};\n")
+    let about = "\"" + t.name + "\", " + t.fields.count.to_string() + ", fields_" + t.name
+    statics = statics.append("const KRecord kr_" + t.name + " = {" + about + "};\n")
+  }
+  // The runtime defines the prelude's cases.
+  for decl in own.enums {
+    for case in decl.cases {
+      let about = "\"" + case.name + "\", " + case.payloads.count.to_string()
+      statics = statics.append("const KCase kc_" + case.name + " = {" + about + "};\n")
+    }
+  }
+  var work = []
+  for f in own.fns {
+    let about = "kf_" + f.name + ", " + f.params.count.to_string()
+    statics = statics.append("KFn kv_" + f.name + " = K_FUNCTION(" + about + ");\n")
+    work = work.append(em_declaration("kf_" + f.name, f.params, f.body))
+  }
+  for (i, t) in own.tests.enumerated() {
+    work = work.append(em_declaration("kt_" + i.to_string(), [], t.body))
+    work = work.append(em_register(t.name))
+  }
+  let out = emit_functions(c, work, program.types)
+  var head = ["// Generated by kite emit-program. Compile it with runtime/kite.c.\n#include \"kite.h\"\n\n"]
+  head = head.append("KStr k_path = K_STRING(" + emit_literal(path) + ");\n")
+  for name in out.names.items() { head = head.append("KName kn_" + name + " = {\"" + name + "\", 0};\n") }
+  for (literal, i) in out.strings.entries() {
+    head = head.append("KStr ks_" + i.to_string() + " = K_STRING(" + literal + ");\n")
+  }
+  var tail = ["\nconst KTest k_tests[] = {\n"]
+  for (i, t) in own.tests.enumerated() {
+    let name = "&ks_" + out.strings.get(emit_literal(t.name)).or(0).to_string()
+    tail = tail.append("  {" + name + ", kt_" + i.to_string() + ", " + emit_at(t.loc) + "},\n")
+  }
+  tail = tail.append("  {NULL, NULL, 0, 0},\n};\nconst int k_test_count = " + own.tests.count.to_string() + ";\n")
+  // `app.send` looks `update` up by name, so a case with that name counts too.
+  let updates = c.cases.has("update") || own.fns.any(f -> f.name == "update")
+  let update = if updates { emit_global(c, "update") } else { "k_empty()" }
+  tail = tail.append("V k_app_update(void) { return " + update + "; }\n")
+  (head + out.prototypes + statics + out.functions + tail).join("")
+}
+
+// Writes the functions, and collects the names and strings in them. The names of the fields of `types`
+// come first.
+fn emit_functions(c: Checker, work: List<EmitOp>, types: List<TypeDecl>) -> EmitOutput {
+  var names = set()
+  for t in types {
+    for field in t.fields { names = names.add(field) }
+  }
+  // By C literal, which has other text for other bytes. Strings can be equal when their bytes aren't.
+  var strings = dict()
+  var prototypes = []
+  var functions = []
+  // The functions that aren't finished, the innermost last, and what each lambda among them copies from
+  // the function around it.
+  var frames = []
+  var captures = []
+  // Their lines and their variables, and the index of the first variable of each open scope.
+  var lines = []
+  var variables = []
+  var scopes = []
+  // The indentation of the current function, and one more than its highest slot so far.
+  var indent = "  "
+  var high = 1
+  // The names that some lambda in the current declaration reads.
+  var shared = set()
+  // The numbers of the loops around the current statement, and how many there are in the program.
+  var loops = []
+  var loop_count = 0
+  var lambda_count = 0
+  var free = 0
+  var waiting = work.reverse()
+  // A type can declare a field twice, and its literals then write the field's value twice. Nested ones
+  // take exponentially many rounds, so no cap follows from the source. The item limit stops `lines` long
+  // before this one.
+  while waiting.count > 0, max 1000000000000 {
+    let op = waiting[waiting.count - 1]
+    waiting = waiting.drop_last()
+    var below = []
+    match op {
+      em_line(text) -> { lines = lines.append(indent + text + "\n") }
+      em_parts(parts) -> {
+        var text = [indent]
+        for part in parts {
+          match part {
+            em_text(more) -> { text = text.append(more) }
+            em_name(name) -> {
+              names = names.add(name)
+              text = text.append("&kn_" + name)
+            }
+            em_string(value) -> {
+              let literal = emit_literal(value)
+              if !strings.has(literal) { strings = strings.set(literal, strings.count) }
+              text = text.append("&ks_" + strings.get(literal).or(0).to_string())
+            }
+          }
+        }
+        lines = lines.append(text.append("\n").join(""))
+      }
+      em_register(value) -> {
+        let literal = emit_literal(value)
+        if !strings.has(literal) { strings = strings.set(literal, strings.count) }
+      }
+      em_indent -> { indent = indent + "  " }
+      em_dedent -> { indent = emit_dedent(indent) }
+      em_declaration(code, params, body) -> {
+        shared = emit_lambda_names(body, c.size)
+        below = [em_function(code, params, ex_block(body), 0)]
+      }
+      em_function(code, params, body, slot) -> {
+        prototypes = prototypes.append("V " + code + "(V *a, V *c);\n")
+        frames = frames.append(EmitFrame {
+          code: code
+          params: params.count
+          slot: slot
+          line: lines.count
+          variable: variables.count
+          outer_high: high
+          outer_indent: indent
+        })
+        captures = captures.append([])
+        indent = "  "
+        high = max(1, params.count)
+        // Parameters never change, so they need no cells. The last of two with one name is found first.
+        scopes = scopes.append(variables.count)
+        for (i, param) in params.enumerated() {
+          variables = variables.append(EmitVariable { name: param, slot: i, cell: false, declared: true })
+        }
+        below = [em_expr(body, params.count), em_close, em_function_end]
+      }
+      em_function_end -> {
+        let frame = frames[frames.count - 1]
+        functions = functions.append(emit_function_head(frame, high))
+        functions = functions.append(lines.slice(frame.line, lines.count).join(""))
+        functions = functions.append(emit_function_tail(frame, high))
+        while lines.count > frame.line, max lines.count { lines = lines.drop_last() }
+        indent = frame.outer_indent
+        high = frame.outer_high
+        let captured = captures[captures.count - 1]
+        captures = captures.drop_last()
+        frames = frames.drop_last()
+        if frames.count > 0 {
+          let d = frame.slot
+          for (i, place) in captured.enumerated() {
+            lines = lines.append(indent + emit_slot(d + i) + " = k_dup(" + place + ");\n")
+          }
+          high = max(high, d + captured.count)
+          let sizes = frame.params.to_string() + ", " + captured.count.to_string()
+          lines = lines.append(indent + "k_closure(&" + emit_slot(d) + ", " + frame.code + ", " + sizes + ");\n")
+        }
+      }
+      em_expr(expr, d) -> {
+        high = max(high, d + 1)
+        match expr {
+          ex_name(name, _) -> {
+            // Where the name may be in each function, from the current one out to one that declares it.
+            var found = []
+            var level = frames.count - 1
+            var end = variables.count
+            var open = true
+            while open && level >= 0, max frames.count {
+              let start = frames[level].variable
+              let here = emit_places(variables, start, end, name, level < frames.count - 1)
+              found = found.append(here)
+              open = here.count == 0 || !here[here.count - 1].declared
+              end = start
+              level = level - 1
+            }
+            // Each function captures what the one around it found.
+            var places = found[found.count - 1]
+            for i in range(1, found.count) {
+              let inner = found.count - 1 - i
+              let owner = frames.count - 1 - inner
+              var own = found[inner]
+              for place in places {
+                var at = captures[owner].count
+                for (k, known) in captures[owner].enumerated() { if known == place.slot { at = k } }
+                if at == captures[owner].count { captures[owner] = captures[owner].append(place.slot) }
+                own = own.append(place.with(slot: "c[" + at.to_string() + "]"))
+              }
+              places = own
+            }
+            lines = lines.append(indent + emit_slot(d) + " = k_dup(" + emit_value(c, name, places) + ");\n")
+          }
+          ex_lambda(params, body, _) -> {
+            lambda_count = lambda_count + 1
+            below = [em_function("kl_" + lambda_count.to_string(), params, body, d)]
+          }
+          ex_call(_, _, _) -> {
+            high = max(high, d + 2)
+            below = emit_expr(c, expr, d)
+          }
+          _ -> { below = emit_expr(c, expr, d) }
+        }
+      }
+      em_free(d) -> { free = d }
+      em_used(d) -> { high = max(high, d + 1) }
+      em_stmts(stmts, i) -> {
+        if i < stmts.count {
+          let loop = if loops.count > 0 { loops[loops.count - 1] } else { 0 }
+          let last = i == stmts.count - 1
+          below = emit_stmt(c, variables, loop, stmts[i], free, last)
+          if !last { below = below.append(em_stmts(stmts, i + 1)) }
+        }
+      }
+      em_open(declared, d) -> {
+        let start = variables.count
+        scopes = scopes.append(start)
+        free = d
+        // A name that a lambda reads gets its cell now.
+        for name in declared {
+          if shared.has(name) && emit_find(variables, start, name) == variables.count {
+            lines = lines.append(indent + emit_slot(free) + " = k_new_cell();\n")
+            variables = variables.append(EmitVariable { name: name, slot: free, cell: true, declared: false })
+            free = free + 1
+            high = max(high, free)
+          }
+        }
+      }
+      em_close -> {
+        let start = scopes[scopes.count - 1]
+        scopes = scopes.drop_last()
+        while variables.count > start, max variables.count { variables = variables.drop_last() }
+      }
+      em_block_end(d, has_value) -> {
+        if !has_value {
+          high = max(high, free + 1)
+          lines = lines.append(indent + emit_slot(free) + " = k_unit();\n")
+        }
+        if free > d { lines = lines.append(indent + emit_leave(d, free) + "\n") }
+        below = [em_close]
+      }
+      em_bind(pattern, word, d, loc) -> {
+        let unused = if free == d + 1 { d } else { free }
+        match pattern {
+          pat_bind(name, _) -> { below = [em_declare(name, d, free, unused)] }
+          pat_wildcard -> {
+            lines = lines.append(indent + "k_drop(&" + emit_slot(d) + ");\n")
+            free = unused
+          }
+          _ -> {
+            let tests = emit_tests(c, pattern, emit_slot(d))
+            if tests.count > 0 {
+              let failed = ")) k_no_match(" + emit_slot(d) + ", \"" + word + "\", " + emit_at(loc) + ");"
+              below = [em_parts([em_text("if (!(")] + tests + [em_text(failed)])]
+            }
+            below = below + emit_parts(c, pattern, emit_slot(d)) + [em_line("k_drop(&" + emit_slot(d) + ");")]
+          }
+        }
+      }
+      em_part(name, place) -> {
+        high = max(high, free + 1)
+        lines = lines.append(indent + emit_slot(free) + " = k_dup(" + place + ");\n")
+        below = [em_declare(name, free, free + 1, free)]
+      }
+      em_declare(name, d, stays, moves) -> {
+        let i = emit_find(variables, scopes[scopes.count - 1], name)
+        if i < variables.count {
+          let variable = variables[i]
+          let target = emit_pointer(variable)
+          lines = lines.append(indent + "k_set(" + target + ", k_move(&" + emit_slot(d) + "));\n")
+          variables[i] = variable.with(declared: true)
+          free = moves
+        } else {
+          variables = variables.append(EmitVariable { name: name, slot: d, cell: false, declared: true })
+          free = stays
+        }
+      }
+      em_matched(body, d) -> { below = [em_expr(body, free), em_close, em_line(emit_leave(d, free))] }
+      em_for(pattern, body, d, loc) -> {
+        loop_count = loop_count + 1
+        let id = loop_count.to_string()
+        let next = "k_next(" + emit_slot(d) + ", n_" + id + ", &" + emit_slot(d + 1) + ")"
+        lines = lines.append(indent + "for (int64_t n_" + id + " = 0; " + next + "; n_" + id + "++) {\n")
+        indent = indent + "  "
+        loops = loops.append(loop_count)
+        // The pattern's names and the body's share one scope.
+        let (bound, _) = check_pattern(c, pattern)
+        below = [
+          em_open(bound + emit_declared(c, body), d + 2), em_bind(pattern, "for", d + 1, loc), em_stmts(body, 0),
+          em_close, em_loop_end(loop_count, d + 1, high), em_line("k_drop(&" + emit_slot(d) + ");"),
+        ]
+        high = d + 2
+      }
+      em_while(condition, body, d, loc) -> {
+        loop_count = loop_count + 1
+        let id = loop_count.to_string()
+        let cap = "k_cap(&" + emit_slot(d) + ", " + emit_at(loc) + ");\n"
+        lines = lines.append(indent + "const int64_t cap_" + id + " = " + cap)
+        lines = lines.append(indent + "for (int64_t n_" + id + " = 0;; n_" + id + "++) {\n")
+        indent = indent + "  "
+        let more = "k_while(" + emit_slot(d) + ", n_" + id + ", cap_" + id + ", " + emit_at(loc) + ")"
+        // A `break` in the condition belongs to the loop around this one, so that comes first.
+        below = [
+          em_expr(condition, d), em_enter(loop_count), em_line("if (!" + more + ") break;"),
+          em_open(emit_declared(c, body), d), em_stmts(body, 0), em_close, em_loop_end(loop_count, d, high),
+        ]
+        high = d + 1
+      }
+      em_enter(loop) -> { loops = loops.append(loop) }
+      em_loop_end(loop, d, outer_high) -> {
+        // `break` and `continue` jump to these labels, so they may skip the code that empties slots.
+        let clear = "k_clear(t, " + d.to_string() + ", " + high.to_string() + ");\n"
+        let id = loop.to_string() + ": __attribute__((unused));\n"
+        lines = lines.append(indent + "next_" + id + indent + clear)
+        indent = emit_dedent(indent)
+        lines = lines.append(indent + "}\n" + indent + "done_" + id + indent + clear)
+        loops = loops.drop_last()
+        high = max(high, outer_high)
+      }
+    }
+    for next in below.reverse() { waiting = waiting.append(next) }
+  }
+  EmitOutput { names: names, strings: strings, prototypes: prototypes, functions: functions }
+}
+
+fn emit_function_head(frame: EmitFrame, high: Int) -> String {
+  let size = high.to_string()
+  let head = "\nV " + frame.code + "(V *a, V *c) {\n  (void)a, (void)c;\n  V t[" + size + "] = {{0}}, r;\n"
+  if frame.params == 0 { head } else { head + "  k_take(t, a, " + frame.params.to_string() + ");\n" }
+}
+
+fn emit_function_tail(frame: EmitFrame, high: Int) -> String {
+  let result = "  r = k_move(&" + emit_slot(frame.params) + ");\nret: __attribute__((unused));\n"
+  result + "  k_clear(t, 0, " + high.to_string() + ");\n  return r;\n}\n"
+}
+
+// Text
+
+fn emit_slot(d: Int) -> String { "t[" + d.to_string() + "]" }
+
+fn emit_at(loc: Loc) -> String { loc.line.to_string() + ", " + loc.col.to_string() }
+
+fn emit_dedent(indent: String) -> String { indent.slice(2, indent.count) }
+
+// Ends a scope whose variables start at slot `d`, with its result in slot `top`.
+fn emit_leave(d: Int, top: Int) -> String {
+  "k_leave(&" + emit_slot(d) + ", " + (top - d).to_string() + ");"
+}
+
+// A C string literal. `?` is escaped so that no trigraph can form, and other bytes as three octal
+// digits, which a following digit can't extend.
+fn emit_literal(text: String) -> String {
+  var out = [34]
+  for b in text.bytes() {
+    if b < 32 || b > 126 {
+      out = out.append(92)
+      out = out.append(48 + b / 64)
+      out = out.append(48 + b / 8 % 8)
+      out = out.append(48 + b % 8)
+    } else {
+      if b == 34 || b == 63 || b == 92 { out = out.append(92) }
+      out = out.append(b)
+    }
+  }
+  out.append(34).decode_utf8()
+}
+
+fn emit_operator(op: String) -> String {
+  match op {
+    "==" -> "K_EQ"
+    "!=" -> "K_NE"
+    "<" -> "K_LT"
+    ">" -> "K_GT"
+    "<=" -> "K_LE"
+    ">=" -> "K_GE"
+    "+" -> "K_ADD"
+    "-" -> "K_SUB"
+    "*" -> "K_MUL"
+    "/" -> "K_DIV"
+    _ -> "K_REM"
+  }
+}
+
+// Names
+
+// The index of `name` among the variables from `start` on, or the number of variables.
+fn emit_find(variables: List<EmitVariable>, start: Int, name: String) -> Int {
+  var i = start
+  while i < variables.count && variables[i].name != name, max variables.count { i = i + 1 }
+  i
+}
+
+// The places for `name` among the variables from `start` up to `end`, innermost first. A lambda can run
+// after a block it sits in has declared more names, so `late` adds cells that are still empty. The list
+// ends with a declared variable, or there is none here. A scope never has a name twice.
+fn emit_places(variables: List<EmitVariable>, start: Int, end: Int, name: String, late: Bool) -> List<EmitPlace> {
+  var found = []
+  var i = end - 1
+  while i >= start, max end {
+    let variable = variables[i]
+    if variable.name == name && (variable.declared || late) {
+      let slot = emit_slot(variable.slot)
+      found = found.append(EmitPlace { slot: slot, cell: variable.cell, declared: variable.declared })
+      if variable.declared { return found }
+    }
+    i = i - 1
+  }
+  found
+}
+
+// A C expression for the value of a name with these places. The caller has to copy it to keep it.
+fn emit_value(c: Checker, name: String, places: List<EmitPlace>) -> String {
+  var out = []
+  for (i, place) in places.enumerated() {
+    if place.declared {
+      let value = if place.cell { "*k_cell(" + place.slot + ")" } else { place.slot }
+      return (out.append(value) + range(0, i).map(_ -> ")")).join("")
+    }
+    out = out.append("k_first(" + place.slot + ", ")
+  }
+  (out.append(emit_global(c, name)) + places.map(_ -> ")")).join("")
+}
+
+fn emit_global(c: Checker, name: String) -> String {
+  // As in the interpreter, a built-in wins over an enum case with its name.
+  match name {
+    "min" -> "k_builtin(&k_min)"
+    "max" -> "k_builtin(&k_max)"
+    "abs" -> "k_builtin(&k_abs)"
+    "range" -> "k_builtin(&k_range)"
+    "dict" -> "k_builtin(&k_dict)"
+    "set" -> "k_builtin(&k_empty_set)"
+    "start" -> "k_builtin(&k_start)"
+    "http" -> "k_http()"
+    _ -> match c.cases.get(name) {
+      some((_, 0)) -> "k_case(&kc_" + name + ")"
+      some(_) -> "k_constructor(&kc_" + name + ")"
+      none -> "k_fn(&kv_" + name + ")"
+    }
+  }
+}
+
+fn emit_pointer(variable: EmitVariable) -> String {
+  let slot = emit_slot(variable.slot)
+  if variable.cell { "k_cell(" + slot + ")" } else { "&" + slot }
+}
+
+// A pointer to the var `name`. The checker has made sure that it's a var of the current function, which
+// has the last of the variables.
+fn emit_target(variables: List<EmitVariable>, name: String) -> String {
+  var i = variables.count - 1
+  while variables[i].name != name || !variables[i].declared, max variables.count { i = i - 1 }
+  emit_pointer(variables[i])
+}
+
+// The names that the statements themselves declare.
+fn emit_declared(c: Checker, stmts: List<Stmt>) -> List<String> {
+  var names = []
+  for stmt in stmts {
+    let pattern = match stmt {
+      st_let(pattern, _, _) -> pattern
+      st_var(pattern, _, _) -> pattern
+      _ -> pat_wildcard
+    }
+    let (bound, _) = check_pattern(c, pattern)
+    for name in bound { names = names.append(name) }
+  }
+  names
+}
+
+// The names that some lambda in the statements reads. `size` is the number of bytes in the source.
+fn emit_lambda_names(stmts: List<Stmt>, size: Int) -> Set<String> {
+  var names = set()
+  // An expression still to look at, and whether it's inside a lambda.
+  var waiting = emit_stmt_exprs(stmts).map(expr -> (expr, false))
+  while waiting.count > 0, max 3 * size {
+    let (expr, inside) = waiting[waiting.count - 1]
+    waiting = waiting.drop_last()
+    let below = match expr {
+      ex_int(_) -> []
+      ex_string(_) -> []
+      ex_bool(_) -> []
+      ex_name(name, _) -> {
+        if inside { names = names.add(name) }
+        []
+      }
+      ex_list(items) -> items
+      ex_tuple(items) -> items
+      ex_record(_, fields, _) -> fields.map((field) -> field.1)
+      ex_field(object, _, _) -> [object]
+      ex_call(callee, args, _) -> args.map(arg -> arg.value).append(callee)
+      ex_binary(_, left, right, _) -> [left, right]
+      ex_not(operand, _) -> [operand]
+      ex_match(subject, arms, _) -> arms.map(arm -> arm.body).append(subject)
+      ex_if(condition, then, otherwise, _) -> [condition, then] + emit_optional(otherwise)
+      ex_if_let(_, subject, then, otherwise, _) -> [subject, then] + emit_optional(otherwise)
+      ex_index(base, index, _) -> [base, index]
+      ex_lambda(_, body, _) -> [body]
+      ex_block(inner) -> emit_stmt_exprs(inner)
+      ex_propagate(operand, _) -> [operand]
+    }
+    let is_lambda = match expr { ex_lambda(_, _, _) -> true, _ -> false }
+    for next in below { waiting = waiting.append((next, inside || is_lambda)) }
+  }
+  names
+}
+
+fn emit_optional(expr: Option<Expr>) -> List<Expr> {
+  match expr {
+    some(inner) -> [inner]
+    none -> []
+  }
+}
+
+// The expressions of the statements, and of the statements inside loops.
+fn emit_stmt_exprs(stmts: List<Stmt>) -> List<Expr> {
+  var out = []
+  for stmt in stmts {
+    let exprs = match stmt {
+      st_let(_, value, _) -> [value]
+      st_var(_, value, _) -> [value]
+      st_assign(_, indexes, value, _) -> indexes.append(value)
+      st_for(_, items, body, _) -> [items, ex_block(body)]
+      st_while(condition, cap, body, _) -> [condition, cap, ex_block(body)]
+      st_break(_) -> []
+      st_continue(_) -> []
+      st_return(value, _) -> [value]
+      st_expr(value) -> [value]
+      st_expect(x) -> [x.actual] + emit_optional(x.expected)
+    }
+    for expr in exprs { out = out.append(expr) }
+  }
+  out
+}
+
+// Statements
+
+// The steps for one statement whose first free slot is `d`. They leave the first free slot after it.
+// `loop` is the number of the innermost loop.
+fn emit_stmt(c: Checker, variables: List<EmitVariable>, loop: Int, stmt: Stmt, d: Int, last: Bool) -> List<EmitOp> {
+  let slot = emit_slot(d)
+  match stmt {
+    st_let(pattern, value, loc) -> [em_expr(value, d), em_free(d + 1), em_bind(pattern, "let", d, loc)]
+    st_var(pattern, value, loc) -> [em_expr(value, d), em_free(d + 1), em_bind(pattern, "var", d, loc)]
+    st_assign(name, indexes, value, loc) ->
+      emit_assign(emit_target(variables, name), name, indexes, value, d, loc).append(em_free(d))
+    st_for(pattern, items, body, loc) -> [
+      em_expr(items, d), em_line("k_for(" + slot + ", " + emit_at(loc) + ");"), em_for(pattern, body, d, loc), em_free(d),
+    ]
+    st_while(condition, cap, body, loc) -> [em_expr(cap, d), em_while(condition, body, d, loc), em_free(d)]
+    st_break(_) -> [em_line("goto done_" + loop.to_string() + ";")]
+    st_continue(_) -> [em_line("goto next_" + loop.to_string() + ";")]
+    st_return(value, _) ->
+      [em_expr(value, d), em_line("r = k_move(&" + slot + ");"), em_line("goto ret;"), em_free(d)]
+    st_expr(value) ->
+      if last { [em_expr(value, d), em_free(d)] } else { [em_expr(value, d), em_line("k_drop(&" + slot + ");"), em_free(d)] }
+    st_expect(x) -> emit_expect(x, d).append(em_free(d))
+  }
+}
+
+fn emit_assign(target: String, name: String, indexes: List<Expr>, value: Expr, d: Int, loc: Loc) -> List<EmitOp> {
+  if indexes.count > 0 {
+    let sizes = ", &" + emit_slot(d) + ", " + indexes.count.to_string() + ", " + emit_at(loc) + ");"
+    return emit_exprs(indexes.append(value), d).append(em_line("k_set_index(" + target + sizes))
+  }
+  match value {
+    ex_call(ex_field(ex_name(receiver, _), method, _), args, place) -> {
+      let updates = ["append", "set", "drop_last", "remove", "add"].contains(method)
+      if updates && receiver == name && args.all(arg -> arg.label == none) {
+        let rest = ", &" + emit_slot(d) + ", " + args.count.to_string() + ", " + emit_at(place) + ");"
+        let line = em_parts([em_text("k_update(" + target + ", "), em_name(method), em_text(rest)])
+        // `drop_last()` has no argument, but slot `d` counts as used all the same.
+        return [em_used(d)] + emit_exprs(args.map(arg -> arg.value), d).append(line)
+      }
+    }
+    _ -> {}
+  }
+  [em_expr(value, d), em_line("k_set(" + target + ", k_move(&" + emit_slot(d) + "));")]
+}
+
+fn emit_expect(x: Expect, d: Int) -> List<EmitOp> {
+  let start = "(&" + emit_slot(d) + ", "
+  let end = [em_string(x.source), em_text(", " + emit_at(x.loc) + ");")]
+  let first = [em_register(x.source)]
+  if x.asserts {
+    match x.actual {
+      ex_binary(op, left, right, loc) -> {
+        if op != "&&" && op != "||" {
+          let line = em_text("k_expect_op" + start + emit_operator(op) + ", " + emit_at(loc) + ", ")
+          return first + [em_expr(left, d), em_expr(right, d + 1), em_parts([line] + end)]
+        }
+      }
+      _ -> {}
+    }
+    return first + [em_expr(x.actual, d), em_parts([em_text("k_expect_true" + start)] + end)]
+  }
+  match x.expected {
+    some(expected) ->
+      first + [em_expr(x.actual, d), em_expr(expected, d + 1), em_parts([em_text("k_expect_equal" + start)] + end)]
+    none -> first + [em_expr(x.actual, d), em_parts([em_text("k_expect_value" + start)] + end)]
+  }
+}
+
+// Expressions
+
+// The expressions in slots from `d` on.
+fn emit_exprs(items: List<Expr>, d: Int) -> List<EmitOp> {
+  items.enumerated().map((item) -> em_expr(item.1, d + item.0))
+}
+
+// The steps that leave the value of an expression in slot `d`. Names and lambdas need more than the
+// expression, so `emit_functions` does those.
+fn emit_expr(c: Checker, expr: Expr, d: Int) -> List<EmitOp> {
+  let slot = emit_slot(d)
+  match expr {
+    ex_int(n) -> [em_line(slot + " = k_int(INT64_C(" + n.to_string() + "));")]
+    ex_string(text) -> [em_parts([em_text(slot + " = k_dup(k_str("), em_string(text), em_text("));")])]
+    ex_bool(b) -> [em_line(slot + " = k_bool(" + (if b { "true" } else { "false" }) + ");")]
+    ex_name(_, _) -> []
+    ex_lambda(_, _, _) -> []
+    ex_field(object, field, loc) ->
+      [em_expr(object, d), em_parts([em_text("k_field(&" + slot + ", "), em_name(field), em_text(", " + emit_at(loc) + ");")])]
+    ex_call(callee, args, loc) -> emit_call(callee, args, d, loc)
+    ex_binary(op, left, right, loc) -> {
+      if op != "&&" && op != "||" {
+        let line = "k_binary(&" + slot + ", " + emit_operator(op) + ", " + emit_at(loc) + ");"
+        return [em_expr(left, d), em_expr(right, d + 1), em_line(line)]
+      }
+      let check = "k_operand(" + slot + ", \"" + op + "\", " + emit_at(loc) + ")"
+      let not = if op == "||" { "!" } else { "" }
+      [
+        em_expr(left, d), em_line("if (" + not + check + ") {"), em_indent, em_expr(right, d), em_line(check + ";"), em_dedent,
+        em_line("}"),
+      ]
+    }
+    ex_not(operand, loc) -> [em_expr(operand, d), em_line("k_not(&" + slot + ", " + emit_at(loc) + ");")]
+    ex_if(condition, then, otherwise, loc) -> {
+      let head = [em_expr(condition, d), em_line("if (k_if(" + slot + ", " + emit_at(loc) + ")) {"), em_indent, em_expr(then, d)]
+      let other = match otherwise {
+        some(inner) -> em_expr(inner, d)
+        none -> em_line(slot + " = k_unit();")
+      }
+      head + [em_dedent, em_line("} else {"), em_indent, other, em_dedent, em_line("}")]
+    }
+    ex_if_let(pattern, subject, then, otherwise, _) -> {
+      let start = em_parts([em_text("if (")] + emit_tests(c, pattern, slot) + [em_text(") {")])
+      let other = match otherwise {
+        some(inner) -> [em_expr(inner, d)]
+        none -> []
+      }
+      [em_expr(subject, d), start] + emit_matched(c, pattern, then, d) +
+        [em_line("} else {"), em_indent, em_line("k_drop(&" + slot + ");")] + other + [em_dedent, em_line("}")]
+    }
+    ex_block(stmts) -> {
+      let has_value = match stmts.last() {
+        some(st_expr(_)) -> true
+        _ -> false
+      }
+      [em_open(emit_declared(c, stmts), d), em_stmts(stmts, 0), em_block_end(d, has_value)]
+    }
+    ex_list(items) -> emit_exprs(items, d).append(em_line("k_list(&" + slot + ", " + items.count.to_string() + ");"))
+    ex_tuple(items) -> emit_exprs(items, d).append(em_line("k_tuple(&" + slot + ", " + items.count.to_string() + ");"))
+    ex_index(base, index, loc) ->
+      [em_expr(base, d), em_expr(index, d + 1), em_line("k_index(&" + slot + ", " + emit_at(loc) + ");")]
+    ex_record(name, given, _) -> {
+      // In the order of the type. The first of two values for a field counts.
+      var values = dict()
+      for (field, value) in given.reverse() { values = values.set(field, value) }
+      let items = c.types.get(name).or([]).map(field -> values.get(field).or(ex_block([])))
+      emit_exprs(items, d).append(em_line("k_record(&" + slot + ", &kr_" + name + ");"))
+    }
+    ex_match(subject, arms, loc) -> {
+      var out = [em_expr(subject, d)]
+      for (i, arm) in arms.enumerated() {
+        let tests = emit_tests(c, arm.pattern, slot)
+        let start = em_text(if i == 0 { "if (" } else { "} else if (" })
+        out = out.append(em_parts([start] + (if tests.count == 0 { [em_text("true")] } else { tests }) + [em_text(") {")]))
+        for op in emit_matched(c, arm.pattern, arm.body, d) { out = out.append(op) }
+      }
+      out + [em_line("} else {"), em_line("  k_no_arm(" + slot + ", " + emit_at(loc) + ");"), em_line("}")]
+    }
+    ex_propagate(operand, loc) -> [
+      em_expr(operand, d), em_line("if (k_try(&" + slot + ", " + emit_at(loc) + ")) {"), em_line("  r = k_move(&" + slot + ");"),
+      em_line("  goto ret;"), em_line("}"),
+    ]
+  }
+}
+
+// The callee goes in slot `d`, the next slot is for the runtime, and the arguments follow.
+fn emit_call(callee: Expr, args: List<Arg>, d: Int, loc: Loc) -> List<EmitOp> {
+  let slot = "&" + emit_slot(d)
+  let first = match callee {
+    ex_field(object, field, place) ->
+      [em_expr(object, d), em_parts([em_text("k_member(" + slot + ", "), em_name(field), em_text(", " + emit_at(place) + ");")])]
+    _ -> [em_expr(callee, d)]
+  }
+  let values = first + emit_exprs(args.map(arg -> arg.value), d + 2)
+  let start = "(" + slot + ", " + args.count.to_string() + ", "
+  if args.all(arg -> arg.label == none) { return values.append(em_line("k_call" + start + emit_at(loc) + ");")) }
+  var parts = [em_text("k_call_labeled" + start + "(KName *const[]){")]
+  for (i, arg) in args.enumerated() {
+    if i > 0 { parts = parts.append(em_text(", ")) }
+    parts = parts.append(match arg.label {
+      some(label) -> em_name(label)
+      none -> em_text("NULL")
+    })
+  }
+  values.append(em_parts(parts.append(em_text("}, " + emit_at(loc) + ");"))))
+}
+
+// Runs `body` with the names of `pattern` bound to parts of the value in slot `d`, and replaces that
+// value with the result.
+fn emit_matched(c: Checker, pattern: Pattern, body: Expr, d: Int) -> List<EmitOp> {
+  [em_indent, em_open([], d + 1)] + emit_parts(c, pattern, emit_slot(d)) + [em_matched(body, d), em_dedent]
+}
+
+// Patterns
+
+// C conditions that hold when the value at `place` matches, or nothing if it always does.
+fn emit_tests(c: Checker, pattern: Pattern, place: String) -> List<EmitPart> {
+  var out = []
+  var waiting = [(pattern, place)]
+  while waiting.count > 0, max c.size {
+    let (next, at) = waiting[waiting.count - 1]
+    waiting = waiting.drop_last()
+    let condition = match next {
+      pat_wildcard -> []
+      pat_bind(name, _) -> if c.cases.has(name) { [em_text("k_is_case(" + at + ", &kc_" + name + ")")] } else { [] }
+      pat_variant(name, items, _) ->
+        [em_text((if items.count == 0 { "k_is_case(" } else { "k_is_variant(" }) + at + ", &kc_" + name + ")")]
+      pat_int(n) -> [em_text("k_is_int(" + at + ", INT64_C(" + n.to_string() + "))")]
+      pat_bool(b) -> [em_text("k_is_bool(" + at + ", " + (if b { "true" } else { "false" }) + ")")]
+      pat_string(text) -> [em_text("k_is_string(" + at + ", "), em_string(text), em_text(")")]
+      pat_tuple(items, _) -> [em_text("k_is_tuple(" + at + ", " + items.count.to_string() + ")")]
+    }
+    if out.count > 0 && condition.count > 0 { out = out.append(em_text(" && ")) }
+    for part in condition { out = out.append(part) }
+    for item in emit_inside(next, at).reverse() { waiting = waiting.append(item) }
+  }
+  out
+}
+
+// The steps that copy the named parts of a matched value into slots.
+fn emit_parts(c: Checker, pattern: Pattern, place: String) -> List<EmitOp> {
+  var out = []
+  var waiting = [(pattern, place)]
+  while waiting.count > 0, max c.size {
+    let (next, at) = waiting[waiting.count - 1]
+    waiting = waiting.drop_last()
+    match next {
+      pat_bind(name, _) -> { if !c.cases.has(name) { out = out.append(em_part(name, at)) } }
+      _ -> {}
+    }
+    for item in emit_inside(next, at).reverse() { waiting = waiting.append(item) }
+  }
+  out
+}
+
+// The patterns inside a case or a tuple at `place`, with their own places.
+fn emit_inside(pattern: Pattern, place: String) -> List<(Pattern, String)> {
+  let items = match pattern {
+    pat_variant(_, inside, _) -> inside
+    pat_tuple(inside, _) -> inside
+    _ -> []
+  }
+  items.enumerated().map((item) -> (item.1, "k_at(" + place + ", " + item.0.to_string() + ")"))
+}
+
+// What the tests look at: the lines of the last function in the source, after those of its lambdas.
+fn emit_lines(source: String) -> String {
+  let own = parse(source).or(Program { types: [], enums: [], fns: [], tests: [] })
+  let program = check_merge(own).or(own)
+  let (c, _) = check_declarations(program, source.bytes().count)
+  let last = own.fns[own.fns.count - 1]
+  let out = emit_functions(c, [em_declaration("kf_" + last.name, last.params, last.body)], [])
+  // Each function has a head, its lines and a tail.
+  range(0, out.functions.count / 3).map(i -> out.functions[3 * i + 1]).join("--\n")
+}
+
+// The same for the body of a function.
+fn emit_body(body: String) -> String { emit_lines("fn f(a: Int) -> Int { " + body + " }") }
+
+test "emitter: an empty program" {
+  expect dump_program("a/b?.kite", "") == ok([
+    "// Generated by kite emit-program. Compile it with runtime/kite.c.", "#include \"kite.h\"", "",
+    "KStr k_path = K_STRING(\"a/b\\?.kite\");", "KName kn_status = {\"status\", 0};", "KName kn_message = {\"message\", 0};",
+    "static KName *const fields_HttpError[] = {&kn_status, &kn_message, NULL};",
+    "const KRecord kr_HttpError = {\"HttpError\", 2, fields_HttpError};", "", "const KTest k_tests[] = {", "  {NULL, NULL, 0, 0},", "};",
+    "const int k_test_count = 0;", "V k_app_update(void) { return k_empty(); }", "",
+  ].join("\n"))
+}
+
+test "emitter: names, strings, functions and tests" {
+  let source = "enum E { update(Int), e }\nfn f(x: Int) -> Int { x.b }\ntest \"t\" { \"s\" y -> \"t\" }"
+  expect dump_program("a", source) == ok([
+    "// Generated by kite emit-program. Compile it with runtime/kite.c.", "#include \"kite.h\"", "", "KStr k_path = K_STRING(\"a\");",
+    "KName kn_status = {\"status\", 0};", "KName kn_message = {\"message\", 0};", "KName kn_b = {\"b\", 0};", "KStr ks_0 = K_STRING(\"s\");",
+    "KStr ks_1 = K_STRING(\"t\");", "V kf_f(V *a, V *c);", "V kt_0(V *a, V *c);", "V kl_1(V *a, V *c);",
+    "static KName *const fields_HttpError[] = {&kn_status, &kn_message, NULL};",
+    "const KRecord kr_HttpError = {\"HttpError\", 2, fields_HttpError};", "const KCase kc_update = {\"update\", 1};",
+    "const KCase kc_e = {\"e\", 0};", "KFn kv_f = K_FUNCTION(kf_f, 1);", "",
+    "V kf_f(V *a, V *c) {", "  (void)a, (void)c;", "  V t[2] = {{0}}, r;", "  k_take(t, a, 1);", "  t[1] = k_dup(t[0]);",
+    "  k_field(&t[1], &kn_b, 2, 24);", "  r = k_move(&t[1]);", "ret: __attribute__((unused));", "  k_clear(t, 0, 2);", "  return r;", "}", "",
+    "V kl_1(V *a, V *c) {", "  (void)a, (void)c;", "  V t[2] = {{0}}, r;", "  k_take(t, a, 1);", "  t[1] = k_dup(k_str(&ks_1));",
+    "  r = k_move(&t[1]);", "ret: __attribute__((unused));", "  k_clear(t, 0, 2);", "  return r;", "}", "",
+    "V kt_0(V *a, V *c) {", "  (void)a, (void)c;", "  V t[1] = {{0}}, r;", "  t[0] = k_dup(k_str(&ks_0));", "  k_drop(&t[0]);",
+    "  k_closure(&t[0], kl_1, 1, 0);", "  r = k_move(&t[0]);", "ret: __attribute__((unused));", "  k_clear(t, 0, 1);", "  return r;", "}", "",
+    "const KTest k_tests[] = {", "  {&ks_1, kt_0, 3, 1},", "  {NULL, NULL, 0, 0},", "};", "const int k_test_count = 1;",
+    "V k_app_update(void) { return k_constructor(&kc_update); }", "",
+  ].join("\n"))
+}
+
+test "emitter: an error is one line with the path" {
+  expect dump_program("a.kite", "fn") == err("a.kite:1:3: error: expected a name but found end of file\n")
+  expect dump_program("a.kite", "\n\"") == err("a.kite:2:1: error: unterminated string\n")
+  // The first in the file, and no other.
+  expect dump_program("a.kite", "test \"\" { first }\nfn max() -> Int { second }") ==
+    err("a.kite:1:11: error: unknown name 'first'\n")
+}
+
+test "emitter: literals" {
+  expect emit_literal("a \"b\\?~\n\té") == "\"a \\\"b\\\\\\?~\\012\\011\\303\\251\""
+  expect emit_literal([0, 7, 8, 31, 32, 126, 127].decode_utf8()) == "\"\\000\\007\\010\\037 ~\\177\""
+  expect emit_body("\"a\" \"b\" \"a\"") == [
+    "  t[1] = k_dup(k_str(&ks_0));", "  k_drop(&t[1]);", "  t[1] = k_dup(k_str(&ks_1));", "  k_drop(&t[1]);", "  t[1] = k_dup(k_str(&ks_0));", "",
+  ].join("\n")
+}
+
+test "emitter: what a name means" {
+  let (c, _) = check_declarations(check_merge(parse("enum E { e, set, g(Int) }").or(0)).or(0), 0)
+  expect ["e", "set", "g", "h", "http", "none", "some"].map(name -> emit_global(c, name)) == [
+    "k_case(&kc_e)", "k_builtin(&k_empty_set)", "k_constructor(&kc_g)", "k_fn(&kv_h)", "k_http()", "k_case(&kc_none)", "k_constructor(&kc_some)",
+  ]
+}
+
+test "emitter: an early return, a loop and the jumps out of it" {
+  expect emit_body("while true, max 2 { break continue } return a") == [
+    "  t[1] = k_int(INT64_C(2));", "  const int64_t cap_1 = k_cap(&t[1], 1, 23);", "  for (int64_t n_1 = 0;; n_1++) {", "    t[1] = k_bool(true);",
+    "    if (!k_while(t[1], n_1, cap_1, 1, 23)) break;", "    goto done_1;", "    goto next_1;", "    next_1: __attribute__((unused));",
+    "    k_clear(t, 1, 2);", "  }", "  done_1: __attribute__((unused));", "  k_clear(t, 1, 2);", "  t[1] = k_dup(t[0]);", "  r = k_move(&t[1]);",
+    "  goto ret;", "  t[1] = k_unit();", "",
+  ].join("\n")
+}
+
+test "emitter: a lambda shares a var through a cell, and an empty cell falls back" {
+  expect emit_body("var b = 1 x -> a + b + c") == [
+    "  t[1] = k_dup(c[0]);", "  t[2] = k_dup(*k_cell(c[1]));", "  k_binary(&t[1], K_ADD, 1, 40);",
+    "  t[2] = k_dup(k_fn(&kv_c));", "  k_binary(&t[1], K_ADD, 1, 44);", "--", "  t[1] = k_new_cell();",
+    "  t[2] = k_int(INT64_C(1));", "  k_set(k_cell(t[1]), k_move(&t[2]));", "  t[2] = k_dup(t[0]);", "  t[3] = k_dup(t[1]);",
+    "  k_closure(&t[2], kl_1, 1, 2);", "  k_leave(&t[1], 1);", "",
+  ].join("\n")
+  expect emit_lines("fn b() -> Int { 1 } fn f(a: Int) -> Int { let g = x -> b + a var b = 2 b = 3 }") == [
+    "  t[1] = k_dup(k_first(c[0], k_fn(&kv_b)));", "  t[2] = k_dup(c[1]);", "  k_binary(&t[1], K_ADD, 1, 58);", "--",
+    "  t[1] = k_new_cell();", "  t[2] = k_dup(t[1]);", "  t[3] = k_dup(t[0]);", "  k_closure(&t[2], kl_1, 1, 2);",
+    "  t[3] = k_int(INT64_C(2));", "  k_set(k_cell(t[1]), k_move(&t[3]));", "  t[3] = k_int(INT64_C(3));",
+    "  k_set(k_cell(t[1]), k_move(&t[3]));", "  t[3] = k_unit();", "  k_leave(&t[1], 2);", "",
+  ].join("\n")
+}
+
+test "emitter: a name that is there keeps its slot, and the new value gives its own back" {
+  expect emit_body("let b = 1 let b = a b") == [
+    "  t[1] = k_int(INT64_C(1));", "  t[2] = k_dup(t[0]);", "  k_set(&t[1], k_move(&t[2]));", "  t[2] = k_dup(t[1]);", "  k_leave(&t[1], 1);", "",
+  ].join("\n")
+}
+
+test "emitter: patterns" {
+  expect emit_body("let (b, (_, d)) = a match a { some((-1, \"x\")) -> b, none -> d, e -> e }") == [
+    "  t[1] = k_dup(t[0]);", "  if (!(k_is_tuple(t[1], 2) && k_is_tuple(k_at(t[1], 1), 2))) k_no_match(t[1], \"let\", 1, 23);",
+    "  t[2] = k_dup(k_at(t[1], 0));", "  t[3] = k_dup(k_at(k_at(t[1], 1), 1));", "  k_drop(&t[1]);", "  t[4] = k_dup(t[0]);",
+    "  if (k_is_variant(t[4], &kc_some) && k_is_tuple(k_at(t[4], 0), 2) && k_is_int(k_at(k_at(t[4], 0), 0), INT64_C(-1)) && k_is_string(k_at(k_at(t[4], 0), 1), &ks_0)) {",
+    "    t[5] = k_dup(t[2]);", "    k_leave(&t[4], 1);", "  } else if (k_is_case(t[4], &kc_none)) {", "    t[5] = k_dup(t[3]);",
+    "    k_leave(&t[4], 1);", "  } else if (true) {", "    t[5] = k_dup(t[4]);", "    t[6] = k_dup(t[5]);",
+    "    k_leave(&t[4], 2);", "  } else {", "    k_no_arm(t[4], 1, 43);", "  }", "  k_leave(&t[1], 3);", "",
+  ].join("\n")
+  expect emit_body("for _ in a { if let ok(b) = a { b } }") == [
+    "  t[1] = k_dup(t[0]);", "  k_for(t[1], 1, 23);", "  for (int64_t n_1 = 0; k_next(t[1], n_1, &t[2]); n_1++) {",
+    "    k_drop(&t[2]);", "    t[2] = k_dup(t[0]);", "    if (k_is_variant(t[2], &kc_ok)) {",
+    "      t[3] = k_dup(k_at(t[2], 0));", "      t[4] = k_dup(t[3]);", "      k_leave(&t[2], 2);", "    } else {",
+    "      k_drop(&t[2]);", "    }", "    next_1: __attribute__((unused));", "    k_clear(t, 2, 5);", "  }",
+    "  done_1: __attribute__((unused));", "  k_clear(t, 2, 5);", "  k_drop(&t[1]);", "  t[1] = k_unit();", "",
+  ].join("\n")
+}
+
+test "emitter: calls" {
+  expect emit_body("var b = a b = b.append(1) b[a] = f(1).with(c: a, 2) a.d()") == [
+    "  t[1] = k_dup(t[0]);", "  t[2] = k_int(INT64_C(1));", "  k_update(&t[1], &kn_append, &t[2], 1, 1, 45);",
+    "  t[2] = k_dup(t[0]);", "  t[3] = k_dup(k_fn(&kv_f));", "  t[5] = k_int(INT64_C(1));", "  k_call(&t[3], 1, 1, 57);",
+    "  k_member(&t[3], &kn_with, 1, 60);", "  t[5] = k_dup(t[0]);", "  t[6] = k_int(INT64_C(2));",
+    "  k_call_labeled(&t[3], 2, (KName *const[]){&kn_c, NULL}, 1, 65);", "  k_set_index(&t[1], &t[2], 1, 1, 49);",
+    "  t[2] = k_dup(t[0]);", "  k_member(&t[2], &kn_d, 1, 76);", "  k_call(&t[2], 0, 1, 78);", "  k_leave(&t[1], 1);", "",
+  ].join("\n")
+}
+
+test "emitter: an expect" {
+  expect emit_body("expect a < 1 expect a && a expect a == 1 expect a") == [
+    "  t[1] = k_dup(t[0]);", "  t[2] = k_int(INT64_C(1));", "  k_expect_op(&t[1], K_LT, 1, 32, &ks_0, 1, 23);",
+    "  t[1] = k_dup(t[0]);", "  if (k_operand(t[1], \"&&\", 1, 45)) {", "    t[1] = k_dup(t[0]);",
+    "    k_operand(t[1], \"&&\", 1, 45);", "  }", "  k_expect_true(&t[1], &ks_1, 1, 36);", "  t[1] = k_dup(t[0]);",
+    "  t[2] = k_int(INT64_C(1));", "  k_expect_equal(&t[1], &ks_2, 1, 50);", "  t[1] = k_dup(t[0]);",
+    "  k_expect_value(&t[1], &ks_2, 1, 64);", "  t[1] = k_unit();", "",
+  ].join("\n")
+}
+
+test "emitter: a field that a type declares twice" {
+  expect emit_lines("type T { b: Int, c: Int, b: Int } fn f(a: Int) -> T { T { c: a, b: 1, b: 2 } }") == [
+    "  t[1] = k_int(INT64_C(1));", "  t[2] = k_dup(t[0]);", "  t[3] = k_int(INT64_C(1));", "  k_record(&t[1], &kr_T);", "",
+  ].join("\n")
+}

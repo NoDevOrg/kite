@@ -35,7 +35,7 @@ Kite is an early spike. Expect the language to change without notice.
 
 - **The interpreter runs the whole language.** `kite check` and `kite test` cover everything in [REFERENCE.md](REFERENCE.md), including app cores with effects and rollback.
 - **Whole programs compile to C.** `kite emit-program` turns a file and its tests into C that prints the same report as `kite test`, app cores included. Compiled programs have no step or memory budget.
-- **The lexer, the parser and the checker are also written in Kite.** [compiler/](compiler/) compiles to C and gives the same tokens, syntax tree and diagnostics as the Swift code. The `kite` command still uses the Swift parts.
+- **The compiler to C is also written in Kite, and compiles itself.** [compiler/](compiler/) gives the same tokens, syntax tree, diagnostics and C as the Swift code. The `kite` command still uses the Swift parts.
 - **The typed compiler covers a small part of it.** `kite emit-c` turns pure functions over Int, Bool, enums, flat records and one borrowed list into C, with typed Swift and TypeScript callers. The same C builds as a native object and as WebAssembly. It has no strings, multiplication, division or effects yet.
 - **No app can host a core yet.** Effects and rollback exist only in the test host, and budgets only in the interpreter.
 - **Type annotations are parsed and not checked.** A misspelled field fails when the test runs it.
@@ -64,6 +64,8 @@ PREFIX=/usr/local ./install.sh
 mise install
 ./check.sh
 ```
+
+`./check.sh front` checks only the lexer, the parser and the checker in Kite, `./check.sh emitter` only the emitter in Kite, and `./check.sh programs` everything else. CI runs the three as separate jobs.
 
 `check.sh` tests each example on a temporary copy and fails if a run changed the copy. Only `kite test --record` writes to a source file. Update the counts in [check.sh](check.sh) when you add tests to an example.
 
@@ -155,19 +157,30 @@ It prints `hello!`. The status is `K_RETURNED` for a String or an `ok`, and `K_R
 
 ## The compiler in Kite
 
-The aim is a Kite that builds with only a C compiler. So the compiler is being rewritten in Kite, one part at a time, and each part has to print the same bytes as its Swift counterpart. The lexer, the parser and the checker are done. They are pure functions from the source to tokens, to a syntax tree and to diagnostics, and [compiler/main.c](compiler/main.c) reads the file and prints the result. Kite has no imports, so the parts are joined into one file.
+The aim is a Kite that builds with only a C compiler. So the compiler behind `kite emit-program` is also written in Kite, in four parts: the lexer, the parser, the checker and the emitter. Each part has to print the same bytes as its Swift counterpart. They are pure functions from the source to tokens, to a syntax tree, to diagnostics and to C, and [compiler/main.c](compiler/main.c) reads the file and prints the result. Kite has no imports, so the parts are joined into one file.
 
 ```sh
-cat compiler/lexer.kite compiler/parser.kite compiler/checker.kite > /tmp/compiler.kite
+cat compiler/lexer.kite compiler/parser.kite compiler/checker.kite compiler/emitter.kite > /tmp/compiler.kite
 .build/release/kite emit-program /tmp/compiler.kite > /tmp/compiler.c
 clang -std=c11 -O2 -pthread -DKITE_NO_MAIN -I runtime /tmp/compiler.c compiler/main.c runtime/kite.c -o /tmp/compiler
 /tmp/compiler dump-tokens examples/todos.kite
 /tmp/compiler dump-ast examples/todos.kite
 /tmp/compiler check examples/todos.kite
 /tmp/compiler check examples/todos.kite --json
+/tmp/compiler emit-program examples/todos.kite > /tmp/todos.c
 ```
 
-`kite dump-tokens`, `kite dump-ast` and `kite check` print the same from the Swift code, except for the time after `0 error(s) in`. [bootstrap-check.sh](bootstrap-check.sh) compares the two on every `.kite` file in the repository, on files with errors, on random edits and on thousands of sets of patterns for `match`. The driver exits with 0, with 1 for an error in the source, with 2 for wrong usage and with 3 when the Kite code traps. It traps when its source or its output is over 20,000,000 bytes, and on code nested deeper than 100,000 calls can follow, which is between 11,000 and 100,000 levels. The Swift code has neither limit. The designs of the [lexer](docs/specs/2026-12-19-kite-lexer-design.md), the [parser](docs/specs/2026-12-19-kite-parser-design.md) and the [checker](docs/specs/2026-12-19-kite-checker-design.md) have the formats, the syntax tree, every diagnostic and the conventions for the parts that follow.
+The compiler can also compile itself. This builds a second one from the C that the first one prints, and the second prints the same C again:
+
+```sh
+/tmp/compiler emit-program /tmp/compiler.kite > /tmp/second.c
+clang -std=c11 -O2 -pthread -DKITE_NO_MAIN -I runtime /tmp/second.c compiler/main.c runtime/kite.c -o /tmp/second
+/tmp/second emit-program /tmp/compiler.kite | cmp - /tmp/compiler.c
+```
+
+The C holds the path that the command was given, so use the same path each time. Building the first compiler still needs the Swift one.
+
+`kite dump-tokens`, `kite dump-ast`, `kite check` and `kite emit-program` print the same from the Swift code, except for the time after `0 error(s) in`. [bootstrap-check.sh](bootstrap-check.sh) compares the two on every `.kite` file in the repository, on files with errors, on random programs and edits, and on thousands of sets of patterns for `match`. It also checks that the compiler compiles itself to the same C. The driver exits with 0, with 1 for an error in the source, with 2 for wrong usage and with 3 when the Kite code traps. It traps when its source or its output is over 20,000,000 bytes, and on code nested deeper than 100,000 calls can follow, which is between 11,000 and 100,000 levels. The Swift code has neither limit. The designs of the [lexer](docs/specs/2026-12-19-kite-lexer-design.md), the [parser](docs/specs/2026-12-19-kite-parser-design.md), the [checker](docs/specs/2026-12-19-kite-checker-design.md) and the [emitter](docs/specs/2026-12-19-kite-emitter-design.md) have the formats, the syntax tree, every diagnostic, the order of the C and the conventions of the code.
 
 To compare them on 10,000 other random inputs, build both and run
 
@@ -176,6 +189,8 @@ python3 tools/lexcheck.py /tmp/compiler random 10000 2
 python3 tools/parsecheck.py /tmp/compiler random 10000 3
 python3 tools/diagcheck.py /tmp/compiler random 10000 4
 python3 tools/diagcheck.py /tmp/compiler matches 10000 5
+python3 tools/emitcheck.py /tmp/compiler trees 10000 6
+python3 tools/emitcheck.py /tmp/compiler edits 10000 7
 ```
 
 ## Compile a rule and generate bindings
