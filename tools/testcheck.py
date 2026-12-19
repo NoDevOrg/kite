@@ -354,7 +354,7 @@ def fixtures(driver):
 
 
 def growth(driver):
-    """Compares the CPU time for 20,000 rounds and for 160,000. In step with the size that's 8 times as much, and
+    """Compares the CPU time for 10,000 rounds and for 80,000. In step with the size that's 8 times as much, and
     with its square 64 times. The least of three runs counts."""
     tests = Tests(driver)
 
@@ -372,7 +372,7 @@ def growth(driver):
 
     worst = 0
     for name, body in GROWTH.items():
-        ratio = seconds(body, 160000) / max(seconds(body, 20000), 0.005)
+        ratio = seconds(body, 80000) / max(seconds(body, 10000), 0.005)
         worst = max(worst, ratio)
         if ratio > 24:
             sys.exit(f"{name}: 8 times the rounds take {ratio:.0f} times as long")

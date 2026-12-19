@@ -43,19 +43,19 @@ The other choice was a function that calls itself, as in Swift. It doesn't fit K
 
 | State | What it is |
 |---|---|
-| `nodes`, `ats`, `heights` | what waits for a value: an expression or a block, how far it got, and how many variables there were |
+| `nodes`, `ats` | what waits for a value: an expression or a block, and in one number how far it got and how many variables there were |
 | `vals` | operands that are done |
-| `names`, `slots` | the variables of all calls, innermost last |
-| `saved` | numbers that a call or a loop restores |
-| `closures` | the functions that are running |
+| `names`, `slots`, `base` | the variables of all calls, innermost last, and where those of the current call start |
+| `calls`, `closure` | what each waiting call goes back to, and the function that is running |
+| `loops`, `counts` | what `break` goes back to, and the numbers of loops and of methods that call a function |
 | `cells` | variables that lambdas share with their block |
-| `steps`, `last`, `unsampled`, `made` | the budgets |
+| `steps`, `last`, `unsampled`, `built`, `wall` | the budgets |
 
-Each round does one of four things: it starts an expression, gives a value to what waits for it, starts a statement, or calls a function value. Taking something off `nodes` also drops the variables declared since it was put there, so no scope needs code at its end.
+`mode` says what the next round does: start an expression, give a value to what waits for it, start a statement, call a function value, return from a call, change a variable in place, go on with a method that calls a function, or count the memory. Taking something off `nodes` also drops the variables declared since it was put there, so no scope needs code at its end.
 
 A guest call adds entries to these lists and no host call. At 99,999 calls deep the host is as deep as at the start. The limit of 100,000 is a counter.
 
-**Traps.** A guest trap stores the message and the place, and ends the loop for this test. Functions outside the loop return a Result or a record with the message. Nothing in the interpreter may trap by itself on any guest program, so it checks overflow, indexes and sizes before each operation. Where a guest value can be deeper than 100,000 levels, the functions that walk it keep a list instead of calling themselves: printing, comparing, sorting keys and counting memory. `==` on two values uses the host's `==`, which recurses in C on the 1 GB stack, as the Swift interpreter does on its own.
+**Traps.** A guest trap stores the message and the place, and ends the loop for this test. Functions outside the loop return a Result or a record with the message. Nothing in the interpreter may trap by itself on any guest program, so it checks overflow, indexes and sizes before each operation. Where a guest value can be deeper than 100,000 levels, the functions that walk it keep a list instead of calling themselves: printing, comparing, sorting keys and counting memory. `run_equal`, which compares two values, keeps such a list too.
 
 **`break`, `continue`, `return` and `?`** take entries off the lists until they are as long as the loop or the call found them.
 
@@ -82,7 +82,7 @@ A lambda captures the names that it or a lambda inside it reads, without its own
 1. A `var` that some lambda in the function reads and some statement in the function assigns.
 2. A name that its scope declares after a lambda in that scope has read it. The lambda may have to see that declaration later. The scope makes such a cell when it opens, still empty. Looking a name up skips empty cells, and a lambda that captures an empty cell also captures what the name means further out.
 
-`run_scopes` finds both kinds before the tests run, with one walk over the program in the order of the source. Most functions have neither.
+`run_find_scopes` finds both kinds before the tests run, with one walk over the program in the order of the source. Most functions have neither.
 
 The weak reference in `Env.storable` has no counterpart. It keeps a lambda and its scope from holding each other, and can't be seen from a program: every way to read a variable goes through `lookup`, which returns a strong copy, so `a lambda outlived the scope it was made in` can't be reached.
 
@@ -90,7 +90,7 @@ The weak reference in `Env.storable` has no counterpart. It keeps a lambda and i
 
 ## Budgets
 
-**Steps.** Swift counts one for each expression that it starts, before anything inside it. `expect a < b` counts three more for comparing the two results. The loop counts at the same places, in the same order, also where it handles a simple callee or operand without a round of its own. A test fails on the first step past the limit, at the place of the last call, assignment or `expect` that started. That place carries over from one test to the next, as in Swift.
+**Steps.** Swift counts one for each expression that it starts, before anything inside it. `expect a < b` counts three more for comparing the two results. The loop counts at the same places, in the same order, A test fails on the first step past the limit, at the place of the last call, assignment or `expect` that started. That place carries over from one test to the next, as in Swift.
 
 **Items.** The same checks at the same places with the same messages: `range`, `+` on Strings and Lists, `append`, `set` and `add` for a new key, `join`, `bytes` and `decode_utf8`. The host's own limit has to stay out of the way, so the driver sets it to 1,000,000,000 for `test`.
 
@@ -100,7 +100,7 @@ The weak reference in `Env.storable` has no counterpart. It keeps a lambda and i
 
 Kite can't ask. The rule here:
 
-> A value that holds others counts as 48 bytes and another 48 for each item, and an entry of a Dict or Set as three items. Text counts as its bytes. A value that several places share counts once. A test fails when the values it can still reach, and what it is about to build, count more than the limit.
+> A value that holds others counts as 48 bytes and another 48 for each item, and an entry of a Dict or Set as three items. A lambda counts as four items more than the variables it has captured. Text counts as its bytes, in steps of 48. A value that several places share counts once. A test fails when the values it can still reach, and what it is about to build, count more than the limit.
 
 48 is the number that Swift charges for an item before it builds one. Measured with the default limit, Swift's interpreter holds:
 
@@ -116,9 +116,11 @@ Kite can't ask. The rule here:
 | Dict entries | 2,093,750 | 128 | 144 |
 | Set items | 2,093,750 | 128 | 144 |
 
-How it is counted: `built` is the sum of everything that the test has built, dead or alive. It is also where values get their numbers from. Every operation adds its cost before it builds, so a large one can't take memory first and fail later. When `built` passes a mark, the loop walks everything that the test can reach, visits each number once, and adds it up. If that and the pending cost are over the limit, the test fails. Otherwise the next mark is as far ahead as the limit allows, and at least a quarter of the limit. So the walks cost at most a constant for each item built, and a test never fails for what it has dropped.
+How it is counted: `built` is the sum of everything that the test has built, dead or alive. It is also where values get their numbers from. Every operation adds its cost before it builds, so a large one can't take memory first and fail later. When `built` passes a mark, the loop walks everything that the test can reach, visits each number once, and adds it up. If that and the pending cost are over the limit, the test fails. Otherwise the next mark is as far ahead as the limit allows, and at least a quarter of the limit or 4,096 items. What the item limit refuses is never built, so it costs nothing and that message comes first. So the walks cost at most a constant for each item built, and a test never fails for what it has dropped.
 
-Variables and waiting calls don't count themselves, only their values do. There are at most 100,000 calls. The process takes more than the rule counts, because a boxed value has a header. "Checked" has the measured ratio.
+Variables and waiting calls don't count themselves, only their values do. There are at most 100,000 calls. The process takes more than the rule counts, because a boxed value has a header. With the default limit of 256 MB, the process held 605 MB when a test failed that keeps lists of Ints, 702 MB for tuples, 754 MB for records, 879 MB for `some(n)`, 824 MB for Dicts, 670 MB for lambdas, 331 MB for long Strings and 1,287 MB for short ones. Swift's held between 250 and 282 MB on the same programs. So `--max-memory` bounds what a program holds, and the process takes 1.3 to 5 times that.
+
+Swift's first answer in a test is only the base, so a first value that is too large by itself gets through there. Here it fails. That shows only with a `--max-memory` under 48, or a larger `--max-items`.
 
 ## Update in place
 
@@ -212,9 +214,11 @@ Allowed, and there are no others:
 - `with` with two unknown labels names the first.
 - Past the 1 GB stack, Swift crashes.
 
+Two more are in Swift's interpreter and not in the language. `--max-steps 9223372036854775807` crashed it, because a sum didn't fit an Int. This change fixes that, and `expect-check.sh` pins it. With `--max-items` near that number and a range of that size, Swift still crashes, where the interpreter in Kite says that the test needs more memory. No useful limit gets near it, so this change leaves it.
+
 ## Names
 
-Cases start with `val_` for values and `do_` for work that waits. Functions start with `run_`, except the dump `dump_tests`. `namecheck.py` gets both.
+Cases start with `val_` for values and `do_` for the work that a walk has left. Functions start with `run_`, except the dump `dump_tests`. `namecheck.py` gets both.
 
 ## Known traps
 
@@ -238,20 +242,74 @@ Cases start with `val_` for values and `do_` for work that waits. Functions star
 
 `tools/testcheck.py` runs `kite test` from the Swift build and from the driver, and compares stdout, stderr and status. Only the time is left out.
 
-- **Files.** Every tracked `.kite` file and the joined compiler, with each flag. Files that use app cores have to be refused with the sentence, and their number is pinned.
-- **Errors.** A source for each row of the first table, with its message and place written out. The tool finds each `KiteError` in `Interpreter.swift` by its line, and fails when one has no source and isn't on the list of those that can't be reached. A message that several operators or methods share has a source for each.
+- **Files.** Every tracked `.kite` file and the joined compiler, with 11 sets of flags. Files that use app cores have to be refused with the sentence. Their other tests run too, from a copy in which the lines of the tests with an app core are empty.
+- **Errors.** A source for each row of the first table, with its message and place written out in `tools/testcases.py`. The tool reads the messages out of `Interpreter.swift`, and fails when one has no source and isn't on the list of those that can't be reached or belong to app cores. A message that several operators or methods share has a source for each.
 - **Steps.** Programs whose number of steps was found with Swift and is pinned. Both builds pass with that number and fail with one less.
 - **Items and recursion.** Just under and just over each limit.
 - **Memory.** The rule: pinned sources on both sides of the limit, garbage that must not count, a value in many places, and tests after the one that failed.
-- **Scopes.** Pinned sources for closures, shadowing, late declarations and cells.
-- **Sharing.** A value that holds itself twice, 50 levels deep, and a grid of one shared row pass with `--max-memory 2`, and the first one fast.
-- **Growth.** Lists of 10,000 to 80,000 items built by `append`, a Dict and a Set, `xs[i] = v`, `grid[r][c] = v`, and a DP loop over 40,000. The time for twice the items has to stay under three times. The same with a lambda in the loop that has captured the list.
-- **Random programs.** Those of `randomcheck.py` without the app core, and small programs about scopes, with the step budget set at random so that tests stop in the middle.
-- **Three ways.** Those programs without budgets, compiled by `emit-program` give the same report.
-- **Inside Swift.** The Swift interpreter runs `dump_tests` on a few small sources.
-- **Sanitizers.** Files, errors, scopes and random programs, with leak detection on Linux. Failing tests leave nothing behind, because a guest trap is no host trap.
+- **The language.** `fixtures/interpreter.kite` has 435 tests of values, methods, scopes, shadowing, late declarations and shared variables. Most fail, so that the report shows the value. It is one of the files above, and `program-check.sh` compares its report with the compiled program's.
+- **Sharing.** A value that holds the one before it twice, 200 levels deep, and a grid of one shared row pass with `--max-memory 32`.
+- **Growth.** Eight loops that change a variable in place: `append`, also while a lambda holds the variable, `drop_last`, `xs[i] = v`, `xs[i][j] = v`, a Dict, a Set, and a DP loop. The CPU time for 80,000 rounds has to stay under 24 times that for 10,000. In step with the size it's 8, with the square 64.
+- **Random programs.** Those of `randomcheck.py` without the app core, also with step and item budgets set at random so that tests stop in the middle.
+- **Three ways.** Those programs without budgets, compiled by `emit-program`, give the same report.
+- **Inside Swift.** The Swift interpreter runs `dump_tests` on five small sources with three sets of budgets, in both forms.
+- **Sanitizers.** The fixtures, the errors, the steps and the refusals, with leak detection on Linux. Failing tests leave nothing behind, because a guest trap is no host trap.
 
-`seed-check.sh` runs `kite test` from the seed on the examples and fixtures without app cores, with pinned counts, and `algocheck.py` through it.
+`seed-check.sh` runs `kite test` from the seed on the same programs that it compiles, and compares the two reports. It also runs `algocheck.py` through it.
+
+## Checked
+
+On Linux arm64 with 20 cores. "CI" below has the runs on GitHub's machines.
+
+**Speed.** The best of five runs of `kite test --quiet`, one at a time. The Kite build is `./build.sh` with GCC 13.
+
+| File | Swift | Kite | |
+|---|---|---|---|
+| `algocheck.py`, 1,959 tests | 88 ms | 348 ms | 3.9x |
+| `examples/algorithms.kite` | 8 ms | 33 ms | 3.9x |
+| `fixtures/programs.kite` | 665 ms | 2,191 ms | 3.3x |
+| `fixtures/interpreter.kite` | 256 ms | 521 ms | 2.0x |
+| `fixtures/limits.kite` | 3,364 ms | 5,881 ms | 1.7x |
+| the compiler's 53 tests | 595 ms | 2,359 ms | 4.0x |
+
+About 100 ms of the first row is lexing, parsing and checking. `gprof` and `gcov` show no single place to fix in the rest. The 355,000 steps take about 22 million calls of the runtime, spread over the whole loop. `k_binary` has a quarter of the time, and its largest user is the comparison of names when a variable is looked up, with 9% of the calls.
+
+**Update in place.** Milliseconds for a loop of N rounds in the Kite build:
+
+| Loop | 10,000 | 20,000 | 40,000 | 80,000 |
+|---|---|---|---|---|
+| `xs = xs.append(i)` | 20 | 38 | 78 | 150 |
+| `xs[i] = v`, on two lists | 71 | 111 | 225 | 463 |
+| `g[i][j] = v` | 41 | 101 | 160 | 326 |
+| `d = d.set(i, i)` | 28 | 56 | 112 | 233 |
+| `s = s.add(i)` | 38 | 48 | 108 | 191 |
+| a DP loop | 132 | 214 | 423 | 859 |
+
+Removing the first key of a Dict again and again takes time with the square of the size, in both builds.
+
+**Random programs.** 40 programs with 9,600 tests gave the same report in both interpreters and compiled, and in both interpreters with 200 random small budgets. `bootstrap-check.sh` runs 6 of them.
+
+**Each check broken once.** Each line is one change to `compiler/interpreter.kite` in a clone. All of them compile. `./bootstrap-check.sh interpreter` exited with 1 for each, and the groups of `testcheck.py` in the last column failed when run by themselves.
+
+| Change | Fails |
+|---|---|
+| `<=` gives `<` | files |
+| `max` gives the smaller | files, random |
+| another text for `while needs a Bool condition` | errors, files |
+| `?` fails at the place of the last call | errors, files |
+| a lambda copies a `var` | memory, files |
+| `!` takes two steps | steps, files, random |
+| `append` allows one item too many | limits, files, random |
+| one more call is allowed | limits, files |
+| `append` copies the list | growth, 58 times as long for 8 times the rounds |
+| `set` moves a key that is there to the end | files |
+| the smallest group first | files, random |
+| `line` in the JSON has the column | refusals, files, random |
+| a failed test exits with 0 | all seven |
+| twice the memory | memory |
+| no new seed | `seed-check.sh` exits with 1 |
+
+**What the checks don't cover.** Text that isn't ASCII in the methods of Strings, where the builds differ on purpose. The exact size at which Swift's memory budget ends. Values nested deeper than a test can build in 10,000,000 steps. Windows, and 32-bit machines, which the runtime doesn't support.
 
 ## Not in this change
 

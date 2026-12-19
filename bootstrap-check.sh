@@ -240,6 +240,8 @@ examples() {
   example todos 3
   echo "bootstrap-check: 28 tests in the five examples give the same report from the Kite emitter's C and in the interpreter"
 }
+# This one measures time, so it runs by itself. It's the first, because such a mistake slows the others down.
+if wants interpreter; then group testcheck "interpreter" ./driver growth; fi
 # Side by side, because many groups don't keep every core busy.
 if wants emitter; then
   start fixed_point
@@ -269,8 +271,6 @@ if wants checker; then
   start group diagcheck "checker" "$root/compiler/lexer.kite" interpreter "$root/compiler/parser.kite" "$root/compiler/checker.kite" "$files"
 fi
 join
-# This one measures time, so it runs by itself.
-if wants interpreter; then group testcheck "interpreter" ./driver growth; fi
 usage() {
   local status=0
   "$@" > usage.txt 2>&1 || status=$?
