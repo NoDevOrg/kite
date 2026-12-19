@@ -15,7 +15,7 @@ The aim is a Kite that builds with only a C compiler. The [lexer](2026-12-19-kit
 
 1. **No language changes, no type checking, no budgets in compiled programs, the typed modes stay as they are (coordinator).**
 2. **`kite emit-program <file>` is the reference (coordinator).** Its stdout, its stderr and its exit status all have to match, except for wrong usage, where the driver prints its own usage, and above the driver's limits. `ProgramCompiler.swift` doesn't change. Its output has no order to fix, see "Order".
-3. **`fn dump_program(path: String, source: String) -> Result<String, String>` (my call).** `ok` is the C. `err` is the error line. `emit(program, own, path)` returns the C for a program that has no diagnostics. `program` includes the prelude and `own` doesn't.
+3. **`fn dump_program(path: String, source: String) -> Result<String, String>` (my call).** `ok` is the C. `err` is the error line. `emit(program, own, path, size)` returns the C for a program that has no diagnostics. `program` includes the prelude and `own` doesn't.
 4. **The driver's command is `emit-program <file>` (coordinator).** It prints an `err` to stderr, where the other commands print to stdout, because the reference does. That includes the line for a file that can't be read.
 5. **One loop with a list of work (coordinator for no recursion, my call for the shape).** See "How it works".
 6. **No seed and no CI job without Swift (coordinator).** The fixed point is checked on each run and its C is thrown away.
@@ -80,7 +80,7 @@ The order in which the numbers are given out is the part that is easy to get wro
 - A prototype comes when a function starts, and its definition when it ends. Lambdas are numbered when they start, and the numbers of lambdas and loops never start again.
 - An `expect` registers its source before its operands. A method's name comes after the receiver and before the arguments, the labels after all arguments, and the name of an update in place after its arguments. The strings in the pattern of an arm come before its body, and after the body of the arm before it.
 - A loop gets its number after its list or its cap. Its condition belongs to the loop around it.
-- Each expression reserves its slot before its parts. A call also reserves the slot after the callee, even without arguments. A loop starts counting from its own first slot, both its cleanup lines use what its body needed, and afterwards the larger of the two counts holds.
+- Each expression reserves its slot before its parts. A call also reserves the slot after the callee, even without arguments, and an update in place such as `xs = xs.drop_last()` reserves the slot of a first argument that it doesn't have. A loop starts counting from its own first slot, both its cleanup lines use what its body needed, and afterwards the larger of the two counts holds.
 - A name that a scope already has keeps its slot, whether that is a cell or not, and the new value moves there. A `let` with a plain name or `_` then gives its own slot back, but only if no cells sit between them.
 
 A record type can declare a field twice, and a literal then writes that field's value twice. Literals inside one another double it each time: 13 levels in 140 bytes of source give 440 KB of C. So no cap for the loop follows from the size of the source. Its cap is 1,000,000,000,000, like the checker's search, and the item limit stops the lines of one function long before it. The cap of each other loop is the number of items it walks.
@@ -103,7 +103,7 @@ Equal C1 and C2 show that the Kite emitter agrees with the Swift one on this sou
 
 `tools/emitcheck.py` compares the driver with `kite emit-program` on stdout, stderr and exit status.
 
-- **The sample.** A source with functions, a lambda that captures a cell, a loop, a match, a test and a core, and its C written out. So two emitters that are wrong in the same way don't pass, and both hosts have to print the same.
+- **The sample.** A source with functions, a lambda that captures a cell, a loop, a match, a test and a core, and its C written out in `fixtures/emitted.c`. So two emitters that are wrong in the same way don't pass, and both hosts have to print the same.
 - **Repeated runs.** `kite emit-program`, 20 times on each of several inputs.
 - **Files.** Every tracked `.kite` file and the joined compiler, with how many give C and how many give an error.
 - **Errors.** A source for each row of "What can go wrong" that the driver shares, with the message written out. The pinned sources of `lexcheck.py`, `parsecheck.py` and `diagcheck.py` too, where the line on stderr has to be the first of the errors written there.
@@ -117,6 +117,55 @@ Equal C1 and C2 show that the Kite emitter agrees with the Swift one on this sou
 - **Sanitizers.** Files, errors, constructs, text and random programs, with leak detection on Linux.
 
 `bootstrap-check.sh` also checks the fixed point, checks the names of four parts, and builds the five examples from the Kite emitter's C and compares their reports with `kite test`. `examples/language.kite` runs without its runaway test, as in `program-check.sh`.
+
+## Checked
+
+All of this ran on Linux on arm64 with 20 cores, at the commit that adds this section or the one before it. CI repeats `check.sh` on macOS and on Linux.
+
+**The script.** `./check.sh` exits with 0, and so does each half. The comparison covers 30 files and the joined compiler, 790 sources with errors, 143 small sources, 572 sources with text, 35 deep or long ones, and 4,060 random inputs. The interpreter group covers 30 files, the joined compiler and 996 pinned sources with `--max-steps 100000000 --max-memory 2000 --max-items 20000000`. Under the sanitizers, with leak detection, the groups cover the files, the errors, the constructs, the text, the nesting and 810 random inputs.
+
+**The fixed point.** The joined compiler has 134,497 bytes and its C 598,983. That is 3.0% of the driver's limit, so there is room for C 33 times as large. C1, C2 and C3 are the same.
+
+| Stage | Time |
+|---|---|
+| `kite emit-program`, the Swift emitter | 43 ms |
+| Clang builds driver 1 with `-O2` | 3.3 s |
+| driver 1 emits the compiler | 87 ms |
+| Clang builds driver 2 | 3.3 s |
+| driver 2 emits the compiler | 87 ms |
+
+**Large random runs, by hand.** No output differed.
+
+| Inputs | Seed | Plain, total | Gave C | Had an error | Sanitized, total | Gave C | Had an error |
+|---|---|---|---|---|---|---|---|
+| random programs with every construct | 1001, 2001 | 40,000 | 40,000 | 0 | 5,000 | 5,000 | 0 |
+| programs of `randomcheck.py` | from 1001, from 5001 | 1,500 | 1,500 | 0 | 100 | 100 | 0 |
+| edits of programs | 1001, 2001 | 30,000 | 5,864 | 24,136 | 4,000 | 814 | 3,186 |
+| edits of tokens | 1001, 2001 | 60,000 | 3,071 | 56,929 | 5,000 | 254 | 4,746 |
+
+**Each check broken once.** Each break was made in a fresh clone, where `bootstrap-check.sh` exited with 1. The C that the broken emitter printed for the compiler still compiled, so none of these is a failed build. Where the emitter's own tests stop the script first, the groups of `emitcheck.py` also ran directly on the broken driver.
+
+| Break | What stopped the script | Groups that differ |
+|---|---|---|
+| lambdas named `kL_` instead of `kl_` | the emitter's own tests | sample, files, errors, constructs, random |
+| the names in reverse order | the emitter's own tests | all |
+| the functions in reverse order | the fixed point, the sample, the files, the interpreter | all but text |
+| `?` without its escape | the emitter's own tests | sample, files, text, random programs with every construct |
+| `return r;` in place of `goto ret;`, which skips the cleanup | the emitter's own tests | all but text |
+| a captured `var` without its cell | the emitter's own tests | sample, files, constructs, random |
+| a colon more in "unknown name" | the checker's own tests | files, errors |
+| the error on stdout | files | files, errors |
+| exit status 0 after an error | files | files, errors |
+| a space more in `k_not(`, which no test of the emitter pins | the fixed point (C1 and C2 differ), the sample, the files, the interpreter | all but errors and text |
+
+Each new step that runs in the background also failed once, with a wrong count or an extra byte: the fixed point, the examples, the plain groups, the sanitized groups and the interpreter group. The script exited with 1 each time. Swift's output needed no fix for its order, so there is no such fix to break.
+
+**What this doesn't cover.** The comparison shows that the two emitters agree, not that the C is right. `program-check.sh` and the five examples are for that. The random programs with every construct pass the checker but mostly make no sense to run, so nothing runs them. Nothing compares paths that aren't UTF-8, or C over the driver's limit.
+
+## Found on the way
+
+- The first random programs found a mistake that the 30 files and the compiler itself don't show. `xs = xs.drop_last()` in a loop reserves a slot for an argument that isn't there, and the Kite emitter didn't, so a cleanup line had another number. The fixed point held all the while. A small source now pins it.
+- Neither the Swift emitter nor the runtime needed a change.
 
 ## Not in this change
 
