@@ -332,12 +332,12 @@ _Noreturn static void trap(int line, int col, const char *format, ...) {
     case 'd': add_int(&message, va_arg(args, int64_t)); break;
     case 'v': render(&message, va_arg(args, V)); break;
     case 'b': {
-      const Buffer *b = va_arg(args, const Buffer *);
+      const Buffer *b = va_arg(args, Buffer *);
       add_bytes(&message, b->bytes, b->size);
       break;
     }
     case 'k': {
-      const KStr *s = va_arg(args, const KStr *);
+      const KStr *s = va_arg(args, KStr *);
       add_bytes(&message, s->bytes, (size_t)s->size);
       break;
     }
