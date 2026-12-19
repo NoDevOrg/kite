@@ -61,7 +61,8 @@ type RunClosure {
 // that a lambda reads and a statement assigns. `plain` says that there are none of either.
 type RunScopes { early: Set<String>, shared: Set<String>, plain: Bool }
 
-type RunLimits { failures: Int, steps: Int, memory: Int, items: Int }
+// `updates` is how many steps one update can take.
+type RunLimits { failures: Int, steps: Int, memory: Int, items: Int, updates: Int }
 
 // What every test of a program shares.
 type RunProgram {
@@ -94,6 +95,24 @@ type RunDone { value: RunValue, error: String, items: Int, grown: Bool, large: B
 // What a call has to restore. `nodes`, `vals`, `loops` and `counts` are the sizes of those lists.
 type RunCall { closure: RunClosure, base: Int, nodes: Int, vals: Int, loops: Int, counts: Int }
 
+// An `update` that is running. A failure takes the test back to the `send` that called it: to the sizes of these
+// lists and to the function around it. `start` is the step before its first, and `deadline` the one at which a
+// budget around it ends.
+type RunUpdate {
+  app: Int
+  action: RunValue
+  start: Int
+  deadline: Int
+  closure: RunClosure
+  base: Int
+  nodes: Int
+  vals: Int
+  slots: Int
+  calls: Int
+  loops: Int
+  counts: Int
+}
+
 // What a test can reach: its size in items of 48 bytes, and the cells among it.
 type RunLive { size: Int, cells: Set<Int> }
 
@@ -106,7 +125,7 @@ type RunLoop { nodes: Int, vals: Int, counts: Int }
 
 // What `kite test` prints. `form` is `text`, `quiet` or `json`, and the limits are numbers. It's `ok` if
 // every test passes. The text ends where the time goes, and the JSON has a NUL there.
-fn dump_tests(path: String, source: String, form: String, failures: String, steps: String, memory: String, items: String) -> Result<String, String> {
+fn dump_tests(path: String, source: String, form: String, failures: String, steps: String, memory: String, items: String, updates: String) -> Result<String, String> {
   let own = match parse(source) {
     ok(program) -> program
     err(e) -> { return err(run_diagnostics(path, form, [e])) }
@@ -120,6 +139,7 @@ fn dump_tests(path: String, source: String, form: String, failures: String, step
     steps: steps.to_int().or(10000000)
     memory: memory.to_int().or(256)
     items: items.to_int().or(1000000)
+    updates: updates.to_int().or(1000000)
   }
   let (c, _) = check_declarations(program, size)
   let (p, bodies) = run_prepare(c, program, limits, size)
@@ -363,7 +383,8 @@ fn run_names(c: Dict<String, (String, Int)>, pattern: Pattern) -> List<String> {
 // `mode` says what comes next: 0 starts `expr`, 1 gives `value` to what waits for it, 2 starts statement
 // `index` of `block`, 3 calls the function below the last `argc` values of `vals`, 4 returns `value` from the
 // current call, 5 changes a variable in place, 6 goes on with a method that calls a function, 7 counts the
-// memory and goes on with `after`, and -1 ends the test.
+// memory and goes on with `after`. -1 is the end of the test or a failure, which is rolled back if an update is
+// running. -2 ends the test also then, because its own steps ran out.
 //
 // `built` is the size of everything that was built, in items of 48 bytes. Once it reaches `wall`, the count
 // finds out how much of that the test can still reach. A value that may be large adds to `built` before it is
@@ -419,6 +440,9 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
   var queues = []
   var checked = []
   var failures = []
+  // The updates that are running, the innermost last, and the first step that is past some budget.
+  var updates = []
+  var deadline = if step_limit == most { most } else { step_limit + 1 }
   for name in run_early(p.cases, body.scopes, t.body) {
     names = names.append(name)
     slots = slots.append(val_cell(cells.count))
@@ -427,13 +451,13 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
   // Every round starts an expression or a statement, or finishes one. Starting an expression takes a step, and
   // between two of those there are only as many rounds as the source has statements and expressions, or as a
   // list has items. The step limit, which is an Int, ends the test.
-  while mode >= 0, max most {
+  while true, max most {
     if mode == 0 {
       steps = steps + 1
-      if steps > step_limit {
-        wrong = run_out_of_steps(t.name, step_limit)
+      if steps >= deadline {
+        wrong = run_out_of_steps(t.name, p.limits, updates, steps)
         place = last
-        mode = -1
+        mode = if steps > step_limit { -2 } else { -1 }
         continue
       }
       mode = 1
@@ -781,13 +805,15 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
                 vals = vals.drop_last()
                 if x.asserts {
                   // Swift evaluates the comparison of the two results as an expression with two names.
-                  steps = steps + 3
-                  if steps > step_limit {
-                    wrong = run_out_of_steps(t.name, step_limit)
+                  if steps + 3 >= deadline {
+                    // The step that fails is the last one that counts.
+                    steps = max(deadline, steps + 1)
+                    wrong = run_out_of_steps(t.name, p.limits, updates, steps)
                     place = last
-                    mode = -1
+                    mode = if steps > step_limit { -2 } else { -1 }
                     continue
                   }
+                  steps = steps + 3
                   let (op, loc) = match x.actual { ex_binary(op, _, _, loc) -> (op, loc), _ -> ("", x.loc) }
                   let done = run_operate(op, left, value, item_limit, built)
                   if done.error != "" {
@@ -900,8 +926,9 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
             }
             if phase == 2147483650 {
               // An `update` has returned the next state, perhaps with effects.
-              let app = match vals[vals.count - 1] { val_app(n) -> n, _ -> 0 }
-              vals = vals.drop_last()
+              let app = updates[updates.count - 1].app
+              deadline = updates[updates.count - 1].deadline
+              updates = updates.drop_last()
               match value {
                 val_next(state, effects, _) -> {
                   states[app] = state
@@ -1286,9 +1313,23 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
             else if kind == 6 {
               match p.globals.get("update") {
                 some(update) -> {
+                  updates = updates.append(RunUpdate {
+                    app: app
+                    action: args[0]
+                    start: steps
+                    deadline: deadline
+                    closure: closure
+                    base: base
+                    nodes: nodes.count
+                    vals: vals.count
+                    slots: slots.count
+                    calls: calls.count
+                    loops: loops.count
+                    counts: counts.count
+                  })
+                  if p.limits.updates < most - steps { deadline = min(deadline, steps + p.limits.updates + 1) }
                   nodes = nodes.append(calling)
                   ats = ats.append(slots.count * 4294967296 + 2147483650)
-                  vals = vals.append(receiver)
                   vals = vals.append(update)
                   vals = vals.append(states[app])
                   vals = vals.append(args[0])
@@ -1444,6 +1485,15 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
           holders = holders.append(items)
         }
         if wrong != "" {
+          // A lambda may still read the variable after a rollback, so it gets its value back.
+          for back in range(0, holders.count) {
+            let level = holders.count - 1 - back
+            var items = holders[level]
+            match args[level] { val_int(n) -> { items[n] = target }, _ -> {} }
+            built = built + 1
+            target = val_list(items, built)
+          }
+          if cell >= 0 { cells[cell] = target } else { slots[i] = target }
           place = loc
           mode = -1
           continue
@@ -1463,8 +1513,8 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
           var items = match target { val_list(list, _) -> list, _ -> [] }
           target = val_unit
           wrong = run_change_error(items.count, method, args, item_limit)
+          built = built + 1
           if wrong == "" {
-            built = built + 1
             match method {
               "append" -> {
                 items = items.append(args[0])
@@ -1477,8 +1527,8 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
               "set" -> { match args[0] { val_int(n) -> { items[n] = args[1] }, _ -> {} } }
               _ -> { items = items.drop_last() }
             }
-            target = val_list(items, built)
           }
+          target = val_list(items, built)
         } else if run_has_entries(target, method) {
           wrong = run_entry_error(target, method, args, item_limit)
           if wrong == "" {
@@ -1503,10 +1553,11 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
         } else {
           built = built + run_method_cost(target, method, args, item_limit)
           let done = run_method(target, method, args, [], item_limit, built)
-          target = done.value
           wrong = done.error
+          if wrong == "" { target = done.value }
         }
         if wrong != "" {
+          if cell >= 0 { cells[cell] = target } else { slots[i] = target }
           place = run_loc(e)
           mode = -1
           continue
@@ -1514,10 +1565,12 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
       }
       if cell >= 0 { cells[cell] = target } else { slots[i] = target }
     } else if mode == 7 {
-      let held = [vals, slots, states, failures.fold([], (all, list) -> all + list.map(failure -> failure.message))] + queues
+      let held = [vals, slots, states, updates.map(update -> update.action)] + queues +
+        failures.map(list -> list.map(failure -> failure.message))
       let live = run_live(held, value, calls.map(call -> call.closure).append(closure), cells, memory_limit)
       if live.size + pending > memory_limit {
-        wrong = "test " + run_quote(t.name) + " needed more than " + p.limits.memory.to_string() + " MB of memory (--max-memory)"
+        pending = 0
+        wrong = run_budget_name(t.name, updates) + " needed more than " + p.limits.memory.to_string() + " MB of memory (--max-memory)"
         last = spot
         place = spot
         mode = -1
@@ -1528,7 +1581,7 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
         pending = 0
         mode = after
       }
-    } else {
+    } else if mode == 6 {
       // A method that calls a function for each item: 0 is `map`, 1 `filter`, 2 `any`, 3 `all`, 4 `fold` and
       // 5 `sort_by`. `vals` has the list, the function, the result so far of a `fold`, and then the results.
       let kind = counts[counts.count - 3]
@@ -1572,6 +1625,38 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
         _ -> {}
       }
       if mode == 1 { while vals.count > start, max vals.count { vals = vals.drop_last() } }
+    } else {
+      if mode == -2 || wrong == "" || updates.count == 0 { break }
+      // The innermost update failed. The test goes on after the `send` that called it, with nothing undone but the
+      // call: not the steps, not `last`, and not what the update did to an app itself.
+      let update = updates[updates.count - 1]
+      updates = updates.drop_last()
+      deadline = update.deadline
+      let message = "update(" + run_render(update.action) + ") failed and was rolled back: " + wrong
+      let size = message.bytes().count
+      built = built + size / 48 + 1
+      var list = failures[update.app]
+      failures[update.app] = []
+      list = list.append(RunFailure { message: val_string(message, size, built), loc: place })
+      failures[update.app] = list
+      while slots.count > update.slots, max slots.count {
+        match slots[slots.count - 1] { val_cell(n) -> { built = built + run_cost(cells[n]) }, _ -> {} }
+        slots = slots.drop_last()
+        names = names.drop_last()
+      }
+      while nodes.count > update.nodes, max nodes.count {
+        nodes = nodes.drop_last()
+        ats = ats.drop_last()
+      }
+      while vals.count > update.vals, max vals.count { vals = vals.drop_last() }
+      while calls.count > update.calls, max calls.count { calls = calls.drop_last() }
+      while loops.count > update.loops, max loops.count { loops = loops.drop_last() }
+      while counts.count > update.counts, max counts.count { counts = counts.drop_last() }
+      closure = update.closure
+      base = update.base
+      value = val_unit
+      wrong = ""
+      mode = 1
     }
   }
   if wrong == "" {
@@ -1858,8 +1943,19 @@ fn run_match(c: Dict<String, (String, Int)>, pattern: Pattern, value: RunValue) 
   some(found)
 }
 
-fn run_out_of_steps(name: String, limit: Int) -> String {
-  "test " + run_quote(name) + " ran out of steps: it took more than " + limit.to_string() + " (--max-steps)"
+// The message for a step that is past a budget. It names the outermost budget that is over.
+fn run_out_of_steps(name: String, limits: RunLimits, updates: List<RunUpdate>, steps: Int) -> String {
+  let over = if steps > limits.steps { [] } else { updates.filter(update -> steps - update.start > limits.updates).slice(0, 1) }
+  run_budget_name(name, over) + " ran out of steps: it took more than " +
+    if over.count == 0 { limits.steps.to_string() + " (--max-steps)" } else { limits.updates.to_string() + " (--max-update-steps)" }
+}
+
+// The last of `updates`, or the test if there is none.
+fn run_budget_name(name: String, updates: List<RunUpdate>) -> String {
+  match updates.last() {
+    some(update) -> "update(" + run_render(update.action) + ")"
+    none -> "test " + run_quote(name)
+  }
 }
 
 // What an `expect` evaluates after its first expression.
@@ -3141,7 +3237,7 @@ fn run_json(path: String, results: List<RunResult>) -> String {
 fn run_report(source: String) -> String { run_limited(source, "text", "20", "10000000", "256", "1000000") }
 
 fn run_limited(source: String, form: String, failures: String, steps: String, memory: String, items: String) -> String {
-  match dump_tests("a", source, form, failures, steps, memory, items) {
+  match dump_tests("a", source, form, failures, steps, memory, items, "20") {
     ok(text) -> text
     err(text) -> text
   }
@@ -3233,4 +3329,14 @@ test "interpreter: an app core" {
     "(a:2:42) nothing to respond to; check an effect with app.expect_effect first"
   let left = run_split(run_report(core + "test \"a\" { start(1).send(10) }"))
   expect left[2].slice(6, 80) == "  http.get(\"/a\", on: <fn>)"
+}
+
+test "interpreter: a failed update is rolled back" {
+  let core = "fn update(s: Int, a: Int) -> Int { if a == 0 { 1 / 0 } while a > 5, max 99 { } s + a }\n"
+  let passes = "app.send(1) app.send(0) app.send(6) app.send(2) app.expect_failure(\"update(0) failed and was rolled back: division by zero\")"
+  expect run_report(core + "test \"a\" { let app = start(1) " + passes +
+    " app.expect_failure(\"update(6) failed and was rolled back: update(6) ran out of steps: it took more than 20 (--max-update-steps)\")" +
+    " expect app.state == 4 }") == "ok    a\n1 passed, 0 failed in "
+  expect run_split(run_report(core + "test \"a\" { start(1).send(0) }"))[2] ==
+    "        update(0) failed and was rolled back: division by zero (at 1:50)"
 }

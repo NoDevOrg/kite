@@ -87,7 +87,7 @@ enum { MAX_FAILURES, MAX_STEPS, MAX_MEMORY, MAX_ITEMS, MAX_UPDATE_STEPS, LIMITS 
 // `kite test`. The report has no time: the text ends where it goes, and the JSON has a NUL there.
 static int test(int argc, char **argv, double started) {
   static const char *const flags[LIMITS] = {"--max-failures", "--max-steps", "--max-memory", "--max-items", "--max-update-steps"};
-  int64_t limits[LIMITS] = {20, 10000000, 256, 1000000, 0};
+  int64_t limits[LIMITS] = {20, 10000000, 256, 1000000, 1000000};
   bool json = false, quiet = false;
   const char *refused = NULL;
   if (argc < 3) return print_usage(argv[0]);
@@ -96,7 +96,6 @@ static int test(int argc, char **argv, double started) {
     while (limit < LIMITS && strcmp(argv[i], flags[limit]) != 0) limit++;
     if (limit < LIMITS) {
       if (i + 1 == argc || !read_number(argv[++i], &limits[limit])) return print_usage(argv[0]);
-      if (limit == MAX_UPDATE_STEPS) refused = flags[limit];
     } else if (strcmp(argv[i], "--json") == 0) json = true;
     else if (strcmp(argv[i], "--quiet") == 0) quiet = true;
     else if (strcmp(argv[i], "--record") == 0) refused = argv[i];
@@ -113,9 +112,9 @@ static int test(int argc, char **argv, double started) {
 
   static char forms[][6] = {"text", "quiet", "json"};
   char *form = forms[json ? 2 : quiet];
-  char numbers[MAX_UPDATE_STEPS][24];
-  KText arguments[3 + MAX_UPDATE_STEPS] = {{path, strlen(path)}, {NULL, 0}, {form, strlen(form)}}, result;
-  for (int i = 0; i < MAX_UPDATE_STEPS; i++) {
+  char numbers[LIMITS][24];
+  KText arguments[3 + LIMITS] = {{path, strlen(path)}, {NULL, 0}, {form, strlen(form)}}, result;
+  for (int i = 0; i < LIMITS; i++) {
     int size = snprintf(numbers[i], sizeof numbers[i], "%lld", (long long)limits[i]);
     arguments[3 + i] = (KText){numbers[i], (size_t)size};
   }
@@ -123,7 +122,7 @@ static int test(int argc, char **argv, double started) {
   if (read_file(path, &arguments[1])) {
     // The interpreter has its own limit for the program that it runs, and needs room next to it.
     k_set_max_items(1000000000);
-    status = k_call_strings(&kv_dump_tests, arguments, 3 + MAX_UPDATE_STEPS, &result);
+    status = k_call_strings(&kv_dump_tests, arguments, 3 + LIMITS, &result);
   } else if (json) {
     status = k_call_strings(&kv_check_unreadable, arguments, 1, &result);
   } else {
