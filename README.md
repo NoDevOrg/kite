@@ -34,9 +34,9 @@ Tests live in the same file as the logic. The test host answers HTTP effects its
 Kite is an early spike. Expect the language to change without notice.
 
 - **The interpreter runs the whole language.** `kite check` and `kite test` cover everything in [REFERENCE.md](REFERENCE.md), including app cores with effects and rollback.
-- **Whole programs compile to C, except app cores.** `kite emit-program` turns a file and its tests into C that prints the same report as `kite test`. It refuses a file that uses `start`, `http` or `.then`. Compiled programs have no step or memory budget.
+- **Whole programs compile to C.** `kite emit-program` turns a file and its tests into C that prints the same report as `kite test`, app cores included. Compiled programs have no step or memory budget.
 - **The typed compiler covers a small part of it.** `kite emit-c` turns pure functions over Int, Bool, enums, flat records and one borrowed list into C, with typed Swift and TypeScript callers. The same C builds as a native object and as WebAssembly. It has no strings, multiplication, division or effects yet.
-- **No app can host a core yet.** Effects, rollback and budgets exist only in the test host.
+- **No app can host a core yet.** Effects and rollback exist only in the test host, and budgets only in the interpreter.
 - **Type annotations are parsed and not checked.** A misspelled field fails when the test runs it.
 - **There are no prebuilt binaries.** `install.sh` builds the CLI from this repository.
 
@@ -98,17 +98,25 @@ clang -std=c11 -O2 -pthread -I runtime /tmp/algorithms.c runtime/kite.c -o /tmp/
 /tmp/algorithms
 ```
 
-The program runs the tests and prints the report `kite test` would. It takes `--json`, `--quiet` and `--max-failures N`, and exits with status 1 if a test fails. A trap has the same message, line and column, and ends only its own test.
+The program runs the tests and prints the report `kite test` would. It takes `--json`, `--quiet` and `--max-failures N`, and exits with status 1 if a test fails. A trap has the same message, line and column, and ends only its own test. A trap in `update` rolls that action back, and the test goes on.
 
 A compiled program differs from the interpreter in these ways:
 
-- It has no step budget and no memory budget. The caps on `while`, on recursion and on the size of a value still apply.
+- It has no step budget and no memory budget. The caps on `while`, on recursion and on the size of a value still apply, and roll back an update that reaches one. An update that only the step budget would stop keeps running. In `examples/language.kite`, one test expects `ran out of steps`. Compiled, its loop runs to its cap of 1,000,000,000 and the test fails.
 - `count`, `chars()` and `slice` work on Unicode code points, and the interpreter works on grapheme clusters. They differ on combining sequences, such as an `e` followed by a combining accent.
 - `lower()` and `is_alnum()` know only ASCII letters and digits.
-- Strings are equal when their bytes are equal. The interpreter also treats composed and decomposed forms of a character as equal.
-- What a test holds when it traps, and lambdas that reach themselves through a variable, stay in memory until the program exits.
+- Strings are equal when their bytes are equal. The interpreter also treats composed and decomposed forms of a character as equal. `app.expect_failure` looks for its text the same way.
+- A call that would overrun the 1 GB stack before it is 100,000 calls deep traps with `this call ran out of stack`. The interpreter crashes.
+- `r.with(x: 1, y: 2)` with two unknown fields reports the first. The interpreter reports either one.
+- What a test or an update holds when it traps, and lambdas that reach themselves through a variable, stay in memory until the program exits.
 
-[program-check.sh](program-check.sh) compares the two on the files in [fixtures/](fixtures/) and on two of the examples. The [design](docs/specs/2026-12-19-program-backend-design.md) explains how the generated code works.
+[program-check.sh](program-check.sh) compares the two on the files in [fixtures/](fixtures/), on all five examples and on random programs. The designs explain how [the generated code](docs/specs/2026-12-19-program-backend-design.md) and [the test host](docs/specs/2026-12-19-program-host-design.md) work.
+
+To compare them on 80 other random functions and another random app core, build the CLI and run
+
+```sh
+python3 tools/randomcheck.py "$(mktemp -d)/random.kite" 80 2
+```
 
 ## Compile a rule and generate bindings
 

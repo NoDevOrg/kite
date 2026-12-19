@@ -47,13 +47,13 @@ The builtins `start` and `http` win over enum cases with those names. A pattern 
 1. It takes one positional argument. Without a global `update` it traps, which ends the test.
 2. It calls `update(state, action)`, and reports wrong arguments at the place of the `send`. Everything `update` can trap with from here on, a wrong parameter count and a plain case called `update` included, rolls back.
 3. A Next result replaces the state and adds its effects to the end of the queue. Any other value replaces the state.
-4. On a trap the state, the queue and `asserted` keep what they held, and the failure goes to the end of the app's failures. Its message is `update(ACTION) failed and was rolled back: MESSAGE`, and its place is where the trap fired. The call depth goes back to what it was.
-5. A rollback undoes only the app that received the action. If `update` started another app or sent to one, that stays. The end of the test checks apps that `update` started.
+4. On a trap there is no result, so nothing replaces the state or joins the queue. The failure goes to the end of the app's failures. Its message is `update(ACTION) failed and was rolled back: MESSAGE`, and its place is where the trap fired. The call depth goes back to what it was.
+5. There is no snapshot to restore. An update can hold an app, through its action or its state, and send to it, check its effects or start a new one. All of that stays when the update then fails, also when the app is the one that received the action. The end of the test checks apps that `update` started.
 
 ### The other calls
 
-- `asserted` counts the checked effects at the front of the queue. `expect_effect` compares the effect at that position. A match with an `on:` adds one to the count. A match without `on:` leaves the queue, since nothing will answer it. Whether the test wrote `on:` makes no difference there.
-- `respond` needs `asserted` above zero. It takes the first effect off the queue, lowers the count, calls the `on:` value with the response, and sends the result. The effect is gone before the call, so a trap in the `on:` value ends the test and is not rolled back. A trap in the `update` that follows is rolled back.
+- `asserted` counts the checked effects at the front of the queue. `expect_effect` compares the effect at that position. A match with an `on:` adds one to the count. A match without `on:` is removed from the queue, since nothing will answer it. Whether the test wrote `on:` makes no difference there.
+- `respond` needs `asserted` above zero. It takes the first effect off the queue, lowers the count, calls the `on:` value with the response, and sends the result. The effect is gone before the call, so a trap in the `on:` value is not rolled back by this call. It ends the test, or fails the update that called `respond`. A trap in the `update` that follows is rolled back.
 - `expect_failure` looks at the oldest failure only and removes it when the text is in the message. An empty text is in no message, because that is what Foundation's `contains` answers.
 - At the end of the test, effects are reported before failures, for the first app that has either. The place is the test's own. Checked effects that were never answered count as unhandled.
 
@@ -64,6 +64,8 @@ The complete list is in `README.md`. This change adds two entries and removes on
 - An update that only stops at the step budget keeps running. `examples/language.kite` has such a test, `a runaway update runs out of steps and is rolled back`. Its loop has a cap of 1,000,000,000, so the compiled update stops at the cap, rolls back, and `expect_failure("ran out of steps")` fails because the message names the cap. The other eight tests give the same report.
 - `expect_failure` compares bytes, like every String operation in the runtime.
 - `abs` of the smallest Int no longer differs.
+
+A state with a field called `then` can't ask for effects, in either. The field hides the method. This is how the language works today and nothing here changes it.
 
 ## Known traps
 
@@ -79,12 +81,60 @@ The complete list is in `README.md`. This change adds two entries and removes on
 - `fixtures/apps.kite`: passing tests for the rules above. Its rollbacks hold no counted memory, so it runs with leak detection.
 - `fixtures/rollback.kite`: passing tests for rollback, without leak detection.
 - `fixtures/app-failures.kite`: a failing test for every message of the host.
-- `fixtures/failures.kite` gains the messages that need no `update`, and `abs`. `fixtures/limits.kite` gains updates that reach the recursion and item limits.
-- Three one-test programs whose `update` is a case, a plain case and a function of one parameter.
+- `fixtures/failures.kite` gains the messages that need no `update`, and `abs`. `fixtures/app-limits.kite` has updates that reach the recursion and item limits. It is apart from `limits.kite` because the interpreter runs it twenty times slower after that file's dicts.
+- Four one-test programs whose `update` is a function of one parameter, a plain case, and cases of one and two values. One program with a NUL in an action, a url and a failure's text.
 - The five examples, with pinned counts. `language.kite` is compared without its runaway test, and the runaway test's failure is pinned on the unchanged file.
 - The two app cores in `trials/2026-12-08-fresh-agent/cores-after-docs`, read and not changed.
-- Address and undefined behavior sanitizers on all of these except `limits.kite`.
+- Address and undefined behavior sanitizers on all of these except `limits.kite` and `app-limits.kite`. The address sanitizer can't follow a `longjmp` out of 100,000 calls.
 - `tools/randomcheck.py` with a fixed seed.
+
+## Checked
+
+Run on 2026-12-19 on Linux (aarch64) with Swift 6.4.1 and its clang 21. CI runs the same script on macOS and on Linux x86-64.
+
+| Check | Result | What it doesn't cover |
+|---|---|---|
+| `./check.sh` | exit 0, typed compiler checks included | |
+| Failing tests | 346 give the same JSON, 49 of them in `app-failures.kite` and `app-limits.kite`. The text reports of `failures.kite` and `app-failures.kite` match plain, with `--quiet` and with `--max-failures` 0, 3 and 1000 | What `README.md` lists as a difference |
+| Passing tests | 51 in fixtures, 28 in the five examples and 15 in two trial cores | |
+| `language.kite` unchanged | 8 pass and the runaway test fails with the expected message | |
+| Sanitizers | no reports on 19 files, and no leaks in seven of them | The two limits files. Leaks where a trap, a rollback or a lambda that reaches itself leaves memory behind |
+| `randomcheck.py`, seed 1 in the script | 400 tests agree under the sanitizers | Records in functions, and cores whose updates send to apps |
+| `randomcheck.py`, seeds 1 to 200, by hand | 80,000 tests agree. 34,768 printed a value, 689 passed, and 44,543 failed in some other way, 702 of them with a rolled-back update in the message | Not part of `check.sh` |
+
+Each of these was changed once in a copy of the repository. `program-check.sh` exited 1 every time, and 0 on an unchanged copy.
+
+| Change in the runtime | What failed |
+|---|---|
+| Matching compares only the url | `app-failures.kite` and `apps.kite` |
+| A failed update replaces the state with its action | `effects.kite`, `rollback.kite`, `app-failures.kite` and `language.kite` |
+| A failed update empties the queue | `rollback.kite` |
+| A failed update doesn't give its call depth back | `app-limits.kite` |
+| A rolled-back failure stays in the shared `outcome` | every file with a passing rollback |
+| `respond` answers the newest checked effect | `apps.kite` and `effects.kite` |
+| No check for unhandled effects at the end | `app-failures.kite` |
+| No check for failed updates at the end | `app-failures.kite` and the small programs |
+| One word of the `nothing to respond to` message | `app-failures.kite` |
+| The end-of-test place is one line off | `app-failures.kite` |
+| `update` gets the app's state without a count | most files that start an app |
+| Apps are not freed after their test | the leak check on `todos.kite`, `search.kite` and others |
+
+A failed update has no new state to keep, so the second row uses the action in its place.
+
+The generator was tried the same way, with seed 1:
+
+| Change in the runtime | Result |
+|---|---|
+| A shared list changes in place | 6 of 400 tests differ |
+| A checked effect without `on:` stays queued when others wait | 3 of 400 tests differ |
+| The product of two negative Ints is one too many | 1 of 400 tests differs |
+| Short lists look for runs before they sort | 6 of 400 tests differ |
+| A product is one too many when its left side is 7 | not found in 13 seeds |
+| `drop_last` leaves a list of one alone | not found with seed 1, found with 2 of 12 other seeds |
+
+The fourth row is a mistake the first change made. Three of the first 200 seeds found it. Swift sorts a list shorter than 64 items by insertion alone, and the runtime looked for a descending run first, so a list that can't be sorted could name another pair in its message. Of 3,954 such lists with many shapes, 389 differed before the fix and none after it. The generator now writes lists like these, and `failures.kite` has three.
+
+So the fixed seed is a check against broad mistakes. A mistake that needs one rare value takes many seeds or a fixture.
 
 ## Not in this change
 

@@ -14,6 +14,27 @@ Goal: `kite emit-program` compiles all five examples, and the binaries report wh
 
 The order of checks in each call, what a rollback leaves behind, reference counts of the state and action across a `longjmp`, and names.
 
+## Changes from review
+
+A different model, gpt-6.3-astra, reviewed the spec and plan against the source. This section wins over the tasks below.
+
+Accepted:
+
+- A failed update keeps what it already sent to its own app. The spec said the app keeps what it held before, which is wrong. `rollback.kite` has tests for a nested send, a nested check and a nested failure.
+- Builtins receive the labels of a call, since `http.get` has to check them. They take the same `Call` that methods take.
+- `update` and `on:` get their own references to the state, the action and the response. `respond` takes a reference to the `on:` value before it removes the effect.
+- The trap target is set after `update` is looked up and after `on:` has run, and is restored when the update succeeds and when it fails.
+- The limits file needs `--max-update-steps`, and its tests leave a failure unchecked so that they fail.
+- The fixtures follow the reviewer's list of messages and of the order in which each call checks its arguments. It adds a case `update` with the wrong number of values, and NUL bytes in an action, a url and a failure's text.
+- The break for rollback replaces the state with the action, because a failed update has no new state.
+
+Declined:
+
+- App handles that don't count. They are counted like other objects. Every app is emptied while the test's list still holds all of them, so apps that hold each other are freed and none is used after it is freed. `apps.kite` tests both under the leak check.
+- Keeping `throws` in the emitter. No error is left for it to report, and the port to Kite has less to carry.
+
+Tasks 2 and 3 became one commit, because the script's lists of files changed together.
+
 ## Tasks
 
 ### 1. `abs` in the interpreter
