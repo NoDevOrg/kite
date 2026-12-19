@@ -1609,7 +1609,9 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
       let held = [vals, slots, states, updates.map(update -> update.action)] + queues +
         failures.map(list -> list.map(failure -> failure.message))
       let live = run_live(held, value, calls.map(call -> call.closure).append(closure), cells, memory_limit)
-      if live.size + pending > memory_limit {
+      // An app stays until the test ends, also when nothing holds it. It has a place in four lists, and two of its own.
+      let size = live.size + 6 * states.count
+      if size + pending > memory_limit {
         pending = 0
         wrong = run_budget_name(t.name, updates) + " needed more than " + p.limits.memory.to_string() + " MB of memory (--max-memory)"
         last = spot
@@ -1618,7 +1620,7 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
       } else {
         for n in range(0, cells.count) { if !live.cells.has(n) { cells[n] = val_unit } }
         while cells.count > 0 && !live.cells.has(cells.count - 1), max cells.count { cells = cells.drop_last() }
-        wall = built + max(memory_limit - live.size, slack)
+        wall = built + max(memory_limit - size, slack)
         pending = 0
         mode = after
       }
@@ -2210,6 +2212,7 @@ fn run_joined_size(left: RunValue, right: RunValue) -> Int {
 }
 
 fn run_builtin_cost(name: String, args: List<RunValue>, limit: Int) -> Int {
+  if name == "start" { return 6 }
   if name != "range" || args.count != 2 { return 1 }
   let from = match args[0] { val_int(n) -> n, _ -> 0 }
   let to = match args[1] { val_int(n) -> n, _ -> 0 }

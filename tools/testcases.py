@@ -242,6 +242,7 @@ MEMORY = [
     ("var d = dict()\n  for i in range(0, N) { d = d.set(i, i) }", 5461),
     ("var d = set()\n  for i in range(0, N) { d = d.add(i) }", 5461),
     ("let x = range(0, N).map(x -> y -> x)", 3403),
+    ("for i in range(0, N) { start(i) }", 3328),
 ]
 # Programs in which the memory is counted and found to be enough. The count must not move the place of a later
 # failure, and a value past the limit on items has to fail there and not at the memory.

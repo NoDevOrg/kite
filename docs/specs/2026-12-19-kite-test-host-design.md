@@ -77,7 +77,7 @@ Swift counts steps once, in one number, and each budget knows where it started. 
 
 ### Memory
 
-Swift blames the innermost budget, so an update that needs too much memory fails and is rolled back. The count here has one limit for everything the test can reach, and blames the innermost update. The apps' states, queued effects, recorded failures and the actions of running updates count. The point where the budget ends stays an allowed difference.
+Swift blames the innermost budget, so an update that needs too much memory fails and is rolled back. The count here has one limit for everything the test can reach, and blames the innermost update. The apps' states, queued effects, recorded failures and the actions of running updates count. Each app also counts for six items, because it stays until the test ends. The point where the budget ends stays an allowed difference.
 
 ## Messages
 
