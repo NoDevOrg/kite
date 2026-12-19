@@ -101,8 +101,10 @@ final class Interpreter {
   /// Apps started by the running test. The runner fails the test if any still has pending
   /// effects or unchecked failures.
   var apps: [App] = []
-  /// Snapshot rewrites: new snapshots always, mismatched ones only when `recordSnapshots` is set.
+  /// Snapshot rewrites, when `recordSnapshots` is set. No two have bytes in common.
   var edits: [Edit] = []
+  /// What the file will say for each `expect` that has run, by its `insertAt`, when `recordSnapshots` is set.
+  private var settled: [Int: String] = [:]
   var recordSnapshots = false
   let limits: Limits
 
@@ -491,24 +493,34 @@ final class Interpreter {
   private func check(_ x: Expect, _ env: Env) throws {
     if x.asserts { return try assert(x, env) }
     let actual = try eval(x.actual, env)
-    let column = x.indent.count + "expect ".count + x.source.count + " == ".count
-    let snapshot = " == " + pretty(actual, indent: x.indent, column: column)
-    guard let expectedExpr = x.expected else {
-      guard recordSnapshots else {
+    let expected = try x.expected.map { try eval($0, env) }
+    let matches = expected.map { equal(actual, $0) } ?? false
+    if recordSnapshots {
+      let column = x.indent.count + "expect ".count + x.source.count + " == ".count
+      let text = pretty(actual, indent: x.indent, column: column)
+      // The file holds one value for each `expect`, however often it runs. Its first run settles it.
+      if let first = settled[x.insertAt] {
+        if first == text { return }
         throw KiteError(
-          message: "expect \(x.source) has nothing to compare with. Its value is\n  "
-            + pretty(actual, indent: "  ", column: 2)
-            + "\nadd == and the value you expect, or run kite test --record to write this one into the file",
-          loc: x.loc)
+          message: "expect \(x.source) gives different values, and --record can write only one"
+            + "\n  first: \(first)\n  now:   \(text)", loc: x.loc)
       }
-      edits.append(Edit(range: x.insertAt..<x.insertAt, text: snapshot))
-      return
+      let range = x.replace ?? x.insertAt..<x.insertAt
+      // An `expect` inside the right side of another one has bytes in common with it. The first edit stays, and
+      // the other `expect` fails as it would without --record.
+      if matches || !edits.contains(where: { $0.range.lowerBound < range.upperBound && range.lowerBound < $0.range.upperBound }) {
+        settled[x.insertAt] = text
+        if !matches { edits.append(Edit(range: range, text: " == " + text)) }
+        return
+      }
     }
-    let expected = try eval(expectedExpr, env)
-    if equal(actual, expected) { return }
-    if recordSnapshots, let range = x.replace {
-      edits.append(Edit(range: range, text: snapshot))
-      return
+    if matches { return }
+    guard let expected else {
+      throw KiteError(
+        message: "expect \(x.source) has nothing to compare with. Its value is\n  "
+          + pretty(actual, indent: "  ", column: 2)
+          + "\nadd == and the value you expect, or run kite test --record to write this one into the file",
+        loc: x.loc)
     }
     throw KiteError(
       message: "expect \(x.source) failed\n" + diff(expected: expected, actual: actual), loc: x.loc)

@@ -2,16 +2,19 @@
 # Compiles the parts of the compiler that are written in Kite, and compares each with its Swift
 # counterpart. Also checks the calls from C that their drivers make.
 #
-# usage: ./bootstrap-check.sh [<part>|<part>-sanitized|interpreter-files-1|interpreter-files-2|interpreter-files-3]...
+# usage: ./bootstrap-check.sh [<part>|<part>-sanitized|interpreter-files-{1,2,3,4}|record-sanitized-{1,2}]...
 #
-# <part> is lexer, parser, checker, emitter or interpreter. It runs what it is given, or everything. Every run
-# starts with the steps that they share. `interpreter` leaves out the three that compare whole files, because
-# those are long. Each of the three has its own share of the sets of flags.
+# <part> is lexer, parser, checker, emitter, interpreter or host. `host` is the interpreter on app cores, --record
+# and watch. It runs what it is given, or everything. Every run starts with the steps that they share.
+# Two comparisons are long, so they are split. `interpreter-files-1` to `-4` compare whole files, each with its
+# share of the sets of flags. `record-sanitized-1` and `-2` have what `host-sanitized` leaves out, --record
+# with the sanitizers, each on its share of the files.
 set -euo pipefail
 cd "$(dirname "$0")"
-groups=(lexer parser checker emitter interpreter)
-groups+=(lexer-sanitized parser-sanitized checker-sanitized emitter-sanitized interpreter-sanitized)
-groups+=(interpreter-files-1 interpreter-files-2 interpreter-files-3)
+groups=(lexer parser checker emitter interpreter host)
+groups+=(lexer-sanitized parser-sanitized checker-sanitized emitter-sanitized interpreter-sanitized host-sanitized)
+groups+=(interpreter-files-1 interpreter-files-2 interpreter-files-3 interpreter-files-4)
+groups+=(record-sanitized-1 record-sanitized-2)
 if [ "$#" = 0 ]; then set -- "${groups[@]}"; fi
 for chosen in "$@"; do
   case " ${groups[*]} " in
@@ -118,7 +121,7 @@ called 35 env ASAN_OPTIONS=detect_leaks=0 ./calls.sanitized --traps
 echo "bootstrap-check: 51 calls from C return, fail or trap as they should, also with the sanitizers"
 
 # The compiler's own tests, in the interpreter and compiled.
-tests=53
+tests=55
 untimed() { grep -v '^  "milliseconds" : ' "$1"; }
 "$kite" test compiler.kite --json > interpreted.json || { cat interpreted.json >&2; fail "a test fails in the interpreter"; }
 ./tests --json > compiled.json || { cat compiled.json >&2; fail "a test fails when compiled"; }
@@ -208,13 +211,28 @@ emitted_sanitized() {
 }
 interpreted() {
   local name
-  for name in errors coverage steps limits memory refusals; do group testcheck "interpreter" ./driver "$name"; done
-  group testcheck "interpreter" ./driver random 6 60 1
+  for name in errors coverage steps limits memory names; do group testcheck "interpreter" ./driver "$name"; done
 }
-interpreted_files() { group testcheck "interpreter" ./driver files "$files" compiler.kite 15 273 "$1" 3; }
+# App cores, --record and watch.
+hosted() {
+  local name
+  for name in rollback updates record writes; do group testcheck "test host" ./driver "$name"; done
+  group testcheck "test host" ./driver random 6 60 1
+  group watchcheck "test host" ./driver
+}
+interpreted_files() { group testcheck "interpreter" ./driver files "$files" compiler.kite "$1" 4; }
 interpreted_sanitized() {
   local name
-  for name in fixtures errors steps refusals; do group testcheck "interpreter with sanitizers (leaks=$leaks)" ./driver.sanitized "$name"; done
+  for name in fixtures errors steps names; do group testcheck "interpreter with sanitizers (leaks=$leaks)" ./driver.sanitized "$name"; done
+}
+hosted_sanitized() {
+  local name
+  for name in rollback updates writes; do group testcheck "test host with sanitizers (leaks=$leaks)" ./driver.sanitized "$name"; done
+  group testcheck "test host with sanitizers (leaks=$leaks)" ./driver.sanitized random 2 60 101
+}
+# One run of limits.kite takes over a minute here, and it has nothing to record.
+recorded_sanitized() {
+  group testcheck "test host with sanitizers (leaks=$leaks), share $1 of 2" ./driver.sanitized record "$1" 2 fixtures/limits.kite
 }
 # The compiler compiles itself. The Swift emitter makes the C for the first driver, and that driver makes
 # the C for the second one. All the C has to be the same. It holds the path of the source, so each step
@@ -263,8 +281,13 @@ if wants parser-sanitized; then start parser_sanitized; fi
 if wants checker-sanitized; then start checker_sanitized; fi
 if wants emitter-sanitized; then start emitted_sanitized; fi
 if wants interpreter-sanitized; then start interpreted_sanitized; fi
-for share in 1 2 3; do
+if wants host; then start hosted; fi
+if wants host-sanitized; then start hosted_sanitized; fi
+for share in 1 2 3 4; do
   if wants "interpreter-files-$share"; then start interpreted_files "$share"; fi
+done
+for share in 1 2; do
+  if wants "record-sanitized-$share"; then start recorded_sanitized "$share"; fi
 done
 if wants interpreter; then
   start interpreted
@@ -298,8 +321,9 @@ driver_usage() {
   cat > wanted.err <<END
 usage: $1 dump-tokens|dump-ast|emit-program <file.kite>
        $1 check <file.kite> [--json]
-       $1 test <file.kite> [--json] [--quiet] [--max-failures N]
-       $(printf '%*s' "${#1}" "")                  [--max-steps N] [--max-memory MB] [--max-items N]
+       $1 test <file.kite> [--json] [--quiet] [--record] [--max-failures N]
+       $(printf '%*s' "${#1}" "")                  [--max-steps N] [--max-update-steps N] [--max-memory MB] [--max-items N]
+       $1 watch <file.kite>
 END
   diff wanted.err usage.err || fail "$* should print its usage on stderr"
 }
@@ -333,4 +357,8 @@ for driver in "${drivers[@]}"; do
   driver_usage "$driver" test compiler.kite --max-items -1
   driver_usage "$driver" test compiler.kite --max-memory 1x
   driver_usage "$driver" test compiler.kite --record --max-failures 9223372036854775808
+  driver_usage "$driver" test compiler.kite --max-update-steps
+  driver_usage "$driver" test compiler.kite --max-update-steps -1
+  driver_usage "$driver" watch
+  driver_usage "$driver" watch compiler.kite --nope
 done

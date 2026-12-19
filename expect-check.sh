@@ -4,7 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")"
 # Put the tools pinned in mise.toml on PATH. The script changes directory later.
 eval "$(mise env -s bash)"
-kite="$PWD/.build/release/kite"
+root="$PWD"
+kite="$root/.build/release/kite"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cd "$work"
@@ -123,3 +124,50 @@ status=0
 printf 'test "a" { expect 1 == 1 }\ntest "b" { expect 2 == 2 }\n' > steps.kite
 report steps.kite --max-steps 9223372036854775807
 counts 2 0 0
+
+# An `expect` that runs again has to give the value that its first run settled, or --record fails the test. The
+# file gets one value for each, and a second --record writes nothing more.
+cat > again.kite <<'END'
+fn half(n: Int) -> Int { expect n / 2
+  n / 2 }
+test "same" { expect half(4) == 2 }
+test "different" { expect half(10) == 5 }
+test "longer first" { for s in ["long enough", "b"] { expect s == "x" } }
+test "right first" { for i in [1, 2] { expect i == 1 } }
+test "wrong first" { for i in [1, 2] { expect i == 2 } }
+test "at the end" { for i in [1, 1] { expect i == 1234567890 }}
+END
+report again.kite --record
+counts 2 4 4
+cat > recorded.kite <<'END'
+fn half(n: Int) -> Int { expect n / 2 == 2
+  n / 2 }
+test "same" { expect half(4) == 2 }
+test "different" { expect half(10) == 5 }
+test "longer first" { for s in ["long enough", "b"] { expect s == "long enough" } }
+test "right first" { for i in [1, 2] { expect i == 1 } }
+test "wrong first" { for i in [1, 2] { expect i == 1 } }
+test "at the end" { for i in [1, 1] { expect i == 1 }}
+END
+cmp again.kite recorded.kite
+jq -e '[.failures[].message] == [
+  "expect n / 2 gives different values, and --record can write only one\n  first: 2\n  now:   5",
+  "expect s gives different values, and --record can write only one\n  first: \"long enough\"\n  now:   \"b\"",
+  "expect i gives different values, and --record can write only one\n  first: 1\n  now:   2",
+  "expect i gives different values, and --record can write only one\n  first: 1\n  now:   2"]' report.json >/dev/null
+report again.kite --record
+counts 2 4 0
+cmp again.kite recorded.kite
+
+# An `expect` inside the right side of another one. Their edits overlap, so the outer one waits for the next run.
+printf 'test "a" { expect 1 == if true { expect 2\n  3 } else { 4 } }\n' > nested.kite
+report nested.kite --record
+counts 0 1 1
+printf 'test "a" { expect 1 == if true { expect 2 == 2\n  3 } else { 4 } }\n' > recorded.kite
+cmp nested.kite recorded.kite
+report nested.kite --record
+counts 1 0 1
+printf 'test "a" { expect 1 == 1 }\n' > recorded.kite
+cmp nested.kite recorded.kite
+
+echo "expect-check: $(PYTHONDONTWRITEBYTECODE=1 python3 "$root/tools/watchcheck.py" "$kite")"
