@@ -1197,7 +1197,8 @@ static V list_method(V receiver, Method m, const Call *c) {
     int64_t from, to;
     slice_bounds(c, n, &from, &to);
     KData *out = new_data(K_LIST, to - from);
-    push_copies(out, list->items + from, to - from);
+    // An empty list has no items to point into, and C doesn't allow NULL + 0.
+    if (to > from) push_copies(out, list->items + from, to - from);
     return data_value(out);
   }
   case M_reverse: {
