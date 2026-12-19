@@ -45,9 +45,11 @@ fn check_prelude() -> String {
 }
 
 // The prelude and the program in `source`, as one program.
-fn check_load(source: String) -> Result<Program, SourceError> {
+fn check_load(source: String) -> Result<Program, SourceError> { check_merge(parse(source)?) }
+
+// The prelude and `own`, as one program.
+fn check_merge(own: Program) -> Result<Program, SourceError> {
   let prelude = parse(check_prelude())?
-  let own = parse(source)?
   ok(Program {
     types: prelude.types + own.types
     enums: prelude.enums + own.enums

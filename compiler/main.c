@@ -1,7 +1,7 @@
 // Runs the parts of the compiler that are written in Kite. `<driver> dump-tokens <file>`,
-// `<driver> dump-ast <file>` and `<driver> check <file> [--json]` have the output and exit status of
-// the `kite` command. Build it with the C that `kite emit-program` prints for the joined parts, and
-// with runtime/kite.c, compiled with -DKITE_NO_MAIN.
+// `<driver> dump-ast <file>`, `<driver> check <file> [--json]` and `<driver> emit-program <file>` have
+// the output and exit status of the `kite` command. Build it with the C that `kite emit-program` prints
+// for the joined parts, and with runtime/kite.c, compiled with -DKITE_NO_MAIN.
 #define _POSIX_C_SOURCE 200809L  // for clock_gettime
 #include <stdio.h>
 #include <stdlib.h>
@@ -10,17 +10,19 @@
 
 #include "kite.h"
 
-extern KFn kv_dump_tokens, kv_dump_ast, kv_dump_diagnostics, kv_dump_diagnostics_json, kv_check_unreadable;
+extern KFn kv_dump_tokens, kv_dump_ast, kv_dump_diagnostics, kv_dump_diagnostics_json, kv_check_unreadable, kv_dump_program;
 static const struct {
   const char *name, *flag;
   KFn *function;
   KFn *unreadable;  // prints the error for a file that can't be read, if that isn't a line of text
   bool timed;  // the result of a program that parses ends where the time goes
+  bool apart;  // errors go to stderr, because stdout is for the C
 } commands[] = {
-  {"dump-tokens", NULL, &kv_dump_tokens, NULL, false},
-  {"dump-ast", NULL, &kv_dump_ast, NULL, false},
-  {"check", NULL, &kv_dump_diagnostics, NULL, true},
-  {"check", "--json", &kv_dump_diagnostics_json, &kv_check_unreadable, false},
+  {"dump-tokens", NULL, &kv_dump_tokens, NULL, false, false},
+  {"dump-ast", NULL, &kv_dump_ast, NULL, false, false},
+  {"check", NULL, &kv_dump_diagnostics, NULL, true, false},
+  {"check", "--json", &kv_dump_diagnostics_json, &kv_check_unreadable, false, false},
+  {"emit-program", NULL, &kv_dump_program, NULL, false, true},
 };
 enum { COMMANDS = sizeof commands / sizeof *commands };
 
@@ -63,7 +65,7 @@ int main(int argc, char **argv) {
     i++;
   }
   if (i == COMMANDS) {
-    fprintf(stderr, "usage: %s dump-tokens|dump-ast <file.kite>\n       %s check <file.kite> [--json]\n", argv[0], argv[0]);
+    fprintf(stderr, "usage: %s dump-tokens|dump-ast|emit-program <file.kite>\n       %s check <file.kite> [--json]\n", argv[0], argv[0]);
     return 2;
   }
   KText arguments[] = {{argv[2], strlen(argv[2])}, {NULL, 0}}, result;
@@ -73,14 +75,14 @@ int main(int argc, char **argv) {
     function = commands[i].unreadable;
     count = 1;
     if (!function) {
-      printf("%s:1:1: error: can't read %s\n", argv[2], argv[2]);
+      fprintf(commands[i].apart ? stderr : stdout, "%s:1:1: error: can't read %s\n", argv[2], argv[2]);
       return 1;
     }
   }
   // A dump or the C for a file is several times as long as the file.
   k_set_max_items(20000000);
   KStatus status = k_call_strings(function, arguments, count, &result);
-  FILE *out = status == K_TRAPPED ? stderr : stdout;
+  FILE *out = status == K_TRAPPED || (status == K_RETURNED_ERR && commands[i].apart) ? stderr : stdout;
   bool written = fwrite(result.bytes, 1, result.size, out) == result.size;
   if (status == K_TRAPPED) {
     fputs("\n", stderr);

@@ -163,7 +163,7 @@ def files(driver, wanted, joined):
     expect_count(names, wanted)
     paths = [(name, os.path.join(ROOT, name)) for name in names] + [("the joined compiler", joined)]
     # These continue another file, so alone they have errors.
-    parts = ["compiler/checker.kite", "compiler/parser.kite"] + [
+    parts = ["compiler/checker.kite", "compiler/emitter.kite", "compiler/parser.kite"] + [
         f"trials/2026-12-08-fresh-agent/cores/hidden/{name}_hidden.kite" for name in ("cart", "search")]
     total = 0
     for (name, _), diagnostics in zip(paths, Comparison(driver).paths(paths)):
@@ -1117,7 +1117,8 @@ def edited_again(job):
         return changed if changed is not None else data
 
 
-def random_edits(driver, count, seed):
+def program_edits(count, seed):
+    """(name, source) for each random edit of a program."""
     count, rng = int(count), random.Random(int(seed))
     with ThreadPoolExecutor(os.cpu_count()) as pool:
         sources = list(pool.map(Source, tracked()))
@@ -1130,8 +1131,11 @@ def random_edits(driver, count, seed):
             if changed is not None and changed != source.data:
                 names.append(f"edit {len(jobs)} of seed {seed}, of {source.name}")
                 jobs.append((changed, rng.randrange(1 << 32) if rng.random() < 0.2 else None))
-        cases = list(zip(names, pool.map(edited_again, jobs)))
-    return tally(driver, cases, seed, "random edits of names, patterns, statements and declarations")
+        return list(zip(names, pool.map(edited_again, jobs)))
+
+
+def random_edits(driver, count, seed):
+    return tally(driver, program_edits(count, seed), seed, "random edits of names, patterns, statements and declarations")
 
 
 def token_edits(driver, count, seed):
