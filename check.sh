@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Builds kite and runs every check. CI runs the three parts as separate jobs: `./check.sh front` checks the
-# lexer, the parser and the checker that are written in Kite, `./check.sh emitter` the emitter, and
-# `./check.sh programs` everything else.
+# Builds kite and runs every check. CI runs these as separate jobs: `./check.sh front` checks the lexer, the
+# parser and the checker that are written in Kite, `./check.sh emitter` the emitter, `./seed-check.sh` the
+# kite that a C compiler builds from the seed, and `./check.sh programs` everything else.
 set -euo pipefail
 cd "$(dirname "$0")"
 part="${1:-all}"
@@ -42,10 +42,12 @@ check todos 3
 ./arithmetic-check.sh
 ./fold-check.sh
 ./rules-check.sh
+./cross-check.sh
 if [ "$part" = programs ]; then
   ./program-check.sh
   exit
 fi
+./seed-check.sh
 # The two long ones run side by side, because neither keeps every core busy. Each has its own scratch
 # folder, and both finish even if one fails.
 ./program-check.sh &
