@@ -102,6 +102,7 @@ test "Ints" {
   expect min(3, -4) == -4
   expect max(3, -4) == 3
   expect abs(-4) == 4
+  expect abs(-9223372036854775807) == 9223372036854775807
   expect apply(abs, -9) == 9
   expect apply(fib, 10) == 55
 }

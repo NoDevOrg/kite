@@ -48,6 +48,7 @@ test "multiply overflow" { expect 4611686018427387904 * 2 == 0 }
 test "negate overflow" { expect -(-9223372036854775807 - 1) == 0 }
 test "divide overflow" { expect (-9223372036854775807 - 1) / -1 == 0 }
 test "remainder overflow" { expect (-9223372036854775807 - 1) % -1 == 0 }
+test "abs overflow" { expect abs(-9223372036854775807 - 1) == 0 }
 test "divide by zero" { expect 1 / 0 == 0 }
 test "remainder by zero" { expect 1 % 0 == 0 }
 test "add an Int and a String" { expect 1 + "a" == 0 }

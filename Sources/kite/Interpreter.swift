@@ -178,9 +178,12 @@ final class Interpreter {
       }))
     defineEmpty("dict", .dict(Dict()), hint: "add entries with .set(key, value)")
     defineEmpty("set", .set(Dict()), hint: "add items with .add(item)")
-    defineIntBuiltin("min", arity: 2) { Swift.min($0[0], $0[1]) }
-    defineIntBuiltin("max", arity: 2) { Swift.max($0[0], $0[1]) }
-    defineIntBuiltin("abs", arity: 1) { Swift.abs($0[0]) }
+    defineIntBuiltin("min", arity: 2) { ints, _ in Swift.min(ints[0], ints[1]) }
+    defineIntBuiltin("max", arity: 2) { ints, _ in Swift.max(ints[0], ints[1]) }
+    defineIntBuiltin("abs", arity: 1) { ints, loc in
+      guard ints[0] != Int.min else { throw KiteError(message: "integer overflow in abs", loc: loc) }
+      return Swift.abs(ints[0])
+    }
   }
 
   private func defineEmpty(_ name: String, _ empty: Value, hint: String) {
@@ -194,7 +197,7 @@ final class Interpreter {
       }))
   }
 
-  private func defineIntBuiltin(_ name: String, arity: Int, _ body: @escaping ([Int]) -> Int) {
+  private func defineIntBuiltin(_ name: String, arity: Int, _ body: @escaping ([Int], Loc) throws -> Int) {
     globals.define(
       name,
       .builtin(name, { args, named, loc in
@@ -205,7 +208,7 @@ final class Interpreter {
         guard ints.count == arity, args.count == arity, named.isEmpty else {
           throw KiteError(message: "\(name) takes \(arity) Int(s)", loc: loc)
         }
-        return .int(body(ints))
+        return .int(try body(ints, loc))
       }))
   }
 
