@@ -157,6 +157,8 @@ All of this ran on Linux on arm64 with 20 cores, at the commit that adds this se
 | the error on stdout | files | files, errors |
 | exit status 0 after an error | files | files, errors |
 | a space more in `k_not(`, which no test of the emitter pins | the fixed point (C1 and C2 differ), the sample, the files, the interpreter | all but errors and text |
+| the driver's usage on stdout, or without `emit-program` in it | the usage checks | none, they don't run wrong usage |
+| the files for the four odd paths missing | not run | text |
 
 Each new step that runs in the background also failed once, with a wrong count or an extra byte: the fixed point, the examples, the plain groups, the sanitized groups and the interpreter group. The script exited with 1 each time. Swift's output needed no fix for its order, so there is no such fix to break.
 
@@ -166,6 +168,14 @@ Each new step that runs in the background also failed once, with a wrong count o
 
 - The first random programs found a mistake that the 30 files and the compiler itself don't show. `xs = xs.drop_last()` in a loop reserves a slot for an argument that isn't there, and the Kite emitter didn't, so a cleanup line had another number. The fixed point held all the while. A small source now pins it.
 - Neither the Swift emitter nor the runtime needed a change.
+
+## Code review
+
+gpt-6.2-sol reviewed the diff from `kite-checker`. It found no input where the emitters differ.
+
+- The usage checks mixed stdout and stderr and only looked for the word `usage:`. Accepted. They now compare the driver's whole usage, on stderr, and require an empty stdout.
+- The four odd paths could all have been unreadable and still passed. Accepted. Each has to give C now.
+- The line about 51 calls from C says "also with the sanitizers", where 42 calls run, 35 of them traps. Declined here, because the line came with an earlier change and the calls themselves are counted correctly.
 
 ## Not in this change
 

@@ -218,12 +218,21 @@ usage() {
   [ "$status" = 2 ] || fail "$* should exit with 2, not $status"
   grep -q "^usage: " usage.txt || fail "$* should print its usage"
 }
+# The driver prints all of its usage, on stderr.
+driver_usage() {
+  local status=0
+  "$@" > usage.txt 2> usage.err || status=$?
+  [ "$status" = 2 ] || fail "$* should exit with 2, not $status"
+  [ ! -s usage.txt ] || fail "$* should print nothing on stdout"
+  printf 'usage: %s dump-tokens|dump-ast|emit-program <file.kite>\n       %s check <file.kite> [--json]\n' "$1" "$1" |
+    diff - usage.err || fail "$* should print its usage on stderr"
+}
 for command in dump-tokens dump-ast; do
   usage "$kite" "$command"
   usage "$kite" "$command" compiler.kite --json
   for driver in ./driver ./driver.sanitized; do
-    usage "$driver" "$command"
-    usage "$driver" "$command" compiler.kite compiler.kite
+    driver_usage "$driver" "$command"
+    driver_usage "$driver" "$command" compiler.kite compiler.kite
   done
 done
 usage "$kite" emit-program
@@ -232,14 +241,14 @@ usage "$kite" emit-program compiler.kite --quiet
 usage "$kite" emit-program compiler.kite --max-steps
 usage "$kite" check
 for driver in ./driver ./driver.sanitized; do
-  usage "$driver"
-  usage "$driver" compiler.kite
-  usage "$driver" dump compiler.kite
-  usage "$driver" check
-  usage "$driver" check compiler.kite --quiet
-  usage "$driver" check compiler.kite --json --json
-  usage "$driver" dump-ast compiler.kite --json
-  usage "$driver" emit-program
-  usage "$driver" emit-program compiler.kite compiler.kite
-  usage "$driver" emit-program compiler.kite --quiet
+  driver_usage "$driver"
+  driver_usage "$driver" compiler.kite
+  driver_usage "$driver" dump compiler.kite
+  driver_usage "$driver" check
+  driver_usage "$driver" check compiler.kite --quiet
+  driver_usage "$driver" check compiler.kite --json --json
+  driver_usage "$driver" dump-ast compiler.kite --json
+  driver_usage "$driver" emit-program
+  driver_usage "$driver" emit-program compiler.kite compiler.kite
+  driver_usage "$driver" emit-program compiler.kite --quiet
 done

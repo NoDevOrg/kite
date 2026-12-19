@@ -422,7 +422,8 @@ def text(driver):
         with open(path, "w") as file:
             file.write("")
         paths.append((repr(name), path))
-    comparison.paths(paths)
+    if any(comparison.paths(paths, use=lambda out, err, status: status)):
+        sys.exit("every path should give C")
     return f"{len(cases)} sources with every byte, characters of each length, accents in both forms and invalid UTF-8, and {len(paths)} paths, give the same C"
 
 
