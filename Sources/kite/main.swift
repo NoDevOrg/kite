@@ -5,6 +5,7 @@ let usage = """
          kite test <file.kite> [--json] [--quiet] [--record] [--max-failures N]
                    [--max-steps N] [--max-update-steps N] [--max-memory MB] [--max-items N]
          kite emit-c|emit-header|emit-swift|emit-ts <file.kite>
+         kite emit-program <file.kite>
          kite watch <file.kite>
   """
 
@@ -242,6 +243,13 @@ guard arguments.count >= 2, let options = parseOptions(arguments.dropFirst(2)) e
   exit(2)
 }
 let path = arguments[1]
+if arguments[0] == "emit-program" {
+  guard arguments.count == 2 else {
+    FileHandle.standardError.write(Data((usage + "\n").utf8))
+    exit(2)
+  }
+  runOnLargeStack { compileProgram(path) }
+}
 switch arguments[0] {
 case "check": runOnLargeStack { check(path, json: options.json) }
 case "test": runOnLargeStack { test(path, options) }

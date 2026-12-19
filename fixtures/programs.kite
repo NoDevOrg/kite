@@ -1,0 +1,124 @@
+// Every test in this file passes, with the interpreter and as a compiled program. The tests
+// cover evaluation order, scoping and control flow that examples/algorithms.kite doesn't reach.
+
+fn fib(n: Int) -> Int { if n < 2 { n } else { fib(n - 1) + fib(n - 2) } }
+
+fn even(n: Int) -> Bool { if n == 0 { true } else { odd(n - 1) } }
+fn odd(n: Int) -> Bool { if n == 0 { false } else { even(n - 1) } }
+
+fn early(n: Int) -> Int {
+  var total = 0
+  while true, max 100 {
+    total = total + (if total > n { return total } else { 7 })
+  }
+  -1
+}
+
+fn skip(n: Int) -> Int {
+  var i = 0
+  var total = 0
+  while i < n, max n {
+    i = i + 1
+    if i % 2 == 0 { continue }
+    if i > 7 { break }
+    total = total + i
+  }
+  total
+}
+
+// The break sits in the inner loop's condition, so it leaves the outer loop.
+fn break_in_condition() -> Int {
+  var rounds = 0
+  while true, max 5 {
+    rounds = rounds + 1
+    while if rounds == 3 { break } else { false }, max 1 {}
+  }
+  rounds
+}
+
+fn half_done(s: String) -> String {
+  let x = "left " + "over " + (if s == "" { return "early" } else { s })
+  x
+}
+
+fn shadow(n: Int) -> Int {
+  let n = n + 1
+  let n = n * 2
+  if n > 4 {
+    let n = 100
+    n
+  } else { n }
+}
+
+fn twice(a: Int, a: Int) -> Int { a }
+fn nothing() -> Int { let x = 1 }
+fn apply(f: Int, n: Int) -> Int { f(n) }
+
+test "recursion" {
+  expect fib(15) == 610
+  expect even(5000) == true
+  expect odd(5000) == false
+}
+
+test "leaving early" {
+  expect early(30) == 35
+  expect skip(20) == 16
+  expect break_in_condition() == 3
+  expect half_done("") == "early"
+  expect half_done("x") == "left over x"
+}
+
+test "scopes" {
+  expect shadow(1) == 4
+  expect shadow(3) == 100
+  expect twice(1, 2) == 2
+  var x = 1
+  if true { x = x + 1 }
+  if true { let x = 50 }
+  expect x == 2
+  var y = x
+  let y = y + 1
+  expect y == 3
+}
+
+test "unit" {
+  expect nothing() == {}
+  expect (if false { 1 }) == { let z = 1 }
+  expect { 3 } == 3
+}
+
+test "short circuits" {
+  expect (false && 1 / 0 == 1) == false
+  expect (true || 1 / 0 == 1) == true
+  expect (true && false || true) == true
+}
+
+test "Ints" {
+  expect 7 / 2 == 3
+  expect -7 / 2 == -3
+  expect -7 % 3 == -1
+  expect 9223372036854775807 - 1 == 9223372036854775806
+  expect -9223372036854775807 - 1 < 0
+  expect min(3, -4) == -4
+  expect max(3, -4) == 3
+  expect abs(-4) == 4
+  expect apply(abs, -9) == 9
+  expect apply(fib, 10) == 55
+}
+
+test "Strings" {
+  expect "a" + "b" == "ab"
+  expect "abc" < "abd"
+  expect "ab" < "abc"
+  expect "b" >= "abc"
+  expect "héllo".count == 5
+  expect "".count == 0
+  expect "a ?? b ??/ c" != "a"
+}
+
+test "values of different kinds are never equal" {
+  expect 1 != "1"
+  expect true != 1
+  expect fib != fib
+  expect {} == {}
+}

@@ -33,3 +33,4 @@ check todos 3
 ./arithmetic-check.sh
 ./fold-check.sh
 ./rules-check.sh
+./program-check.sh

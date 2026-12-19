@@ -1,0 +1,110 @@
+// Every test in this file fails. program-check.sh runs it with the interpreter and as a
+// compiled program, and compares every message, line and column.
+
+// MARK: expect
+
+fn double(n: Int) -> Int { n * 2 }
+fn forever(n: Int) -> Int { forever(n + 1) }
+fn yes() -> Bool { true }
+
+test "expect equal" { expect double(2) == 5 }
+test "expect a bare value" { expect 1 + 1 }
+test "expect a bare string" {
+  expect "a\tb\n\"c\" \\ é ?"
+}
+test "expect across lines" {
+  expect double(
+    4
+  ) == 9
+}
+test "expect less" { expect 2 + 3 < 4 }
+test "expect not equal" { expect "a" != "a" }
+test "expect and" { expect 1 < 2 && 2 < 1 }
+test "expect or" { expect 2 < 1 || 3 < 1 }
+test "expect not" { expect !true }
+test "expect an equality in parentheses" { expect (1 == 2) }
+test "expect needs a Bool" { expect !1 }
+test "expect and needs a Bool" { expect 1 < 2 && 3 }
+test "expect compares kinds that don't compare" { expect 1 < "a" }
+test "expect a function equals itself" { expect double == double }
+test "expect a function's value" { expect double }
+test "expect a builtin's value" { expect min }
+test "expect unit" { expect if false { 1 } }
+test "expect stops its test at the first failure" {
+  expect 1 == 1
+  expect 2 == 3
+  expect 4 == 5
+}
+test "a name with \"quotes\", a \\, a ? and an é" { expect 1 == 2 }
+
+// MARK: Arithmetic
+
+test "add overflow" { expect 9223372036854775807 + 1 == 0 }
+test "subtract overflow" { expect -9223372036854775807 - 2 == 0 }
+test "multiply overflow" { expect 4611686018427387904 * 2 == 0 }
+test "negate overflow" { expect -(-9223372036854775807 - 1) == 0 }
+test "divide overflow" { expect (-9223372036854775807 - 1) / -1 == 0 }
+test "remainder overflow" { expect (-9223372036854775807 - 1) % -1 == 0 }
+test "divide by zero" { expect 1 / 0 == 0 }
+test "remainder by zero" { expect 1 % 0 == 0 }
+test "add an Int and a String" { expect 1 + "a" == 0 }
+test "subtract Strings" { expect "a" - "b" == 0 }
+test "negate a String" { expect -"a" == 0 }
+test "order Bools" { expect (true < false) == true }
+
+// MARK: Booleans
+
+test "and needs a Bool on its left" { let x = 1 && true }
+test "and needs a Bool on its right" { let x = true && "s" }
+test "or needs a Bool on its left" { let x = "s" || true }
+test "or needs a Bool on its right" { let x = false || 2 }
+test "not needs a Bool" { let x = !0 }
+test "if needs a Bool" { if 1 { 2 } }
+
+// MARK: while
+
+test "while passes its cap" {
+  var i = 0
+  while i < 10, max 3 { i = i + 1 }
+}
+test "while with a cap of zero" { while true, max 0 {} }
+test "while needs a Bool" { while 1, max 3 {} }
+test "while needs an Int cap" { while true, max "3" {} }
+test "while needs a cap of 0 or more" { while false, max -1 {} }
+test "while evaluates its cap before its condition" { while 1 / 0 == 1, max 5 % 0 {} }
+
+// MARK: Calls
+
+test "recursion that never ends" { expect forever(0) == 0 }
+test "recursion after a trap starts from zero" { expect forever(0) == 0 }
+test "too few arguments" { double() }
+test "too many arguments" { double(1, 2) }
+test "labeled arguments" { double(n: 1) }
+test "call an Int" {
+  let n = 3
+  n(1)
+}
+test "call a String" { "f"(1) }
+test "min takes two Ints" { min(1) }
+test "max takes Ints" { max(1, "2") }
+test "abs takes one Int" { abs(1, 2) }
+test "min takes no labels" { min(1, 2, by: 3) }
+test "an Int has no fields" { let x = 5.size }
+test "a String has no such field" { let x = "abc".size }
+test "a callee that fails first" { (1 / 0)(1 % 0) }
+
+// MARK: Limits
+
+test "a String that grows past the limit" {
+  var s = "0123456789"
+  while true, max 30 { s = s + s }
+}
+
+// MARK: Grouping. These repeat a call and a place so the grouped report has ties and counts.
+
+test "group 1" { expect double(1) == 0 }
+test "group 2" { expect double(2) == 0 }
+test "group 3" { expect double(3) == 0 }
+test "group 4" { expect yes() == false }
+test "group 5" { expect yes() == false }
+test "group 6" { forever(1) }
