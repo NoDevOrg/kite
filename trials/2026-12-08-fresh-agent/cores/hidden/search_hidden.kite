@@ -1,0 +1,99 @@
+
+// MARK: hidden tests
+test "H initial" {
+  expect initial() == State { query: "", items: [], page: 0, has_more: false, loading: false, error: none }
+}
+test "H typing starts a search for page 1" {
+  let app = start(initial())
+  app.send(typed("tea"))
+  expect app.state == State { query: "tea", items: [], page: 0, has_more: false, loading: true, error: none }
+  app.expect_effect(http.get("/search?q=tea&page=1"))
+  app.respond(ok(Page { query: "tea", page: 1, items: ["green", "black"], has_more: true }))
+  expect app.state == State { query: "tea", items: ["green", "black"], page: 1, has_more: true, loading: false, error: none }
+}
+test "H typing the same text again does nothing" {
+  let app = start(initial())
+  app.send(typed("tea"))
+  app.send(typed("tea"))
+  app.expect_effect(http.get("/search?q=tea&page=1"))
+  app.respond(ok(Page { query: "tea", page: 1, items: ["green"], has_more: false }))
+  app.send(typed("tea"))
+  expect app.state.items == ["green"]
+  expect app.state.loading == false
+}
+test "H a stale response is ignored" {
+  let app = start(initial())
+  app.send(typed("t"))
+  app.send(typed("te"))
+  app.expect_effect(http.get("/search?q=t&page=1"))
+  app.expect_effect(http.get("/search?q=te&page=1"))
+  app.respond(ok(Page { query: "t", page: 1, items: ["old"], has_more: true }))
+  expect app.state == State { query: "te", items: [], page: 0, has_more: false, loading: true, error: none }
+  app.respond(ok(Page { query: "te", page: 1, items: ["new"], has_more: false }))
+  expect app.state == State { query: "te", items: ["new"], page: 1, has_more: false, loading: false, error: none }
+}
+test "H load_more appends the next page" {
+  let app = start(initial())
+  app.send(typed("tea"))
+  app.expect_effect(http.get("/search?q=tea&page=1"))
+  app.respond(ok(Page { query: "tea", page: 1, items: ["a", "b"], has_more: true }))
+  app.send(load_more)
+  expect app.state.loading == true
+  app.send(load_more)
+  app.expect_effect(http.get("/search?q=tea&page=2"))
+  app.respond(ok(Page { query: "tea", page: 2, items: ["b", "c"], has_more: false }))
+  expect app.state == State { query: "tea", items: ["a", "b", "b", "c"], page: 2, has_more: false, loading: false, error: none }
+  expect visible(app.state) == ["a", "b", "c"]
+  app.send(load_more)
+  expect app.state.loading == false
+}
+test "H load_more does nothing before any results" {
+  let app = start(initial())
+  app.send(load_more)
+  expect app.state == initial()
+}
+test "H a response for the wrong page is ignored" {
+  let app = start(initial())
+  app.send(typed("tea"))
+  app.expect_effect(http.get("/search?q=tea&page=1"))
+  app.respond(ok(Page { query: "tea", page: 2, items: ["x"], has_more: true }))
+  expect app.state == State { query: "tea", items: [], page: 0, has_more: false, loading: true, error: none }
+}
+test "H an error stops loading and keeps the items" {
+  let app = start(initial())
+  app.send(typed("tea"))
+  app.expect_effect(http.get("/search?q=tea&page=1"))
+  app.respond(ok(Page { query: "tea", page: 1, items: ["a"], has_more: true }))
+  app.send(load_more)
+  app.expect_effect(http.get("/search?q=tea&page=2"))
+  app.respond(err(HttpError { status: 500, message: "down" }))
+  expect app.state == State { query: "tea", items: ["a"], page: 1, has_more: true, loading: false, error: some("down") }
+  app.send(load_more)
+  expect app.state.error == none
+  app.expect_effect(http.get("/search?q=tea&page=2"))
+  app.respond(ok(Page { query: "tea", page: 2, items: ["b"], has_more: false }))
+  expect app.state.items == ["a", "b"]
+}
+test "H clearing the text resets everything" {
+  let app = start(initial())
+  app.send(typed("tea"))
+  app.expect_effect(http.get("/search?q=tea&page=1"))
+  app.respond(ok(Page { query: "tea", page: 1, items: ["a"], has_more: true }))
+  app.send(typed(""))
+  expect app.state == initial()
+  app.send(load_more)
+  expect app.state == initial()
+}
+test "H a response that arrives after clearing is ignored" {
+  let app = start(initial())
+  app.send(typed("tea"))
+  app.send(typed(""))
+  app.expect_effect(http.get("/search?q=tea&page=1"))
+  app.respond(ok(Page { query: "tea", page: 1, items: ["a"], has_more: true }))
+  expect app.state == initial()
+}
+test "H visible keeps first occurrences in order" {
+  let s = initial().with(items: ["b", "a", "b", "c", "a"])
+  expect visible(s) == ["b", "a", "c"]
+  expect visible(initial()) == []
+}

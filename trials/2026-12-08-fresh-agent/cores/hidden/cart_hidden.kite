@@ -1,0 +1,119 @@
+
+// MARK: hidden tests
+test "H initial" {
+  expect initial() == State { items: [], coupon: none, status: editing, error: none }
+  expect total(initial()) == 0
+}
+test "H add appends then merges, keeping the first price" {
+  let app = start(initial())
+  app.send(add("tea", 450))
+  app.send(add("mug", 1200))
+  app.send(add("tea", 999))
+  expect app.state.items == [Item { sku: "tea", price: 450, qty: 2 }, Item { sku: "mug", price: 1200, qty: 1 }]
+  expect total(app.state) == 2100
+}
+test "H set_qty sets, removes at zero and below, ignores unknown" {
+  let app = start(initial())
+  app.send(add("tea", 450))
+  app.send(add("mug", 1200))
+  app.send(set_qty("tea", 5))
+  expect app.state.items == [Item { sku: "tea", price: 450, qty: 5 }, Item { sku: "mug", price: 1200, qty: 1 }]
+  app.send(set_qty("jam", 3))
+  expect app.state.items.count == 2
+  app.send(set_qty("tea", 0))
+  expect app.state.items == [Item { sku: "mug", price: 1200, qty: 1 }]
+  app.send(set_qty("mug", 0 - 2))
+  expect app.state.items == []
+}
+test "H coupon success" {
+  let app = start(initial())
+  app.send(add("tea", 333))
+  app.send(apply_coupon("SAVE15"))
+  expect app.state.status == checking_coupon
+  app.expect_effect(http.get("/coupons/SAVE15"))
+  app.respond(ok(Coupon { code: "SAVE15", percent: 15 }))
+  expect app.state.status == editing
+  expect app.state.coupon == some(Coupon { code: "SAVE15", percent: 15 })
+  expect total(app.state) == 284
+}
+test "H coupon failure keeps the old coupon and sets the error" {
+  let app = start(initial())
+  app.send(apply_coupon("A"))
+  app.expect_effect(http.get("/coupons/A"))
+  app.respond(ok(Coupon { code: "A", percent: 10 }))
+  app.send(apply_coupon("B"))
+  app.expect_effect(http.get("/coupons/B"))
+  app.respond(err(HttpError { status: 404, message: "no such coupon" }))
+  expect app.state == State { items: [], coupon: some(Coupon { code: "A", percent: 10 }), status: editing, error: some("no such coupon") }
+  app.send(apply_coupon("C"))
+  app.expect_effect(http.get("/coupons/C"))
+  app.respond(ok(Coupon { code: "C", percent: 20 }))
+  expect app.state.error == none
+  expect app.state.coupon == some(Coupon { code: "C", percent: 20 })
+}
+test "H empty coupon code is ignored" {
+  let app = start(initial())
+  app.send(apply_coupon(""))
+  expect app.state == initial()
+  app.send(apply_coupon("X"))
+  app.expect_effect(http.get("/coupons/X"))
+  app.respond(err(HttpError { status: 404, message: "nope" }))
+}
+test "H edits are ignored while a coupon is being checked" {
+  let app = start(initial())
+  app.send(add("tea", 450))
+  app.send(apply_coupon("X"))
+  let before = app.state
+  app.send(add("mug", 1200))
+  app.send(set_qty("tea", 9))
+  app.send(apply_coupon("Y"))
+  app.send(checkout)
+  expect app.state == before
+  app.expect_effect(http.get("/coupons/X"))
+  app.respond(ok(Coupon { code: "X", percent: 50 }))
+  app.send(checkout)
+  app.expect_effect(http.post("/orders", Order { items: [Item { sku: "tea", price: 450, qty: 1 }], total: 225 }))
+  app.respond(ok(1))
+}
+test "H checkout of an empty cart is ignored" {
+  let app = start(initial())
+  app.send(checkout)
+  expect app.state == initial()
+  app.send(add("tea", 450))
+  app.send(checkout)
+  expect app.state.status == placing
+  app.expect_effect(http.post("/orders", Order { items: [Item { sku: "tea", price: 450, qty: 1 }], total: 450 }))
+  app.respond(ok(2))
+  expect app.state.status == placed(2)
+}
+test "H a placed order empties the cart and ignores everything after" {
+  let app = start(initial())
+  app.send(add("tea", 450))
+  app.send(apply_coupon("X"))
+  app.expect_effect(http.get("/coupons/X"))
+  app.respond(ok(Coupon { code: "X", percent: 10 }))
+  app.send(checkout)
+  app.send(add("mug", 1200))
+  app.expect_effect(http.post("/orders", Order { items: [Item { sku: "tea", price: 450, qty: 1 }], total: 405 }))
+  app.respond(ok(77))
+  expect app.state == State { items: [], coupon: none, status: placed(77), error: none }
+  app.send(add("mug", 1200))
+  app.send(apply_coupon("Z"))
+  app.send(checkout)
+  expect app.state == State { items: [], coupon: none, status: placed(77), error: none }
+}
+test "H a failed order returns to editing with the cart intact" {
+  let app = start(initial())
+  app.send(add("tea", 450))
+  app.send(checkout)
+  app.expect_effect(http.post("/orders", Order { items: [Item { sku: "tea", price: 450, qty: 1 }], total: 450 }))
+  app.respond(err(HttpError { status: 500, message: "down" }))
+  expect app.state == State { items: [Item { sku: "tea", price: 450, qty: 1 }], coupon: none, status: editing, error: some("down") }
+  app.send(add("tea", 450))
+  expect app.state.items == [Item { sku: "tea", price: 450, qty: 2 }]
+}
+test "H total truncates the discount" {
+  let s = State { items: [Item { sku: "a", price: 199, qty: 3 }, Item { sku: "b", price: 1, qty: 2 }], coupon: some(Coupon { code: "T", percent: 33 }), status: editing, error: none }
+  expect total(s) == 402
+  expect total(s.with(coupon: some(Coupon { code: "F", percent: 100 }))) == 0
+}

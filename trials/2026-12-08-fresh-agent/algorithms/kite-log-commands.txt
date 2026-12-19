@@ -1,0 +1,89 @@
+=== 13:39:34 | kite check solutions.kite | exit 0
+=== 13:39:38 | kite test solutions.kite --quiet | exit 0
+=== 13:39:46 | kite test solutions.kite --json | exit 0
+=== 13:39:54 | kite test t1.kite | exit 1
+=== 13:39:54 | kite test t2.kite | exit 1
+=== 13:39:54 | kite test t2.kite | exit 1
+=== 13:39:54 | kite test t2.kite | exit 1
+=== 13:39:54 | kite test t2.kite | exit 1
+=== 13:40:00 | kite test t2.kite | exit 0
+=== 13:40:00 | kite test t2.kite | exit 0
+=== 13:40:00 | kite test t2.kite | exit 0
+=== 13:40:01 | kite test t2.kite | exit 0
+=== 13:40:05 | kite test t2.kite --quiet | exit 0
+=== 13:40:05 | kite test t2.kite --quiet | exit 0
+=== 13:40:05 | kite test t2.kite --quiet | exit 0
+=== 13:40:05 | kite test t2.kite --quiet | exit 0
+=== 13:40:05 | kite test t2.kite --quiet | exit 0
+=== 13:40:06 | kite test t2.kite --quiet | exit 0
+=== 13:40:06 | kite test t2.kite --quiet | exit 0
+=== 13:40:06 | kite test t2.kite --quiet | exit 0
+=== 13:40:06 | kite test t2.kite --quiet | exit 0
+=== 13:40:06 | kite test t2.kite --quiet | exit 0
+=== 13:40:06 | kite test t2.kite --quiet | exit 0
+=== 13:40:06 | kite test t2.kite --quiet | exit 0
+=== 13:40:06 | kite test t2.kite --quiet | exit 0
+=== 13:40:06 | kite test t2.kite --quiet | exit 0
+=== 13:40:06 | kite test t2.kite --quiet | exit 0
+=== 13:40:06 | kite test t2.kite --quiet | exit 0
+=== 13:40:11 | kite test t2.kite --quiet | exit 0
+=== 13:40:11 | kite test t2.kite --quiet | exit 0
+=== 13:40:11 | kite test t2.kite --quiet | exit 0
+=== 13:40:11 | kite test t2.kite --quiet | exit 0
+=== 13:40:11 | kite test t2.kite --quiet | exit 0
+=== 13:40:11 | kite test t2.kite --quiet | exit 0
+=== 13:40:11 | kite test t2.kite --quiet | exit 0
+=== 13:40:11 | kite test t2.kite --quiet | exit 0
+=== 13:40:11 | kite test t2.kite --quiet | exit 0
+=== 13:40:11 | kite test t2.kite --quiet | exit 0
+=== 13:40:11 | kite test t2.kite --quiet | exit 0
+=== 13:40:11 | kite test t2.kite --quiet | exit 0
+=== 13:40:11 | kite test t2.kite --quiet | exit 0
+=== 13:40:11 | kite test t2.kite --quiet | exit 0
+=== 13:40:11 | kite test t2.kite --quiet | exit 0
+=== 13:40:11 | kite test t2.kite --quiet | exit 0
+=== 13:40:11 | kite test t2.kite --quiet | exit 0
+=== 13:40:11 | kite test t2.kite --quiet | exit 0
+=== 13:40:11 | kite test t2.kite --quiet | exit 0
+=== 13:40:11 | kite test t2.kite --quiet | exit 0
+=== 13:40:18 | kite test t2.kite --quiet | exit 1
+=== 13:40:18 | kite test t2.kite --quiet | exit 0
+=== 13:40:19 | kite test t2.kite --quiet | exit 0
+=== 13:40:19 | kite test t2.kite --quiet | exit 0
+=== 13:40:20 | kite test t2.kite --quiet | exit 0
+=== 13:40:32 | kite test t2.kite --quiet | exit 0
+=== 13:40:32 | kite test t2.kite --quiet | exit 0
+=== 13:40:32 | kite test t2.kite --quiet | exit 0
+=== 13:40:32 | kite test t2.kite --quiet | exit 1
+=== 13:40:33 | kite test t2.kite --quiet | exit 0
+=== 13:40:33 | kite test t2.kite --quiet | exit 0
+=== 13:40:33 | kite test t2.kite --quiet | exit 1
+=== 13:40:35 | kite test t2.kite --quiet | exit 0
+=== 13:40:36 | kite test t2.kite --quiet | exit 0
+=== 13:40:36 | kite test t2.kite --quiet | exit 0
+=== 13:40:36 | kite test t2.kite --quiet | exit 1
+=== 13:40:38 | kite test t2.kite --quiet | exit 0
+=== 13:40:39 | kite test t2.kite --quiet | exit 0
+=== 13:40:40 | kite test t2.kite --quiet | exit 1
+=== 13:40:51 | kite test t2.kite --quiet | exit 0
+=== 13:40:51 | kite test t2.kite --quiet | exit 0
+=== 13:40:51 | kite test t2.kite --quiet | exit 0
+=== 13:40:51 | kite test t2.kite --quiet | exit 0
+=== 13:40:51 | kite test t2.kite --quiet | exit 0
+=== 13:40:52 | kite test t2.kite --quiet | exit 0
+=== 13:40:52 | kite test t2.kite --quiet | exit 0
+=== 13:40:52 | kite test t2.kite --quiet | exit 0
+=== 13:40:52 | kite test t2.kite --quiet | exit 0
+=== 13:40:53 | kite test t2.kite --quiet | exit 0
+=== 13:40:55 | kite test t2.kite --quiet | exit 0
+=== 13:40:56 | kite test t2.kite --quiet | exit 0
+=== 13:40:56 | kite test t2.kite --quiet | exit 0
+=== 13:40:56 | kite test t2.kite --quiet | exit 0
+=== 13:40:58 | kite test t2.kite --quiet | exit 0
+=== 13:40:59 | kite test t2.kite --quiet | exit 0
+=== 13:40:59 | kite test t2.kite --quiet | exit 0
+=== 13:41:01 | kite test t2.kite --quiet | exit 0
+=== 13:41:13 | kite check solutions.kite | exit 0
+=== 13:41:14 | kite test solutions.kite --quiet | exit 0
+=== 13:41:30 | kite check solutions.kite | exit 0
+=== 13:41:30 | kite test solutions.kite --quiet | exit 0

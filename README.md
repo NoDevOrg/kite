@@ -1,1 +1,128 @@
-# kite
+# Kite
+
+Kite is a small language for application logic. You write one `update` function that takes the current state and an action, and returns the next state plus any effects it wants run. The host app renders the state and runs the effects. The language is meant to be written by coding agents and read by people.
+
+```
+type State { name: String, saving: Bool, error: Option<String> }
+
+enum Action {
+  rename(String)
+  saved(Result<String, HttpError>)
+}
+
+fn update(state: State, action: Action) -> Next<State, Action> {
+  match action {
+    rename(name) -> state.with(name: name, saving: true).then(http.post("/name", name, on: saved))
+    saved(ok(_)) -> state.with(saving: false)
+    saved(err(e)) -> state.with(saving: false, error: some(e.message))
+  }
+}
+
+test "a failed save shows the error" {
+  let app = start(State { name: "", saving: false, error: none })
+  app.send(rename("ada"))
+  app.expect_effect(http.post("/name", "ada"))
+  app.respond(err(HttpError { status: 500, message: "down" }))
+  expect app.state == State { name: "ada", saving: false, error: some("down") }
+}
+```
+
+Tests live in the same file as the logic. The test host answers HTTP effects itself, so tests need no network. Every loop has a cap, every index is checked, and each test and each update runs under a step and memory budget. A bug stops that one test or rolls that one update back.
+
+## Status
+
+Kite is an early spike. Expect the language to change without notice.
+
+- **The interpreter runs the whole language.** `kite check` and `kite test` cover everything in [REFERENCE.md](REFERENCE.md), including app cores with effects and rollback.
+- **The compiler covers a small part of it.** `kite emit-c` turns pure functions over Int, Bool, enums, flat records and one borrowed list into C, with typed Swift and TypeScript callers. The same C builds as a native object and as WebAssembly. It has no strings, multiplication, division or effects yet, so an `update` function can't be compiled.
+- **No app can host a core yet.** Effects, rollback and budgets exist only in the test host.
+- **Type annotations are parsed and not checked.** A misspelled field fails when the test runs it.
+- **There is no installer.** You build the CLI from this repository.
+
+## Build
+
+You need Swift 6.2 or later, on macOS 13 or later or on Linux.
+
+```sh
+swift build -c release
+.build/release/kite check examples/todos.kite
+.build/release/kite test examples/effects.kite
+```
+
+`./check.sh` runs everything CI runs. It also needs Clang, jq, Node 24 with npm, and [mise](https://mise.jdx.dev) to fetch Zig, which links the WebAssembly modules. The binding checks fetch TypeScript 6.0.3 with `npm exec` on the first run.
+
+```sh
+mise install zig@0.15.2
+./check.sh
+```
+
+`check.sh` tests each example on a temporary copy. A bare `expect value` with no `==` writes the current value into the source file, even without `--record`, and CI rejects those writes. Update the counts in [check.sh](check.sh) when you add tests to an example.
+
+## Write Kite
+
+[REFERENCE.md](REFERENCE.md) is the whole language on one page. These files run as tests:
+
+- [examples/todos.kite](examples/todos.kite) is a small app core.
+- [examples/effects.kite](examples/effects.kite) covers effects, responses and rollback.
+- [examples/language.kite](examples/language.kite) uses every feature once.
+- [examples/algorithms.kite](examples/algorithms.kite) solves 39 interview problems.
+- [examples/rules.kite](examples/rules.kite) is a checkout rule written for the compiler.
+
+To compare the algorithms with brute-force Python references on random inputs, build the CLI and run
+
+```sh
+python3 tools/algocheck.py "$(mktemp -d)/cases.kite" 50 42
+```
+
+## Agent trials
+
+The [trials](trials/) directory keeps two exercises in which an agent that had never seen Kite was given the reference page and a problem list. It holds the pages as given, the agents' solutions and a log of every `kite` command they ran. In the December trial the agent's 39 algorithms and two app cores passed hidden tests. Each trial also turned up gaps in the language and in the reference page.
+
+## Compile a rule and generate bindings
+
+[examples/rules.kite](examples/rules.kite) decides a shop's checkout button. `summary` folds the cart lines into a count, a backorder count and a blocked flag. `checkout_button` takes the buyer, with a card that may be absent, and returns a label and a disabled flag. A Swift caller passes `KiteBuyer(signedIn: true, card: nil)`, and a TypeScript caller passes `{ signedIn: true, card: null }`. [rules-check.sh](rules-check.sh) compiles the file and calls it both ways.
+
+After building the CLI, run
+
+```sh
+.build/release/kite emit-c examples/rules.kite > /tmp/rules.c
+.build/release/kite emit-header examples/rules.kite > /tmp/rules.h
+.build/release/kite emit-swift examples/rules.kite > /tmp/rules.swift
+.build/release/kite emit-ts examples/rules.kite > /tmp/rules.ts
+clang -O2 -c /tmp/rules.c -o /tmp/rules.o
+mise exec zig@0.15.2 -- zig cc -target wasm32-freestanding -O2 -nostdlib \
+  -Wl,--no-entry -Wl,--export=kiter_0_checkout_button -Wl,--export=kiter_1_checkout_button \
+  /tmp/rules.c -o /tmp/rules.wasm
+```
+
+Compile the Swift source alongside the caller with `-import-objc-header /tmp/rules.h` and link the object. The command above exports both fields of `call_checkout_button`. TypeScript takes the Wasm instance's exports first. Swift uses Int64 and Bool, TypeScript uses bigint and boolean. The TypeScript wrapper rejects invalid enum names, booleans and out-of-range integers before calling Wasm.
+
+Generate the bindings and binary together. Reordering enum cases changes their zero-based tags. Reordering fields changes the order of arguments or the meaning of each result slot. Mismatched versions can silently return a different valid result.
+
+Scalar results use `kite_<name>`. A record result uses one export per field, `kiter_<index>_<name>`, numbered from zero in declaration order. The wrapper reads inputs once, then calls each export to construct a typed record. This can repeat the pure function's work for each field. Calls within the compiled module pass records by value.
+
+Pass Int as a signed 64-bit `long long` or JavaScript BigInt, and Bool as a C int or JavaScript number equal to 0 or 1. The compiler checks signatures and bodies before printing source. Errors go to stderr.
+
+### What the compiler accepts
+
+Host functions can take and return Int, Bool, enums without payloads and flat records of those values. Construct records with named fields and read fields from parameters, literals or call results. Case names are global. An enum can compare for equality only with its own type.
+
+Input records can also contain one level of child records. Either level can hold `Option<T>` fields where `T` is an integer, boolean or payload-free enum. Swift uses optionals and TypeScript requires an explicit `null` for absence. In declaration order each optional occupies a tag and value, with `(1, 0)` for absence and `(0, value)` for presence. The compiler can read these records. Record literals, results, list items and fold accumulators must still be flat with no optional fields.
+
+A function can borrow one list of integers or flat records alongside scalar parameters and return a scalar or flat record. Pass the list by name to another function or fold it from left to right, for example `xs.fold(0, (best, x) -> if x > best { x } else { best })`. The seed and body must both be Int or both be the same flat record type. The two lambda names must differ, even for underscores. Empty lists return the seed. List literals in compiled functions, indexing, mutation and list results are unsupported.
+
+Swift borrows an `[Int64]` or packs records into one temporary buffer. The C caller supplies a nonnegative `int` row count and a pointer to signed 64-bit slots. Each integer takes one slot. Each record takes one slot per field in declaration order, including zero-based enum tags and booleans encoded as 0 or 1. A null pointer is valid only with zero length. The TypeScript adapter validates and snapshots every element before copying the list into Wasm memory once per wrapper call. Link with `-Wl,--export=__heap_base` and export memory. These freestanding modules reserve the heap for temporary inputs. Do not share it with an allocator or retain a view across calls. The adapter grows memory in pages and writes each value in little-endian order.
+
+Each block holds one expression. Use parameters, integer literals, addition, subtraction, negation, booleans, comparisons, logical operators and `if` with an `else`. Call declared functions with positional arguments in any declaration order. Recursive calls are rejected.
+
+Match a Bool or enum with one arm per case or a final `_`. Every arm must return the same type. Clang statement expressions keep the match subject inside its branch and evaluate it once per match. Multiplication, division, remainder and effects still need the interpreter.
+
+Compiled Int operations check signed 64-bit overflow. Overflow terminates the native process or raises a WebAssembly runtime error. If a host catches a Wasm trap, discard that instance before making another call. A trap can interrupt stack cleanup. The interpreter reports a diagnostic. Short-circuit operators and unselected branches skip their expressions. C can evaluate function arguments in either order, so traps carry no operand-specific message. Each result export evaluates the entire record, including fields the caller discards.
+
+Inside a compiled module, an enum case can carry one Int, Bool or payload-free enum. A function with a payload enum in its signature stays private to the module. The C header and both host bindings omit it. Match a payload with a name or `_`. A name shadows any outer binding in that arm. Nested patterns and equality on payload enums are unsupported.
+
+Use concrete `Option<T>` or `Result<T, E>` annotations with the same scalar payloads. A function's return type or the parameter at a call supplies the type for `some`, `none`, `ok` and `err`, including inside branches. A match subject like `some(1)` has no such context. Pass it through a typed function first.
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE).

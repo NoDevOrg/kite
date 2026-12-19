@@ -1,0 +1,182 @@
+// Tuples, loops and errors.
+
+type User { name: String, age: Int }
+
+// Errors are values: a Result says what went wrong, and ? hands it back to the caller.
+fn parse_age(s: String) -> Result<Int, String> {
+  let n = s.to_int().or_err("not a number: " + s)?
+  if n < 0 { err("negative: " + s) } else { ok(n) }
+}
+
+fn parse_user(line: String) -> Result<User, String> {
+  let parts = line.chars()
+  var comma = -1
+  for (i, c) in parts.enumerated() {
+    if c == "," {
+      comma = i
+      break
+    }
+  }
+  if comma < 0 { return err("missing comma: " + line) }
+  let name = line.slice(0, comma)
+  ok(User { name: name, age: parse_age(line.slice(comma + 1, line.count))? })
+}
+
+fn parse_all(lines: List<String>) -> Result<List<User>, String> {
+  var users = []
+  for line in lines { users = users.append(parse_user(line)?) }
+  ok(users)
+}
+
+// A while loop states how many times it may run.
+fn collatz_steps(n: Int) -> Int {
+  var x = n
+  var steps = 0
+  while x != 1, max 1000 {
+    x = if x % 2 == 0 { x / 2 } else { 3 * x + 1 }
+    steps = steps + 1
+  }
+  steps
+}
+
+fn min_max(xs: List<Int>) -> Option<(Int, Int)> {
+  var low = xs.at(0)?
+  var high = low
+  for x in xs {
+    low = min(low, x)
+    high = max(high, x)
+  }
+  some((low, high))
+}
+
+fn sum_odds(xs: List<Int>) -> Int {
+  var total = 0
+  for x in xs {
+    if x % 2 == 0 { continue }
+    total = total + x
+  }
+  total
+}
+
+test "results and ?" {
+  expect parse_age("42") == ok(42)
+  expect parse_age("x") == err("not a number: x")
+  expect parse_age("-3") == err("negative: -3")
+  expect parse_user("ada,36") == ok(User { name: "ada", age: 36 })
+  expect parse_user("ada") == err("missing comma: ada")
+  expect parse_all(["ada,36", "alan,41"]) == ok([User { name: "ada", age: 36 }, User { name: "alan", age: 41 }])
+  expect parse_all(["ada,36", "alan,x", "bob,-1"]) == err("not a number: x")
+}
+
+test "options" {
+  expect [10, 20].at(1) == some(20)
+  expect [10, 20].at(2) == none
+  expect [10, 20].at(-1) == none
+  expect [10, 20].at(5).or(0) == 0
+  expect [1, 2, 3].slice(1, 99) == [2, 3]
+  expect min_max([3, 9, -2, 4]) == some((-2, 9))
+  expect min_max([]) == none
+}
+
+test "loops" {
+  expect collatz_steps(1) == 0
+  expect collatz_steps(27) == 111
+  expect sum_odds(range(0, 10)) == 25
+}
+
+test "tuples" {
+  let pair = (1, "one")
+  expect pair.0 == 1
+  expect pair.1 == "one"
+  let (n, word) = pair
+  expect word == "one"
+  expect n + 1 == 2
+  expect [(2, "b"), (1, "a")].sort() == [(1, "a"), (2, "b")]
+  expect dict().set("x", 1).entries() == [("x", 1)]
+  let described = match (n > 0, word) {
+    (true, "one") -> "first"
+    (true, _) -> "positive"
+    (false, _) -> "other"
+  }
+  expect described == "first"
+}
+
+// Indexing fails loudly on a bad index; at(i) is for when missing is expected.
+fn running_max(xs: List<Int>) -> List<Int> {
+  var out = xs
+  for i in range(1, xs.count) { out[i] = max(out[i], out[i - 1]) }
+  out
+}
+
+fn poke(grid: List<List<Int>>) -> List<List<Int>> {
+  var g = grid
+  g[0][1] = 99
+  g
+}
+
+fn describe(d: Dict<String, Int>, key: String) -> String {
+  if let some(n) = d.get(key) { n.to_string() } else { "missing" }
+}
+
+fn unique_count(xs: List<Int>) -> Int {
+  var seen = set()
+  for x in xs { seen = seen.add(x) }
+  seen.count
+}
+
+test "indexing" {
+  expect running_max([1, 3, 2, 5, 4]) == [1, 3, 3, 5, 5]
+  let grid = [[1, 2], [3, 4]]
+  expect poke(grid) == [[1, 99], [3, 4]]
+  expect grid == [[1, 2], [3, 4]]
+  expect grid[1][0] == 3
+}
+
+test "if let, sets and list helpers" {
+  expect describe(dict().set("a", 1), "a") == "1"
+  expect describe(dict(), "a") == "missing"
+  expect unique_count([1, 2, 2, 3, 1]) == 3
+  expect set().add(1).add(1).has(1) == true
+  expect set().add(2).add(1).items() == [2, 1]
+  expect [3, 4].first() == some(3)
+  expect [3, 4].last() == some(4)
+  expect [].last() == none
+  expect [1, 2, 3].drop_last() == [1, 2]
+  expect [1, 2, 3].sum() == 6
+  expect ([1, 2].any(x -> x > 1) && [1, 2].all(x -> x > 0)) == true
+}
+
+// A failed update is rolled back: the app keeps its old state, and the test must check the failure.
+type Counter { values: List<Int> }
+enum CounterAction { bump(Int), spin }
+
+fn update(state: Counter, action: CounterAction) -> Counter {
+  match action {
+    bump(i) -> {
+      var values = state.values
+      values[i] = values[i] + 1
+      state.with(values: values)
+    }
+    spin -> {
+      var n = 0
+      while true, max 1000000000 { n = n + 1 }
+      state
+    }
+  }
+}
+
+test "a failed update is rolled back" {
+  let app = start(Counter { values: [0, 0] })
+  app.send(bump(1))
+  app.send(bump(5))
+  app.expect_failure("index 5 is out of range")
+  app.send(bump(0))
+  expect app.state == Counter { values: [1, 1] }
+}
+
+test "a runaway update runs out of steps and is rolled back" {
+  let app = start(Counter { values: [7] })
+  app.send(spin)
+  app.expect_failure("ran out of steps")
+  expect app.state == Counter { values: [7] }
+}

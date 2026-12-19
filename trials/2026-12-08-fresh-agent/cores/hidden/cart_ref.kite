@@ -1,0 +1,63 @@
+type Item { sku: String, price: Int, qty: Int }
+type Coupon { code: String, percent: Int }
+type Order { items: List<Item>, total: Int }
+enum Status { editing, checking_coupon, placing, placed(Int) }
+type State { items: List<Item>, coupon: Option<Coupon>, status: Status, error: Option<String> }
+enum Action {
+  add(sku: String, price: Int)
+  set_qty(sku: String, qty: Int)
+  apply_coupon(code: String)
+  coupon_checked(Result<Coupon, HttpError>)
+  checkout
+  ordered(Result<Int, HttpError>)
+}
+
+fn initial() -> State {
+  State { items: [], coupon: none, status: editing, error: none }
+}
+
+fn total(state: State) -> Int {
+  let subtotal = state.items.map(i -> i.price * i.qty).sum()
+  match state.coupon {
+    some(c) -> subtotal - subtotal * c.percent / 100
+    none -> subtotal
+  }
+}
+
+fn edit(state: State, action: Action) -> Next<State, Action> {
+  match action {
+    add(sku, price) -> {
+      if state.items.any(i -> i.sku == sku) {
+        state.with(items: state.items.map(i -> if i.sku == sku { i.with(qty: i.qty + 1) } else { i }))
+      } else {
+        state.with(items: state.items.append(Item { sku: sku, price: price, qty: 1 }))
+      }
+    }
+    set_qty(sku, qty) -> {
+      if qty <= 0 {
+        state.with(items: state.items.filter(i -> i.sku != sku))
+      } else {
+        state.with(items: state.items.map(i -> if i.sku == sku { i.with(qty: qty) } else { i }))
+      }
+    }
+    apply_coupon(code) -> {
+      if code == "" { state } else { state.with(status: checking_coupon).then(http.get("/coupons/" + code, on: coupon_checked)) }
+    }
+    checkout -> {
+      if state.items.count == 0 { state } else {
+        state.with(status: placing).then(http.post("/orders", Order { items: state.items, total: total(state) }, on: ordered))
+      }
+    }
+    _ -> state
+  }
+}
+
+fn update(state: State, action: Action) -> Next<State, Action> {
+  match action {
+    coupon_checked(ok(c)) -> state.with(coupon: some(c), status: editing, error: none)
+    coupon_checked(err(e)) -> state.with(status: editing, error: some(e.message))
+    ordered(ok(id)) -> state.with(items: [], coupon: none, status: placed(id))
+    ordered(err(e)) -> state.with(status: editing, error: some(e.message))
+    _ -> if state.status == editing { edit(state, action) } else { state }
+  }
+}

@@ -1,0 +1,6 @@
+fn build(n: Int) -> List<Int> {
+  var out = []
+  for i in range(0, n) { out = out.append(i) }
+  out
+}
+test "append 80000" { expect build(80000).count == 80000 }

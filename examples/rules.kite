@@ -1,0 +1,84 @@
+// A shop's checkout button, written once and compiled for every client.
+// Everything here stays inside what `kite emit-c` can compile.
+
+enum Stock { inStock, backordered, soldOut }
+type Line { quantity: Int, stock: Stock }
+type Summary { items: Int, waiting: Int, blocked: Bool }
+
+// One pass over the cart. A sold-out line blocks the order; a backordered one only waits.
+fn summary(lines: List<Line>) -> Summary {
+  lines.fold(Summary { items: 0, waiting: 0, blocked: false }, (acc, line) -> Summary {
+    items: acc.items + line.quantity,
+    waiting: if line.stock == backordered { acc.waiting + line.quantity } else { acc.waiting },
+    blocked: acc.blocked || line.stock == soldOut
+  })
+}
+
+enum Card { cardValid, cardExpired }
+type Buyer { signedIn: Bool, card: Option<Card> }
+type Checkout { buyer: Buyer, items: Int, blocked: Bool, limit: Int }
+
+enum Label { signIn, addItems, removeSoldOut, overLimit, addCard, updateCard, placeOrder }
+type Button { label: Label, disabled: Bool }
+
+// The first thing in the buyer's way, if any. Private to the module because it carries a value.
+enum Problem { clear, blockedBy(Label) }
+
+fn problem(input: Checkout) -> Problem {
+  if !input.buyer.signedIn { blockedBy(signIn) }
+  else if input.items == 0 { blockedBy(addItems) }
+  else if input.blocked { blockedBy(removeSoldOut) }
+  else if input.items > input.limit { blockedBy(overLimit) }
+  else {
+    match input.buyer.card {
+      none -> blockedBy(addCard)
+      some(card) -> if card == cardExpired { blockedBy(updateCard) } else { clear }
+    }
+  }
+}
+
+// The buyer can act on a sign-in or card problem from the button itself,
+// so only the cart problems disable it.
+fn checkout_button(input: Checkout) -> Button {
+  match problem(input) {
+    clear -> Button { label: placeOrder, disabled: false }
+    blockedBy(label) -> Button {
+      label: label,
+      disabled: label == addItems || label == removeSoldOut || label == overLimit
+    }
+  }
+}
+
+fn room_left(lines: List<Line>, limit: Int) -> Int {
+  limit - summary(lines).items
+}
+
+test "a cart adds up, and a sold-out line blocks it" {
+  let lines = [
+    Line { quantity: 2, stock: inStock },
+    Line { quantity: 3, stock: backordered },
+    Line { quantity: 1, stock: soldOut }
+  ]
+  expect summary(lines) == Summary { items: 6, waiting: 3, blocked: true }
+  expect summary([]) == Summary { items: 0, waiting: 0, blocked: false }
+  expect room_left(lines, 10) == 4
+}
+
+test "the first problem wins" {
+  let ready = Checkout {
+    buyer: Buyer { signedIn: true, card: some(cardValid) }, items: 2, blocked: false, limit: 10
+  }
+  expect checkout_button(ready) == Button { label: placeOrder, disabled: false }
+  expect checkout_button(ready.with(items: 0, blocked: true)) == Button { label: addItems, disabled: true }
+  expect checkout_button(ready.with(blocked: true)) == Button { label: removeSoldOut, disabled: true }
+  expect checkout_button(ready.with(items: 11)) == Button { label: overLimit, disabled: true }
+  expect checkout_button(ready.with(buyer: Buyer { signedIn: false, card: none }, items: 0))
+    == Button { label: signIn, disabled: false }
+}
+
+test "a missing or expired card leaves the button live" {
+  let input = Checkout { buyer: Buyer { signedIn: true, card: none }, items: 1, blocked: false, limit: 10 }
+  expect checkout_button(input) == Button { label: addCard, disabled: false }
+  expect checkout_button(input.with(buyer: Buyer { signedIn: true, card: some(cardExpired) }))
+    == Button { label: updateCard, disabled: false }
+}

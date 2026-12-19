@@ -1,0 +1,104 @@
+type Page { query: String, page: Int, items: List<String>, has_more: Bool }
+type State { query: String, items: List<String>, page: Int, has_more: Bool, loading: Bool, error: Option<String> }
+enum Action {
+  typed(text: String)
+  load_more
+  received(Result<Page, HttpError>)
+}
+
+fn initial() -> State {
+  State { query: "", items: [], page: 0, has_more: false, loading: false, error: none }
+}
+
+fn url(query: String, page: Int) -> String {
+  "/search?q=" + query + "&page=" + page.to_string()
+}
+
+fn visible(state: State) -> List<String> {
+  var seen = set()
+  var out = []
+  for item in state.items {
+    if !seen.has(item) {
+      seen = seen.add(item)
+      out = out.append(item)
+    }
+  }
+  out
+}
+
+fn update(state: State, action: Action) -> Next<State, Action> {
+  match action {
+    typed(text) -> {
+      if text == state.query { return state }
+      if text == "" { return initial() }
+      initial().with(query: text, loading: true).then(http.get(url(text, 1), on: received))
+    }
+    load_more -> {
+      if !state.has_more || state.loading { return state }
+      state.with(loading: true, error: none).then(http.get(url(state.query, state.page + 1), on: received))
+    }
+    received(r) -> match r {
+      ok(p) -> {
+        if p.query != state.query || p.page != state.page + 1 { return state }
+        state.with(items: state.items + p.items, page: p.page, has_more: p.has_more, loading: false)
+      }
+      err(e) -> state.with(loading: false, error: some(e.message))
+    }
+  }
+}
+
+test "initial and visible" {
+  expect initial() == State { query: "", items: [], page: 0, has_more: false, loading: false, error: none }
+  expect visible(initial()) == []
+  expect visible(initial().with(items: ["a", "b", "a", "c", "b"])) == ["a", "b", "c"]
+}
+
+test "typed, paging, stale" {
+  let app = start(initial())
+  app.send(typed(""))
+  expect app.state == initial()
+  app.send(load_more)
+  expect app.state == initial()
+  app.send(typed("cat"))
+  expect app.state == State { query: "cat", items: [], page: 0, has_more: false, loading: true, error: none }
+  app.expect_effect(http.get("/search?q=cat&page=1"))
+  app.send(typed("cat"))
+  app.send(load_more)
+  expect app.state.loading == true
+  app.respond(ok(Page { query: "cat", page: 1, items: ["a", "b"], has_more: true }))
+  expect app.state == State { query: "cat", items: ["a", "b"], page: 1, has_more: true, loading: false, error: none }
+  // stale: wrong query, wrong page
+  app.send(received(ok(Page { query: "dog", page: 2, items: ["x"], has_more: false })))
+  app.send(received(ok(Page { query: "cat", page: 1, items: ["x"], has_more: false })))
+  expect app.state.items == ["a", "b"]
+  app.send(load_more)
+  expect app.state.loading == true
+  app.expect_effect(http.get("/search?q=cat&page=2"))
+  app.respond(err(HttpError { status: 500, message: "boom" }))
+  expect app.state == State { query: "cat", items: ["a", "b"], page: 1, has_more: true, loading: false, error: some("boom") }
+  app.send(load_more)
+  expect app.state.error == none
+  app.expect_effect(http.get("/search?q=cat&page=2"))
+  app.respond(ok(Page { query: "cat", page: 2, items: ["b", "c"], has_more: false }))
+  expect app.state == State { query: "cat", items: ["a", "b", "b", "c"], page: 2, has_more: false, loading: false, error: none }
+  expect visible(app.state) == ["a", "b", "c"]
+  app.send(load_more)
+  expect app.state.loading == false
+}
+
+test "retyping drops the old answer" {
+  let app = start(initial())
+  app.send(typed("cat"))
+  app.expect_effect(http.get("/search?q=cat&page=1"))
+  app.send(typed("dog"))
+  app.expect_effect(http.get("/search?q=dog&page=1"))
+  // respond answers the oldest pending effect: the cat request
+  app.respond(ok(Page { query: "cat", page: 1, items: ["c"], has_more: true }))
+  expect app.state == State { query: "dog", items: [], page: 0, has_more: false, loading: true, error: none }
+  app.respond(ok(Page { query: "dog", page: 1, items: ["d"], has_more: true }))
+  expect app.state == State { query: "dog", items: ["d"], page: 1, has_more: true, loading: false, error: none }
+  app.send(received(ok(Page { query: "dog", page: 1, items: ["d"], has_more: true })))
+  expect app.state.items == ["d"]
+  app.send(typed(""))
+  expect app.state == initial()
+}

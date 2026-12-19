@@ -1,0 +1,20 @@
+=== 16:49:00 | kite check solutions.kite | exit 0
+0 error(s) in 2.86 ms
+=== 16:49:00 | kite test solutions.kite --quiet | exit 0
+6 passed, 0 failed in 4.21 ms
+=== 16:49:10 | kite test ../stress.kite --quiet | exit 1
+FAIL  stress  (../stress.kite:803:3)
+      expect coin_change([3, 7, 11], 10000) failed
+      - expected
+      + actual
+      - 910
+      + 912
+6 passed, 1 failed in 199.57 ms
+=== 16:49:18 | kite test solutions.kite | exit 0
+ok    array
+ok    dp
+ok    graph and intervals
+ok    chains and matrices
+ok    strings
+ok    trees and heap
+6 passed, 0 failed in 5.02 ms
