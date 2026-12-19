@@ -336,13 +336,14 @@ The logs of the Linux jobs together have the same 77 summary lines of `bootstrap
 
 ## Code review
 
-gpt-6.2-sol reviewed the change in two rounds with `sol-loop` and approved it in the second.
+gpt-6.2-sol reviewed the change in three rounds with `sol-loop`. It approved it in the second, and the fixes and the split of the checks after that in the third.
 
 - Counting the memory moved the place that the next failure reported. Fixed, with a test.
 - A range, sum or `join` of more than 1,000,000,000 items, under limits that allow it, trapped in the runtime. It's a failure of the test now.
 - The check skipped files that the interpreter refuses without saying how many. It pins 15 files and their 273 other tests now.
 - Removing the first key of a Dict is quadratic. Not changed. It's the same in Swift, where it takes longer, and in compiled programs, which share the runtime.
-- A `join` that fails for its arguments could report the memory instead. Round 2 found it, as a nit. Fixed after that round, with two tests.
+- A `join` that fails for its arguments could report the memory instead. Round 2 found it, as a nit. Fixed, with two tests.
+- Checks that run side by side could overwrite the inputs that they save when they fail. Round 3 found it, as a nit. Fixed after that round, by naming the files after the process.
 
 ## Not in this change
 

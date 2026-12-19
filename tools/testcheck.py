@@ -90,7 +90,7 @@ class Tests:
                 continue
             different += 1
             if different <= 5:
-                kept = os.path.join(tempfile.gettempdir(), f"test-{different}.kite")
+                kept = os.path.join(tempfile.gettempdir(), f"test-{os.getpid()}-{different}.kite")
                 if os.path.isfile(path):
                     with open(path, "rb") as source, open(kept, "wb") as copy:
                         copy.write(source.read())
