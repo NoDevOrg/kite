@@ -28,7 +28,11 @@ The aim is a Kite that builds and runs without Swift. The [emitter](2026-12-19-k
 
 ## What the C needs
 
-GCC 13 compiled the seed, the driver and the runtime with `-Wall -Wextra -Werror` at `-O0` to `-O3` before anything changed. The reports of all fixtures were the same as the interpreter's. So GCC needed no fix, and the README was wrong about Clang. What the code uses beyond ISO C11:
+The README said Clang. GCC 13 compiled the seed, the driver and the runtime with `-Wall -Wextra -Werror` at `-O0` to `-O3` before anything changed, and the reports of all fixtures were the same as the interpreter's.
+
+GCC 14 and 15 needed one fix. They build the seed without a warning, but not the C for `failures.kite`. The inline functions of `kite.h` check a value's kind and then follow its pointer. Where GCC knows that the kind is an Int, it warns with `-Warray-bounds` about the branch that doesn't run. In 150 files, most of them random programs, GCC 14 warned about 17 and GCC 15 about 61. GCC 13 and 16 warned about none, and GCC 11 and 12 about none of the 18 that aren't random. A pragma turns that warning off for the inline functions of `kite.h`, and then none of the 150 has a warning. `kite.c` and the emitted code keep it. The emitted C didn't change.
+
+What the code uses beyond ISO C11:
 
 | Use | Where | Needs |
 |---|---|---|
@@ -97,6 +101,63 @@ The generated sources move to `tools/small-programs.sh`, which both scripts run.
 | the seed differs | `bootstrap-check.sh`, `seed-check.sh`, with the command | 1 |
 | Swift is there with `--no-swift` | `seed-check.sh` | 1 |
 | a command that needs Swift | `kite` | 2 |
+
+## WebAssembly
+
+A trial with Zig 0.15.2 and `wasm32-wasi`. Nothing of it is committed. In the order in which they stop a build:
+
+1. **`setjmp`.** Zig's `setjmp.h` for WASI refuses to compile without `-mllvm -wasm-enable-sjlj`. With it, the code needs `__wasm_setjmp`, `__wasm_longjmp` and `__wasm_setjmp_test`, which Zig's C library doesn't have, and an engine with WebAssembly exceptions.
+2. **Threads.** The link fails without `pthread_create`, `pthread_join` and the functions for a thread's attributes. Zig has none of them for WASI, with or without `-pthread`. The runtime needs the thread only for its large stack, so a Wasm build would call the function directly.
+3. **The stack.** 1 GB below the first frame is outside a 32-bit address space that starts with the stack, so `stack_floor` would wrap around. The linker has to set the stack's size, and the limit has to follow it. This is from reading the code, because no trial ran.
+
+Files are no obstacle so far. `main.c` compiles, and with the threads replaced by stubs everything links except the three functions for `setjmp`. Reading a file at run time is untested.
+
+## Checked
+
+By hand on Linux on arm64 with 20 cores, unless it says otherwise. CI repeats the scripts on Linux and macOS.
+
+**The seed.** 598,983 bytes, `cksum` 134906992. The Swift `kite`, the `kite` built from the seed, and the one built from that one's C print the same. It holds no path but `compiler.kite`, and no user or host name.
+
+**In a container without Swift.** `debian:13`, with only the tracked files, the compiler, `libc6-dev` and, for GCC, Python.
+
+| | GCC 14.2.0 | Clang 19.1.7 |
+|---|---|---|
+| `./build.sh` | 7.4 s | 3.3 s |
+| size of `build/kite` | 694,496 bytes | 759,632 bytes |
+| `./seed-check.sh --no-swift` | 20.7 s | 9.5 s, without `algocheck.py` |
+
+Both exited with 0. The run with Clang was before the pragma in `kite.h`, which Clang doesn't see. Containers with GCC 15.3 and with Alpine's GCC 15.2 and musl also pass, and the checksum of the reports is the same in all of them. The seed alone also builds without warnings, and reproduces itself, with GCC 11.4 and 16.2 and Clang 14, 21 and 22.
+
+With the address and undefined behavior sanitizers of GCC 13, the `kite` from the seed compiles the compiler and finds nothing.
+
+**Cross-compiling.** Zig 0.15.2 builds and links all four targets without a warning. The sizes are 5.3 MB for x86_64 Linux, 4.7 MB for aarch64 Linux, and 0.6 MB for each macOS. The Linux files are static and have debug information. The aarch64 one reproduced the seed here. Nothing ran the others here.
+
+**Each check broken once**, in copies of the repository. All exited with 1 unless the table says otherwise.
+
+| Break | What noticed |
+|---|---|
+| a new first line in `lexer.kite`, seed not regenerated | both directions, with the command to run. After `./seed/update.sh` both pass |
+| one letter of the seed's header comment | both directions |
+| one letter of a message in the seed | both directions |
+| the seed made from `./compiler.kite` | both directions |
+| the parts joined in another order | both directions |
+| a wrong count of passed tests, of failed tests, of files | `seed-check.sh` |
+| another letter in a message of the runtime | `seed-check.sh`, by the checksum, with all counts right |
+| `--no-swift` with Swift on the PATH | refused, with both paths |
+| `--no-swift` with a link named `swiftc` outside the PATH | refused, with its path |
+| status 1 for the commands that need Swift | `seed-check.sh` |
+| a `case` that falls through | `seed-check.sh` with GCC. Clang passes |
+| a variable assigned to itself | `seed-check.sh` with Clang. GCC passes |
+| a call that only Linux has, `getrandom` | `cross-check.sh`, at the link for macOS. `build.sh` passes |
+| a program that passes its tests and exits with 3 | `algocheck.py`, with 2 |
+
+**`seed/update.sh`.**
+
+- No change took one round, a new line two, and another header from the emitter three. After that last one `bootstrap-check.sh` failed, because the Swift emitter hadn't changed.
+- With a runtime function renamed, the old seed didn't build. With a character that the language doesn't have, the old seed couldn't compile the source. Both printed the command that starts from Swift, and left the seed as it was.
+- With the limit at two rounds, the header change stopped with an error and left the seed as it was.
+
+**What this doesn't cover.** The commands need a 64-bit host where the stack grows down. `check` in a seed-built `kite` is compared with Swift's only by `bootstrap-check.sh`, on a driver built from the same C with Clang. No compiler newer than the ones listed was tried, and a new one can bring new warnings. `build.sh` doesn't use `-Werror`, so those wouldn't stop it. A seed that reproduces itself and adds something would pass once no Swift is left to compare with.
 
 ## Not in this change
 

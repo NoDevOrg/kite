@@ -17,7 +17,7 @@ The steps after this one port the emitter to Kite and require its output to matc
 ## Decisions
 
 1. **Command (user).** `kite emit-program <file.kite>` prints one C file for the whole program, tests included. The typed modes stay as they are.
-2. **Runtime (user).** `runtime/kite.h` and `runtime/kite.c` are handwritten C11 on libc, with the GNU C extensions that GCC and Clang share. It said Clang until the [seed](2026-12-19-kite-seed-design.md) was built with GCC, which needed no change. The runtime's `main` runs the tests and prints the same text and JSON reports as `kite test`. It takes `--json`, `--quiet` and `--max-failures N` and exits with the same status.
+2. **Runtime (user).** `runtime/kite.h` and `runtime/kite.c` are handwritten C11 on libc, with the GNU C extensions that GCC and Clang share. It said Clang until the [seed](2026-12-19-kite-seed-design.md) was built with GCC. Only two versions of GCC needed a change, for a false warning. The runtime's `main` runs the tests and prints the same text and JSON reports as `kite test`. It takes `--json`, `--quiet` and `--max-failures N` and exits with the same status.
 3. **Thin emitter (user).** `ProgramCompiler.swift` builds strings over the AST in source order. It never iterates a dictionary. The runtime owns type checks, method dispatch, equality, rendering, sorting, dicts, sets and traps.
 4. **Values (user).** Values are boxed, dynamically typed and reference counted. A list, dict or set changes in place when its reference count is 1.
 5. **Traps (user).** Messages, lines and columns match the interpreter. A trap ends only its own test, through `longjmp`.

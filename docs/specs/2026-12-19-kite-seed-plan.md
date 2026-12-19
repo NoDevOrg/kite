@@ -32,7 +32,7 @@ Declined:
 - A container without a network, started by hand inside the job, in place of the job's `container`. GitHub mounts its tool cache, the checkout and the Docker socket into a job's container. The search covers every mounted folder, and nothing in `seed-check.sh` talks to Docker, so Swift could only come from a program that the search finds.
 - A list of cumulative files from `seed/join.sh`. `bootstrap-check.sh` needs those for its own groups. It compares its last one with the joined file, so the two orders can't differ.
 - Replacing the seed in one atomic step. The old one is in git.
-- The type of the one `va_arg`. It is harmless on every target, and the runtime changes here only where a compiler needs it.
+- A fix for the type that one `va_arg` reads. It is harmless on every target, and the runtime changes here only where a compiler needs it.
 
 ## Tasks
 

@@ -18,7 +18,7 @@ The aim is a Kite that builds with only a C compiler. The [lexer](2026-12-19-kit
 3. **`fn dump_program(path: String, source: String) -> Result<String, String>` (my call).** `ok` is the C. `err` is the error line. `emit(program, own, path, size)` returns the C for a program that has no diagnostics. `program` includes the prelude and `own` doesn't.
 4. **The driver's command is `emit-program <file>` (coordinator).** It prints an `err` to stderr, where the other commands print to stdout, because the reference does. That includes the line for a file that can't be read.
 5. **One loop with a list of work (coordinator for no recursion, my call for the shape).** See "How it works".
-6. **No seed and no CI job without Swift (coordinator).** The fixed point is checked on each run and its C is thrown away.
+6. **No seed and no CI job without Swift (coordinator).** The fixed point is checked on each run and its C is thrown away. The [next change](2026-12-19-kite-seed-design.md) commits it.
 7. **`check.sh` takes the part to run (my call).** `./check.sh` runs everything. `./check.sh front` and `./check.sh emitter` build `kite` and run one half of `bootstrap-check.sh` each, and `./check.sh programs` builds `kite` and runs all the others. CI has a job for each on each host. The first run had one job for all of `bootstrap-check.sh`, and it took 17 minutes on Linux, where the limit is 10.
 
 ## Order
