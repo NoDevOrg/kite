@@ -80,11 +80,11 @@ called() {
     fail "$* should make $count calls and exit 0, but exited $status"
   fi
 }
-called 48 ./calls --deep
+called 51 ./calls --deep
 called 7 env ASAN_OPTIONS="detect_leaks=$leaks" ./calls.sanitized
 # A trap leaves what its call held in memory.
-called 32 env ASAN_OPTIONS=detect_leaks=0 ./calls.sanitized --traps
-echo "bootstrap-check: 48 calls from C return, fail or trap as they should, also with the sanitizers"
+called 35 env ASAN_OPTIONS=detect_leaks=0 ./calls.sanitized --traps
+echo "bootstrap-check: 51 calls from C return, fail or trap as they should, also with the sanitizers"
 
 # The compiler's own tests, in the interpreter and compiled.
 tests=23
@@ -123,7 +123,7 @@ group parsecheck "parser" ./driver random 3000 1
 group parsecheck "parser with sanitizers" ./driver.sanitized files "$files" compiler.kite
 group parsecheck "parser with sanitizers" ./driver.sanitized errors
 group parsecheck "parser with sanitizers" ./driver.sanitized edges
-group parsecheck "parser with sanitizers" ./driver.sanitized random 1000 2
+group parsecheck "parser with sanitizers" ./driver.sanitized random 2000 2
 start group lexcheck "lexer" "$root/compiler/lexer.kite" interpreter "$files"
 start group parsecheck "parser" "$root/compiler/lexer.kite" interpreter "$root/compiler/parser.kite" "$files"
 join
