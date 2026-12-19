@@ -200,6 +200,10 @@ Each of these was changed once in a copy of the repository. `bootstrap-check.sh`
 | The cap of the walk is a third | nesting |
 | `Checker.swift` reports from one more place | files, errors, random edits, the interpreter |
 
+## Code review
+
+`gpt-6.2-sol` reviewed the diff from `kite-parser` in two rounds and approved it. The driver now uses a monotonic clock, because the wall clock can step back and print a negative time. A comment no longer says that the cap of the search can't be reached. Two things stay. JSON over the item limit traps, as a long tree dump does. And the search isn't pruned, because it does what the Swift one does.
+
 ## Found on the way
 
 - The driver didn't free its buffer when a path could be opened and not read, such as a directory. The sanitized error group found it, and the driver now does.
