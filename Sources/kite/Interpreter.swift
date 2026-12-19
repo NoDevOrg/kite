@@ -130,6 +130,11 @@ final class Interpreter {
     /// Heap in use at this budget's first memory sample. Sampling costs about 50 µs, so a
     /// budget doesn't take one until it has run 4096 steps or is about to build a big value.
     var heapBase: Int?
+    /// The first step past the budget. With the largest --max-steps that's past the last Int, so it stops there.
+    var deadline: Int {
+      let (end, overflow) = (stepStart + 1).addingReportingOverflow(stepLimit)
+      return overflow ? Int.max : end
+    }
   }
   /// Rough bytes per item, for charging a big value before it's built.
   private static let bytesPerItem = 48
@@ -219,10 +224,10 @@ final class Interpreter {
       what: what, flag: isUpdate ? "--max-update-steps" : "--max-steps",
       stepLimit: isUpdate ? limits.updateSteps : limits.steps, stepStart: steps, heapBase: nil)
     budgets.append(budget)
-    stepDeadline = Swift.min(stepDeadline, budget.stepStart + budget.stepLimit + 1)
+    stepDeadline = Swift.min(stepDeadline, budget.deadline)
     defer {
       budgets.removeLast()
-      stepDeadline = budgets.map { $0.stepStart + $0.stepLimit + 1 }.min() ?? Int.max
+      stepDeadline = budgets.map(\.deadline).min() ?? Int.max
     }
     return try body()
   }

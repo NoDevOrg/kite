@@ -590,16 +590,25 @@ def nesting(driver):
     )
 
 
+# For compiler/interpreter.kite, which is too long to parse under the default budgets.
+LARGE_BUDGET = ("--max-steps", "100000000")
+
+
 def interpreter(lexer, parser, wanted):
     """The text of each file, of the joined parts and of each error case that is valid UTF-8, under
-    the default budgets. The joined parts take about 6,000,000 of the 10,000,000 steps."""
+    the default budgets. The joined parts take about 6,000,000 of the 10,000,000 steps. Only
+    interpreter.kite gets more."""
     names = tracked()
     expect_count(names, wanted)
-    sources = [read(name) for name in names] + [read(lexer) + read(parser), SAMPLE.replace(b"\xe2\x82", b"")]
+    largest = "compiler/interpreter.kite"
+    sources = [read(name) for name in names if name != largest] + [read(lexer) + read(parser), SAMPLE.replace(b"\xe2\x82", b"")]
     sources += [source for _, source, _, _ in error_cases() if is_utf8(source)]
     in_interpreter([lexer, parser], COMMAND, sources)
-    errors = len(sources) - len(names) - 2
-    return f"in the interpreter, {len(names)} files, the joined compiler, the sample and {errors} errors give the same result under its default budgets"
+    in_interpreter([lexer, parser], COMMAND, [read(largest)], LARGE_BUDGET)
+    errors = len(sources) - len(names) - 1
+    return (
+        f"in the interpreter, {len(names)} files, the joined compiler, the sample and {errors} errors give the same result "
+        f"under its default budgets, and interpreter.kite with {' '.join(LARGE_BUDGET)}")
 
 
 GROUPS = {

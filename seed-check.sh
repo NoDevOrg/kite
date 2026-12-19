@@ -65,9 +65,9 @@ fixed_point() {
   echo "seed-check: the seed is a fixed point: $2 bytes, cksum $1, from the kite it builds and from the one that kite builds"
 }
 
-# Every .kite file in the checkout. The five with errors continue another file. Change the numbers when you
+# Every .kite file in the checkout. The six with errors continue another file. Change the numbers when you
 # add or remove a file.
-files=30 clean=25 errors=349
+files=32 clean=26 errors=489
 check_files() {
   (cd "$root" && find . \( -name .git -o -name .build -o -name build \) -prune -o -name '*.kite' -type f -print) > files.txt
   seen=0 good=0 bad=0
@@ -118,11 +118,13 @@ checker.kite:2:27: error: unknown name 'nope'; did you mean 'none'?
 2 error(s)" "" "$kite" check checker.kite
   says 1 "" "checker.kite:1:23: error: unknown name 'b'; did you mean 'a'?" "$kite" emit-program checker.kite
   says 1 "" "gone.kite:1:1: error: can't read gone.kite" "$kite" emit-program gone.kite
-  for command in test watch emit-c emit-header emit-swift emit-ts; do
+  for command in watch emit-c emit-header emit-swift emit-ts; do
     says 2 "" "kite: $command needs the kite that is built with Swift for now, see README.md" "$kite" "$command" checker.kite
   done
   says 2 "" "usage: $kite dump-tokens|dump-ast|emit-program <file.kite>
-       $kite check <file.kite> [--json]" "$kite"
+       $kite check <file.kite> [--json]
+       $kite test <file.kite> [--json] [--quiet] [--max-failures N]
+       $(printf '%*s' "${#kite}" "")                  [--max-steps N] [--max-memory MB] [--max-items N]" "$kite"
   echo "seed-check: $said commands with an error print the message and exit with the status they should"
 }
 
@@ -139,6 +141,7 @@ cycles 2 0
 apps 11 0
 rollback 7 0
 failures 0 293
+interpreter 21 414
 limits 0 5
 app-failures 0 48
 app-limits 0 1
@@ -151,10 +154,10 @@ update-plain 0 1
 update-pair 0 1
 cart 9 0
 search 6 0
-compiler 46 0"
+compiler 53 0"
 # The cksum of all the reports without their times. program-check.sh compares the same reports with the
 # interpreter's. This one says that they don't depend on the C compiler, the C library or the host.
-reports="3646570673 67849"
+reports="2014545822 145504"
 number() { sed -n "s/^  \"$2\" : \([0-9]*\),\$/\1/p" "$1.json"; }
 program() {
   "$kite" emit-program "$1.kite" > "$1.c" || fail "kite can't compile $1.kite"
@@ -165,6 +168,24 @@ program() {
   [ "$(number "$1" passed) $(number "$1" failed)" = "$2 $3" ] ||
     fail "$1.kite has $(number "$1" passed) passed and $(number "$1" failed) failed, not $2 and $3"
   [ "$status" = "$(($3 > 0))" ] || fail "$1.kite exited with $status"
+  tested "$1" "$status"
+}
+# The seed's kite interprets the same tests and has to print what the compiled program does. An app core needs
+# the kite that is built with Swift for now, and these are the programs with one.
+apps=" effects language todos apps rollback failures app-failures app-limits app-nul crlf update-arity update-case update-plain update-pair cart search "
+tested() {
+  interpreted=0
+  "$kite" test "$1.kite" --json > "$1.tested" 2> "$1.err" || interpreted=$?
+  case "$apps" in
+    *" $1 "*)
+      [ "$interpreted" = 2 ] && [ ! -s "$1.tested" ] &&
+        [ "$(cat "$1.err")" = "kite: $1.kite uses an app core, and testing that needs the kite that is built with Swift for now, see README.md" ] ||
+        fail "kite test $1.kite should refuse its app core, but exited with $interpreted: $(cat "$1.err")" ;;
+    *)
+      [ "$interpreted" = "$2" ] && [ ! -s "$1.err" ] || fail "kite test $1.kite exited with $interpreted, not $2: $(cat "$1.err")"
+      grep -v '^  "milliseconds" : ' "$1.json" > "$1.wanted"
+      grep -v '^  "milliseconds" : ' "$1.tested" | cmp "$1.wanted" - || fail "kite test $1.kite and the compiled program print different reports" ;;
+  esac
 }
 cp "$root"/fixtures/*.kite "$root"/examples/*.kite "$root"/trials/2026-12-08-fresh-agent/cores-after-docs/*.kite .
 "$root/tools/small-programs.sh" .
@@ -174,10 +195,14 @@ $CC -std=gnu11 $CFLAGS -pthread -I "$root/runtime" -c "$root/runtime/kite.c" -o 
 start fixed_point
 start check_files
 start check_messages
-passed=0 failed=0 names=
+passed=0 failed=0 names= run=0 ran=0 refused=0
 while read -r name p f; do
   start program "$name" "$p" "$f"
   passed=$((passed + p)) failed=$((failed + f)) names="$names $name"
+  case "$apps" in
+    *" $name "*) refused=$((refused + 1)) ;;
+    *) run=$((run + 1)) ran=$((ran + p + f)) ;;
+  esac
 done <<END
 $programs
 END
@@ -187,11 +212,16 @@ sum=$(for name in $names; do grep -v '^  "milliseconds" : ' "$name.json"; done |
   fail "the cksum of the reports is $sum, not $reports. If program-check.sh passes and you changed a test or a message, change it in seed-check.sh"
 set -- $names
 echo "seed-check: $# programs built with the seed's kite have $passed tests that pass and $failed that fail, as they should, and their reports have the cksum $sum"
+[ "$run $ran $refused" = "8 544 16" ] || fail "kite test ran $ran tests of $run programs and refused $refused, not 544 of 8 and 16"
+echo "seed-check: kite test gives the same reports as $run of those programs, with $ran tests, and refuses the $refused with an app core"
 
 if command -v python3 > /dev/null; then
   KITE="$kite" ALGO_RUNNER=compiled PYTHONDONTWRITEBYTECODE=1 python3 "$root/tools/algocheck.py" cases.kite 20 42 > cases.txt || { cat cases.txt >&2; fail "algocheck.py fails"; }
   grep -q '^789 passed, 0 failed ' cases.txt || { cat cases.txt >&2; fail "algocheck.py should pass 789 tests"; }
-  echo "seed-check: algocheck.py passes 789 tests with the seed's kite"
+  echo "seed-check: algocheck.py passes 789 tests compiled with the seed's kite"
+  KITE="$kite" ALGO_RUNNER=interpreter PYTHONDONTWRITEBYTECODE=1 python3 "$root/tools/algocheck.py" cases.kite 20 42 > cases.txt || { cat cases.txt >&2; fail "algocheck.py fails with kite test"; }
+  grep -q '^789 passed, 0 failed ' cases.txt || { cat cases.txt >&2; fail "algocheck.py should pass 789 tests with kite test"; }
+  echo "seed-check: algocheck.py passes 789 tests with the seed's kite test"
 else
   echo "seed-check: skipped algocheck.py, because there is no python3"
 fi

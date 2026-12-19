@@ -75,11 +75,12 @@ counts() {
     "$1--json.actual" >/dev/null || fail "$1 should have $2 passed and $3 failed"
 }
 
-for name in failures limits app-failures app-limits language "${small[@]}" "${passing[@]}"; do start build "$name"; done
+for name in failures interpreter limits app-failures app-limits language "${small[@]}" "${passing[@]}"; do start build "$name"; done
 join
 
 for flags in "--json" "" "--quiet" "--max-failures 0" "--max-failures 3" "--max-failures 1000"; do
   start same failures "$flags"
+  start same interpreter "$flags"
   start same app-failures "$flags"
 done
 # The interpreter needs a bigger budget than its default to reach these limits.
@@ -93,6 +94,7 @@ for name in "${passing[@]}"; do
 done
 join
 for name in failures limits app-failures app-limits "${small[@]}"; do counts "$name" 0 "$(tests "$name")"; done
+counts interpreter 21 414
 for name in programs cycles apps rollback "${cores[@]}"; do counts "$name" "$(tests "$name")" 0; done
 # The same numbers as in check.sh, less the runaway test.
 counts algorithms 9 0
@@ -106,6 +108,7 @@ sum() {
   echo "$total"
 }
 echo "program-check: $(sum failures limits app-failures app-limits "${small[@]}") failing tests report the same messages and places, $(sum app-failures app-limits) of them about an app"
+echo "program-check: $(sum interpreter) tests of the language in interpreter.kite, 414 of them failing to show a value, give the same report"
 echo "program-check: $(sum programs cycles apps rollback) fixture tests, $(sum "${examples[@]}") tests in the five examples and $(sum "${cores[@]}") in two trial cores pass in both"
 
 # The whole language.kite, with the one failure that the missing step budget causes.
@@ -146,7 +149,7 @@ fi
 clean=(algorithms programs rules apps todos "${cores[@]}")
 for name in "${clean[@]}"; do start sanitized "$name" "$leaks"; done
 # A trap leaves what its test or its update held, and a lambda that reaches itself is never freed.
-leaky=(failures app-failures cycles rollback effects language-without-runaway "${small[@]}")
+leaky=(failures interpreter app-failures cycles rollback effects language-without-runaway "${small[@]}")
 for name in "${leaky[@]}"; do start sanitized "$name" 0; done
 join
 wait "$random" || fail "a step above failed"

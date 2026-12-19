@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
-# Builds kite and runs every check. CI runs these as separate jobs: `./check.sh front` checks the lexer, the
-# parser and the checker that are written in Kite, `./check.sh emitter` the emitter, `./seed-check.sh` the
-# kite that a C compiler builds from the seed, and `./check.sh programs` everything else.
+# Builds kite and runs every check. CI runs it in parts, as separate jobs.
+#
+# usage: ./check.sh [programs | <part of bootstrap-check.sh>...]
+#
+# `./check.sh lexer checker` compares those two parts of the compiler that is written in Kite with the Swift
+# ones, as ./bootstrap-check.sh does. `./seed-check.sh` checks the kite that a C compiler builds from the
+# seed, and `./check.sh programs` everything else.
 set -euo pipefail
 cd "$(dirname "$0")"
-part="${1:-all}"
-case "$#:$part" in
-  0:all | 1:front | 1:emitter | 1:programs) ;;
-  *) echo "usage: ./check.sh [front|emitter|programs]" >&2; exit 2 ;;
-esac
 # Put the tools pinned in mise.toml on PATH. The script changes directory later.
 eval "$(mise env -s bash)"
 
 swift build -c release
-if [ "$part" = front ] || [ "$part" = emitter ]; then exec ./bootstrap-check.sh "$part"; fi
+part="${1:-all}"
+if [ "$#" -gt 0 ] && [ "$*" != programs ]; then exec ./bootstrap-check.sh "$@"; fi
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 

@@ -118,3 +118,8 @@ status=0
 "$kite" check large.kite > large.txt || status=$?
 [ "$status" = 1 ]
 [ "$(cat large.txt)" = "large.kite:2:67: error: integer literal 9223372036854775808 is too large" ]
+
+# The largest --max-steps is no limit. Its sum with the steps before a test isn't an Int.
+printf 'test "a" { expect 1 == 1 }\ntest "b" { expect 2 == 2 }\n' > steps.kite
+report steps.kite --max-steps 9223372036854775807
+counts 2 0 0

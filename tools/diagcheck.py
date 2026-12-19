@@ -163,7 +163,7 @@ def files(driver, wanted, joined):
     expect_count(names, wanted)
     paths = [(name, os.path.join(ROOT, name)) for name in names] + [("the joined compiler", joined)]
     # These continue another file, so alone they have errors.
-    parts = ["compiler/checker.kite", "compiler/emitter.kite", "compiler/parser.kite"] + [
+    parts = ["compiler/checker.kite", "compiler/emitter.kite", "compiler/interpreter.kite", "compiler/parser.kite"] + [
         f"trials/2026-12-08-fresh-agent/cores/hidden/{name}_hidden.kite" for name in ("cart", "search")]
     total = 0
     for (name, _), diagnostics in zip(paths, Comparison(driver).paths(paths)):
@@ -1155,15 +1155,20 @@ def token_edits(driver, count, seed):
     return f"seed {seed}: {len(parsed)} of {count} random edits of tokens parse and give the same result, with {len(set(found))} of {len(MESSAGES)} kinds of error"
 
 
+LARGE_BUDGET = ("--max-steps", "100000000")
+
+
 def interpreter(lexer, parser, checker, wanted):
     """The text of each file, of the joined parts and of each pinned source, in both forms, under the default
-    budgets. The joined parts take between 7,000,000 and 8,000,000 of the 10,000,000 steps."""
+    budgets. The joined parts take between 7,000,000 and 8,000,000 of the 10,000,000 steps. Only interpreter.kite
+    gets more. Alone it has an unknown name on many lines, and each is compared with every name in scope."""
     names = tracked()
     expect_count(names, wanted)
     parts = [lexer, parser, checker]
     joined = b"".join(read(part) for part in parts)
     pinned = [source for _, source, _, _ in error_cases()] + [source for source in json_cases() if is_utf8(source)]
-    cases = []
+    largest = read("compiler/interpreter.kite")
+    cases, large = [], []
     with tempfile.TemporaryDirectory() as scratch:
         path = os.path.join(scratch, "case.kite")
         for data in [read(name) for name in names] + [joined] + pinned:
@@ -1171,11 +1176,13 @@ def interpreter(lexer, parser, checker, wanted):
                 file.write(data)
             for form, function in (("text", "dump_diagnostics"), ("json", "dump_diagnostics_json")):
                 out, _, status = check(KITE, path, form)
-                cases.append((function, [path.encode(), data], status, out.removesuffix(b"? ms\n") if form == "text" else out))
+                case = (function, [path.encode(), data], status, out.removesuffix(b"? ms\n") if form == "text" else out)
+                (large if data == largest else cases).append(case)
     calls_in_interpreter(parts, cases)
+    calls_in_interpreter(parts, large, LARGE_BUDGET)
     return (
         f"in the interpreter, {len(names)} files, the joined compiler and {len(pinned)} sources with errors give the same text and JSON "
-        "under its default budgets")
+        f"under its default budgets, and interpreter.kite with {' '.join(LARGE_BUDGET)}")
 
 
 GROUPS = {
