@@ -157,6 +157,10 @@ With the address and undefined behavior sanitizers of GCC 13, the `kite` from th
 - With a runtime function renamed, the old seed didn't build. With a character that the language doesn't have, the old seed couldn't compile the source. Both printed the command that starts from Swift, and left the seed as it was.
 - With the limit at two rounds, the header change stopped with an error and left the seed as it was.
 
+**CI.** The three seed jobs passed on the first push: Debian 13 on x86_64 with GCC 14.2 and with Clang 19.1, and macOS on arm64 with Apple Clang 21. The size and `cksum` of the seed and the checksum of the reports are the same as here. Both Linux logs have `no swift on the PATH`, `no swiftc on the PATH` and the line for all folders. `cross-check.sh` also ran the x86_64 Linux file on Linux and the arm64 macOS file on macOS. Nothing has run the x86_64 macOS file.
+
+The seed jobs took 1m35s with GCC, 1m23s with Clang and 19 s on macOS. The same job can take almost twice as long on another of GitHub's machines. `Linux emitter` went from 6m03s to 9m26s in that run, and every step of it was 1.8 times slower, the Swift build too, which this change doesn't touch. At that speed `Linux front` passes 10 minutes. It took 8m28s before, so it needs a split of its own, which isn't part of this change.
+
 **What this doesn't cover.** The commands need a 64-bit host where the stack grows down. `check` in a seed-built `kite` is compared with Swift's only by `bootstrap-check.sh`, on a driver built from the same C with Clang. No compiler newer than the ones listed was tried, and a new one can bring new warnings. `build.sh` doesn't use `-Werror`, so those wouldn't stop it. A seed that reproduces itself and adds something would pass once no Swift is left to compare with.
 
 ## Code review
