@@ -28,6 +28,10 @@ jobs:
       - run: mise install zig@0.15.2
       - run: swift --version
       - run: ./check.sh
+      - name: Install and run the installed CLI
+        run: |
+          PREFIX="$RUNNER_TEMP/kite" ./install.sh
+          "$RUNNER_TEMP/kite/bin/kite" test examples/todos.kite --quiet
 
   linux:
     name: Linux
@@ -46,3 +50,7 @@ jobs:
       - run: mise install zig@0.15.2
       - run: swift --version
       - run: ./check.sh
+      - name: Install and run the installed CLI
+        run: |
+          PREFIX="$RUNNER_TEMP/kite" ./install.sh
+          "$RUNNER_TEMP/kite/bin/kite" test examples/todos.kite --quiet

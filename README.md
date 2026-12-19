@@ -37,7 +37,7 @@ Kite is an early spike. Expect the language to change without notice.
 - **The compiler covers a small part of it.** `kite emit-c` turns pure functions over Int, Bool, enums, flat records and one borrowed list into C, with typed Swift and TypeScript callers. The same C builds as a native object and as WebAssembly. It has no strings, multiplication, division or effects yet, so an `update` function can't be compiled.
 - **No app can host a core yet.** Effects, rollback and budgets exist only in the test host.
 - **Type annotations are parsed and not checked.** A misspelled field fails when the test runs it.
-- **There is no installer.** You build the CLI from this repository.
+- **There are no prebuilt binaries.** `install.sh` builds the CLI from this repository.
 
 ## Build
 
@@ -47,6 +47,13 @@ You need Swift 6.2 or later, on macOS 13 or later or on Linux.
 swift build -c release
 .build/release/kite check examples/todos.kite
 .build/release/kite test examples/effects.kite
+```
+
+To put `kite` on your PATH, run the install script. It builds the release CLI and copies it to `~/.local/bin`. Set `PREFIX` to install under another directory.
+
+```sh
+./install.sh
+PREFIX=/usr/local ./install.sh
 ```
 
 `./check.sh` runs everything CI runs. It also needs Clang, jq, Node 24 with npm, and [mise](https://mise.jdx.dev) to fetch Zig, which links the WebAssembly modules. The binding checks fetch TypeScript 6.0.3 with `npm exec` on the first run.
@@ -122,6 +129,10 @@ Compiled Int operations check signed 64-bit overflow. Overflow terminates the na
 Inside a compiled module, an enum case can carry one Int, Bool or payload-free enum. A function with a payload enum in its signature stays private to the module. The C header and both host bindings omit it. Match a payload with a name or `_`. A name shadows any outer binding in that arm. Nested patterns and equality on payload enums are unsupported.
 
 Use concrete `Option<T>` or `Result<T, E>` annotations with the same scalar payloads. A function's return type or the parameter at a call supplies the type for `some`, `none`, `ok` and `err`, including inside branches. A match subject like `some(1)` has no such context. Pass it through a typed function first.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
