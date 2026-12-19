@@ -87,3 +87,31 @@ jobs:
       - uses: jdx/mise-action@v2
       - run: swift --version
       - run: ./check.sh emitter
+
+  # Builds kite from the committed C where there is no Swift. Nothing here may install mise or Swift.
+  linux-seed:
+    name: Linux seed, no Swift (${{ matrix.cc }})
+    runs-on: ubuntu-latest
+    container: debian:13
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        cc: [gcc, clang]
+    steps:
+      - uses: actions/checkout@v4
+      - run: apt-get update && apt-get install -y --no-install-recommends ${{ matrix.cc }} libc6-dev python3
+      - run: ${{ matrix.cc }} --version
+      - run: ./seed-check.sh --no-swift
+        env:
+          CC: ${{ matrix.cc }}
+
+  # GitHub's macOS machines have a Swift, so this job can't show that the seed builds without one.
+  macos-seed:
+    name: macOS seed, Swift installed
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: cc --version
+      - run: ./seed-check.sh

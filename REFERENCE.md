@@ -15,6 +15,8 @@ Kite is a small language for app logic. A program is one `.kite` file of `type`,
 ./kite dump-ast file.kite          # print the file's syntax tree, one node per line
 ```
 
+A `kite` built from the seed with only a C compiler has no `test`. Compile the output of `emit-program` and run it instead.
+
 `emit-program` compiles everything on this page. Compiled programs have no step or memory budget, so an update that only the step budget would stop keeps running. They count Strings in Unicode code points, and their `lower()` and `is_alnum()` know only ASCII.
 
 ## Syntax rules
