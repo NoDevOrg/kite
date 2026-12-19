@@ -343,3 +343,190 @@ test "a big list built in place" {
   for i in range(0, 200000) { xs[i] = xs[i] + 1 }
   expect xs.sum() == 20000100000
 }
+
+// MARK: Records, enums, match, dicts and sets
+
+type Pair { left: Int, right: Int }
+type Nested { name: String, pair: Pair, tags: List<String> }
+type Own { count: Int, f: Int }
+enum Expression { num(Int), plus(Expression, Expression), neg(Expression), zero }
+
+// `start` and `http` are only the test host when nothing here has that name.
+fn from(start: Int) -> Int {
+  let http = start + 1
+  http
+}
+
+fn evaluate(e: Expression) -> Int {
+  match e {
+    num(n) -> n
+    plus(zero, b) -> evaluate(b)
+    plus(a, b) -> evaluate(a) + evaluate(b)
+    neg(neg(inner)) -> evaluate(inner)
+    neg(a) -> -evaluate(a)
+    zero -> 0
+  }
+}
+
+fn name_of(x: Int) -> String {
+  match x {
+    -1 -> "minus one"
+    0 -> "zero"
+    "a ?" -> "a string"
+    true -> "yes"
+    (1, _) -> "a pair"
+    some((a, "b")) -> "some b"
+    other -> "something else"
+  }
+}
+
+fn add_all(words: List<String>) -> Option<Int> {
+  var total = 0
+  for w in words { total = total + (100 + w.to_int()?) }
+  some(total)
+}
+
+fn checked(s: String) -> Result<Int, String> {
+  let n = [1, 2, s.to_int().or_err("bad: " + s)?]
+  if n[2] < 0 { return err("negative") }
+  ok(n.sum())
+}
+
+fn describe(o: Option<Int>) -> String {
+  if let some(n) = o { "got " + n.to_string() } else if let none = o { "nothing" } else { "other" }
+}
+
+test "records" {
+  let p = Pair { right: 2, left: 1 }
+  expect p == Pair { left: 1, right: 2 }
+  expect p.with(left: 5) == Pair { left: 5, right: 2 }
+  expect p.with(left: 5, right: 6, left: 7) == Pair { left: 7, right: 6 }
+  expect p.with() == p
+  expect p.left == 1
+  let n = Nested { name: "n", pair: p, tags: ["a"] }
+  expect n.with(pair: n.pair.with(left: 9)).pair.left == 9
+  expect n.pair.left == 1
+  // The first of two fields with one name counts, and the second never runs.
+  expect Pair { left: 1, left: 1 / 0, right: 2 } == p
+  let own = Own { count: 7, f: x -> x * 2 }
+  expect own.count == 7
+  expect own.f(4) == 8
+  expect from(4) == 5
+}
+
+test "match" {
+  expect evaluate(plus(plus(zero, num(2)), neg(neg(num(3))))) == 5
+  expect evaluate(neg(plus(num(1), zero))) == -1
+  expect [0, -1, "a ?", true, (1, 5), some((1, "b")), some((1, "c")), zero].map(name_of) == [
+    "zero", "minus one", "a string", "yes", "a pair", "some b", "something else", "something else",
+  ]
+  let pairs = [(1, 2), (3, 4)].map(p -> match p { (a, b) -> a * b })
+  expect pairs == [2, 12]
+  let readers = [some(1), none].map(o -> match o {
+    some(n) -> _ -> n
+    none -> _ -> 0
+  })
+  expect readers.map(f -> f(0)) == [1, 0]
+}
+
+test "? leaves an expression half done" {
+  expect add_all(["1", "2"]) == some(203)
+  expect add_all(["1", "x", "2"]) == none
+  expect checked("4") == ok(7)
+  expect checked("x") == err("bad: x")
+  expect checked("-4") == err("negative")
+  expect [some(1), none].map(o -> { some(o? + 1) }) == [some(2), none]
+}
+
+test "if let" {
+  expect describe(some(3)) == "got 3"
+  expect describe(none) == "nothing"
+  expect describe(ok(3)) == "other"
+  expect (if let some(x) = none { x }) == {}
+}
+
+test "Option and Result" {
+  expect some(1).or(2) == 1
+  expect none.or(2) == 2
+  expect ok(1).or(2) == 1
+  expect err(1).or(2) == 2
+  expect some(1).or_err("e") == ok(1)
+  expect none.or_err("e") == err("e")
+  expect [1, 2].map(some) == [some(1), some(2)]
+  expect some != ok
+  expect some == some
+}
+
+test "dicts" {
+  let d = dict().set("b", 1).set("a", 2).set("b", 3)
+  expect d.entries() == [("b", 3), ("a", 2)]
+  expect d.keys() == ["b", "a"]
+  expect d.values() == [3, 2]
+  expect d.count == 2
+  expect d.get("a") == some(2)
+  expect d.get("c") == none
+  expect d.remove("b").set("b", 4).keys() == ["a", "b"]
+  expect d.remove("zzz") == d
+  expect d.count == 2
+  expect d == dict().set("a", 2).set("b", 3)
+  var e = d
+  e = e.set("c", 1)
+  e = e.remove("b")
+  expect (d.count, e.keys()) == (2, ["a", "c"])
+  expect dict().set(1, "i").set("1", "s").set([1], "l").set((1, 2), "t").get("1") == some("s")
+  expect dict().set(some(1), 1).get(some(1)) == some(1)
+}
+
+test "a key is the same when it prints the same" {
+  let ab = dict().set("a", 1).set("b", 2)
+  let ba = dict().set("b", 2).set("a", 1)
+  expect ab == ba
+  expect dict().set(ab, 1).has(ba) == false
+  expect set().add(ab).add(ba).count == 2
+  // Every function prints as <fn>, so they are all one key, and the last one set is kept.
+  let fns = dict().set(x -> x + 1, "first").set(x -> x + 2, "second")
+  expect fns.count == 1
+  expect fns.keys()[0](10) == 12
+  expect fns.values() == ["second"]
+}
+
+test "sets" {
+  let s = set().add(2).add(1).add(2)
+  expect s.items() == [2, 1]
+  expect s.has(1) && !s.has(3)
+  expect s.remove(2).items() == [1]
+  expect s == set().add(1).add(2)
+  expect s.count == 2
+}
+
+test "Strings and Ints" {
+  expect "Hello, World 42".lower() == "hello, world 42"
+  expect "héllo wörld".slice(1, 8) == "éllo wö"
+  expect "abc".slice(-4, 2) == "ab"
+  expect "abc".slice(2, 1) == ""
+  expect "a1Z".is_alnum() && !"a b".is_alnum() && !"".is_alnum()
+  expect ["42", "-7", "+5", "", "-", "4x", " 4", "9223372036854775807", "9223372036854775808", "-9223372036854775808"].map(s -> s.to_int())
+    == [some(42), some(-7), some(5), none, none, none, none, some(9223372036854775807), none, some(-9223372036854775807 - 1)]
+  expect (-12).to_string() == "-12"
+  expect [1, 2].first() == some(1)
+  expect [].last() == none
+  expect [1, 2].at(-1) == none
+}
+
+test "a long chain is built, compared and freed" {
+  var chain = zero
+  for i in range(0, 50000) { chain = plus(num(i), chain) }
+  var other = zero
+  for i in range(0, 50000) { other = plus(num(i), other) }
+  expect (chain == other) == true
+}
+
+test "a big dict built in place" {
+  var d = dict()
+  for i in range(0, 50000) { d = d.set(i, i) }
+  for i in range(0, 50000) { d = d.set(i, d.get(i).or(0) + 1) }
+  expect d.values().sum() == 1250025000
+  for i in range(0, 100) { d = d.remove(i * 3) }
+  expect d.count == 49900
+  expect (d.has(3), d.has(4), d.get(49999)) == (false, true, some(50000))
+}

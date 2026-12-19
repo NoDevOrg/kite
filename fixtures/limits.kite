@@ -1,0 +1,16 @@
+// Both tests fail at the item limit. The interpreter needs more than its default memory to get
+// there, so program-check.sh raises its budgets for this file.
+
+test "a dict past the limit" {
+  var d = dict()
+  for i in range(0, 1000000) { d = d.set(i, true) }
+  d = d.set(5, false)
+  d = d.set(1000000, true)
+}
+
+test "a set past the limit" {
+  var s = set()
+  for i in range(0, 1000000) { s = s.add(i) }
+  s = s.add(5)
+  s.add(1000000)
+}

@@ -277,3 +277,148 @@ test "append past the limit" {
 }
 test "a list joined past the limit" { let x = range(0, 600000) + range(0, 400001) }
 test "join past the limit" { range(0, 500001).map(i -> "a").join(",") }
+
+// MARK: Records and enums
+
+type Point { x: Int, y: Int }
+type Box { label: String, inside: Point, note: Option<String> }
+type Empty {}
+type Holder { append: Int, f: Int }
+enum Shape { circle(Int), rect(w: Int, h: Int), dot }
+
+fn origin() -> Point { Point { x: 0, y: 0 } }
+fn box(label: String) -> Box { Box { label: label, inside: origin(), note: some("a note that takes up room") } }
+fn parse(s: String) -> Result<Int, String> { ok(s.to_int().or_err("no number in " + s)? + 1) }
+
+test "diff of short records" { expect origin() == Point { x: 0, y: 1 } }
+test "diff of long records" { expect box("first") == box("second") }
+test "diff inside a case" { expect some(box("first")) == some(box("second")) }
+test "diff of a case with two values" { expect rect(1, 2) == circle(1) }
+test "a bare record" { expect [box("a"), box("b")] }
+test "a bare long case" { expect ok(some([box("a")])) }
+test "an empty record" { expect Empty {} }
+test "a constructor's value" { expect [circle, dot, none] }
+test "a record is never a tuple" { expect origin() == (0, 0) }
+test "missing field" { let x = origin().z }
+test "missing method on a record" { origin().append(1) }
+test "a field that holds an Int isn't a method" {
+  let h = Holder { append: 1, f: 2 }
+  h.append(3)
+}
+test "in place never reads the field" {
+  var h = Holder { append: 1, f: 2 }
+  h = h.append(3)
+}
+test "count on a record" { origin().count }
+test "a number on a record" { let x = origin().0 }
+test "field of a case" { let x = some(1).value }
+test "with takes labels" { origin().with(1) }
+test "with an unknown field" { origin().with(z: 1) }
+test "with on an Int" { 5.with(x: 1) }
+test "record fields run in declared order" { Point { y: 1 / 0, x: 1 % 0 + "" } }
+test "constructor takes its values" { circle() }
+test "constructor takes no labels" { rect(w: 1, h: 2) }
+test "a plain case is not a function" { dot() }
+test "index a record" { origin()[0] }
+test "assign an item of a record" {
+  var p = origin()
+  p[0] = 1
+}
+test "order records" { let x = origin() < origin() }
+test "sort cases" { [dot, dot].sort() }
+
+// MARK: match, ? and Option
+
+fn unwrap(x: Int) -> Int { x? }
+
+test "no arm matches" {
+  match 5 {
+    circle(r) -> r
+    rect(_, _) -> 0
+    dot -> 1
+  }
+}
+test "no arm matches a tuple" {
+  match (1, 2, 3) { (a, b) -> a }
+}
+test "no arm matches a nested value" {
+  match some("s") {
+    some(true) -> 1
+    some(false) -> 2
+    none -> 3
+  }
+}
+test "? needs a Result" { unwrap(1) }
+test "? on another case" { unwrap(circle(1)) }
+test "? on a plain case" { unwrap(dot) }
+test "a trap in a match arm" {
+  match some(0) {
+    some(n) -> 1 / n
+    none -> 0
+  }
+}
+test "expect an error" { expect parse("x") == ok(1) }
+test "or takes one argument" { some(1).or() }
+test "or on another case" { circle(1).or(2) }
+test "or on a plain case" { dot.or(2) }
+test "or on an Int" { 5.or(2) }
+test "or_err takes one argument" { some(1).or_err() }
+test "or_err on a Result" { ok(1).or_err("e") }
+test "or_err on a plain case" { dot.or_err("e") }
+test "an Option has no other methods" { some(1).map(double) }
+test "none has no other methods" { none.get(1) }
+
+// MARK: Dicts, sets, Strings and Ints
+
+test "diff of dicts" { expect dict().set("a", 1).set((1, 2), [3]) == dict().set("a", 1) }
+test "diff of sets" { expect set().add("a").add(some(1)) == set() }
+test "a dict is not a set" { expect dict() == set() }
+test "a long dict stays on one line" {
+  expect range(0, 12).fold(dict(), (d, i) -> d.set(i, "some text")) == dict()
+}
+test "dict takes nothing" { dict(1) }
+test "set takes nothing" { set(1) }
+test "dict takes no labels" { dict(a: 1) }
+test "dict set takes a key and a value" { dict().set(1) }
+test "dict set in place takes a key and a value" {
+  var d = dict()
+  d = d.set(1)
+}
+test "dict remove takes one key" { dict().remove() }
+test "set add takes one item" { set().add(1, 2) }
+test "set remove takes one item" { set().remove() }
+test "dict get takes one argument" { dict().get() }
+test "dict has takes one argument" { dict().has(1, 2) }
+test "dict keys takes nothing" { dict().keys(1) }
+test "dict values takes nothing" { dict().values(1) }
+test "dict entries takes nothing" { dict().entries(1) }
+test "set items takes nothing" { set().items(1) }
+test "a set has no get" { set().add(1).get(1) }
+test "a set has no keys" { set().keys() }
+test "a dict has no items" { dict().set(1, 2).items() }
+test "a dict has no add" { dict().add(1) }
+test "a set has no set" {
+  var s = set()
+  s = s.set(1, 2)
+}
+test "dict field" { dict().size }
+test "index a dict" { dict()["a"] }
+test "index a set" { set()[0] }
+test "assign an item of a dict" {
+  var d = dict()
+  d["a"] = 1
+}
+test "for over a dict" { for x in dict().set(1, 2) {} }
+test "at takes one argument" { [1].at() }
+test "at needs an Int" { [1].at("0") }
+test "first takes nothing" { [1].first(1) }
+test "last takes nothing" { [1].last(1) }
+test "String slice takes two arguments" { "abc".slice(1) }
+test "String slice takes Ints" { "abc".slice("a", 2) }
+test "lower takes nothing" { "A".lower(1) }
+test "is_alnum takes nothing" { "A".is_alnum(1) }
+test "to_int takes nothing" { "1".to_int(10) }
+test "to_string takes nothing" { 1.to_string(10) }
+test "a String has no to_string" { "1".to_string() }
+test "host methods need an app" { 5.send(1) }
+test "host methods on a record" { origin().expect_effect(1) }

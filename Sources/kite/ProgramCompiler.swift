@@ -74,6 +74,8 @@ private final class ProgramCompiler {
   private let user: Program
   private let path: String
   private let caseNames: Set<String>
+  /// Cases without a payload, which are values rather than constructors.
+  private let plainCases: Set<String>
   private let fnNames: Set<String>
   private var frame = Frame(parent: nil, lambdaNames: [])
   /// Labels of the loops around the current statement, innermost last.
@@ -86,10 +88,10 @@ private final class ProgramCompiler {
   private var knownNames: Set<String> = []
   private var prototypes = ""
   private var functions = ""
-  /// The last statement's location, for expressions that don't carry one.
-  private var statementLoc = Loc(line: 1, col: 1)
 
-  private static let builtins = ["min": "k_min", "max": "k_max", "abs": "k_abs", "range": "k_range"]
+  private static let builtins = [
+    "min": "k_min", "max": "k_max", "abs": "k_abs", "range": "k_range", "dict": "k_dict", "set": "k_empty_set",
+  ]
   private static let ops = [
     "==": "K_EQ", "!=": "K_NE", "<": "K_LT", ">": "K_GT", "<=": "K_LE", ">=": "K_GE",
     "+": "K_ADD", "-": "K_SUB", "*": "K_MUL", "/": "K_DIV", "%": "K_REM",
@@ -100,11 +102,21 @@ private final class ProgramCompiler {
     self.user = user
     self.path = path
     caseNames = Set(program.enums.flatMap { $0.cases.map(\.name) })
+    plainCases = Set(program.enums.flatMap { $0.cases.filter { $0.arity == 0 }.map(\.name) })
     fnNames = Set(program.fns.map(\.name))
   }
 
   func emit() throws -> String {
     var statics = ""
+    for type in program.types {
+      let fields = type.fields.map { name($0) + ", " }.joined()
+      statics += "static KName *const fields_\(type.name)[] = {\(fields)NULL};\n"
+      statics += "const KRecord kr_\(type.name) = {\"\(type.name)\", \(type.fields.count), fields_\(type.name)};\n"
+    }
+    // The runtime defines the prelude's cases.
+    for decl in user.enums {
+      for c in decl.cases { statics += "const KCase kc_\(c.name) = {\"\(c.name)\", \(c.arity)};\n" }
+    }
     for fn in user.fns {
       let code = "kf_\(fn.name)"
       statics += "KFn \(code)_value = K_FUNCTION(\(code), \(fn.params.count));\n"
@@ -128,7 +140,7 @@ private final class ProgramCompiler {
   // MARK: Names and constants
 
   private func unsupported(_ what: String, _ loc: Loc) -> KiteError {
-    KiteError(message: "emit-program can't compile \(what) yet", loc: loc)
+    KiteError(message: "emit-program can't compile \(what) yet; run this file with kite test", loc: loc)
   }
 
   private func string(_ text: String) -> String {
@@ -199,8 +211,11 @@ private final class ProgramCompiler {
   }
 
   private func global(_ name: String, _ loc: Loc) throws -> String {
+    if plainCases.contains(name) { return "k_case(&kc_\(name))" }
+    if caseNames.contains(name) { return "k_constructor(&kc_\(name))" }
     if fnNames.contains(name) { return "k_fn(&kf_\(name)_value)" }
     if let builtin = ProgramCompiler.builtins[name] { return "k_builtin(&\(builtin))" }
+    // That leaves start and http, which need the app host.
     throw unsupported("'\(name)'", loc)
   }
 
@@ -321,28 +336,22 @@ private final class ProgramCompiler {
     for (i, stmt) in stmts.enumerated() {
       switch stmt {
       case .let(let pattern, let expression, let loc):
-        statementLoc = loc
         try expr(expression, top)
         top = try bind(pattern, "let", top, top + 1, loc)
       case .var(let pattern, let expression, let loc):
-        statementLoc = loc
         try expr(expression, top)
         top = try bind(pattern, "var", top, top + 1, loc)
       case .assign(let name, let path, let expression, let loc):
-        statementLoc = loc
         try assign(name, path, expression, top, loc)
       case .for(let pattern, let items, let body, let loc):
-        statementLoc = loc
         try forLoop(pattern, items, body, top, loc)
       case .while(let condition, let cap, let body, let loc):
-        statementLoc = loc
         try whileLoop(condition, cap, body, top, loc)
       case .break:
         frame.line("goto done_\(loops[loops.count - 1]);")
       case .continue:
         frame.line("goto next_\(loops[loops.count - 1]);")
-      case .return(let expression, let loc):
-        statementLoc = loc
+      case .return(let expression, _):
         try expr(expression, top)
         frame.line("r = k_move(&t[\(top)]);")
         frame.line("goto ret;")
@@ -351,7 +360,6 @@ private final class ProgramCompiler {
         if i == stmts.count - 1 { return (top, true) }
         frame.line("k_drop(&t[\(top)]);")
       case .expect(let expectation):
-        statementLoc = expectation.loc
         try expect(expectation, top)
       }
     }
@@ -367,7 +375,7 @@ private final class ProgramCompiler {
       frame.line("k_drop(&t[\(d)]);")
       return unused
     }
-    let tests = try self.tests(pattern, "t[\(d)]")
+    let tests = self.tests(pattern, "t[\(d)]")
     if !tests.isEmpty {
       frame.line("if (!(\(tests.joined(separator: " && ")))) k_no_match(t[\(d)], \"\(what)\", \(at(loc)));")
     }
@@ -377,19 +385,27 @@ private final class ProgramCompiler {
   }
 
   /// C conditions that hold when the value at `place` matches.
-  private func tests(_ pattern: Pattern, _ place: String) throws -> [String] {
+  private func tests(_ pattern: Pattern, _ place: String) -> [String] {
     switch pattern {
     case .wildcard:
       return []
-    case .bind(let name, let loc):
-      if caseNames.contains(name) { throw unsupported("this pattern", loc) }
-      return []
+    case .bind(let name, _):
+      return caseNames.contains(name) ? ["k_is_case(\(place), &kc_\(name))"] : []
+    case .variant(let name, let items, _):
+      if items.isEmpty { return ["k_is_case(\(place), &kc_\(name))"] }
+      var out = ["k_is_variant(\(place), &kc_\(name))"]
+      for (i, item) in items.enumerated() { out += tests(item, "k_at(\(place), \(i))") }
+      return out
+    case .int(let n):
+      return ["k_is_int(\(place), INT64_C(\(n)))"]
+    case .bool(let b):
+      return ["k_is_bool(\(place), \(b))"]
+    case .string(let text):
+      return ["k_is_string(\(place), \(string(text)))"]
     case .tuple(let items, _):
       var out = ["k_is_tuple(\(place), \(items.count))"]
-      for (i, item) in items.enumerated() { out += try tests(item, "k_at(\(place), \(i))") }
+      for (i, item) in items.enumerated() { out += tests(item, "k_at(\(place), \(i))") }
       return out
-    default:
-      throw unsupported("this pattern", statementLoc)
     }
   }
 
@@ -497,6 +513,7 @@ private final class ProgramCompiler {
     case .name(let name, let loc):
       frame.line("\(target) = k_dup(\(try value(name, loc)));")
     case .field(let object, let field, let loc):
+      if field == "then" { throw unsupported("'.then'", loc) }
       try expr(object, d)
       frame.line("k_field(&\(target), \(name(field)), \(at(loc)));")
     case .call(let callee, let args, let loc):
@@ -546,9 +563,49 @@ private final class ProgramCompiler {
       try function(code, params: params, body: body, frame: inner)
       for (i, capture) in inner.captures.enumerated() { frame.line("\(slot(d + i)) = k_dup(\(capture));") }
       frame.line("k_closure(&\(target), \(code), \(params.count), \(inner.captures.count));")
-    case .record, .match, .ifLet, .propagate:
-      throw unsupported("this expression", statementLoc)
+    case .record(let type, let given, _):
+      let declared = program.types.first { $0.name == type }!.fields
+      for (i, field) in declared.enumerated() { try expr(given.first { $0.0 == field }!.1, d + i) }
+      frame.line("k_record(&\(target), &kr_\(type));")
+    case .match(let subject, let arms, let loc):
+      try expr(subject, d)
+      for (i, arm) in arms.enumerated() {
+        let tests = self.tests(arm.pattern, target)
+        frame.line((i == 0 ? "" : "} else ") + "if (\(tests.isEmpty ? "true" : tests.joined(separator: " && "))) {")
+        try indented { try matched(arm.pattern, arm.body, d) }
+      }
+      frame.line("} else {")
+      indented { frame.line("k_no_arm(\(target), \(at(loc)));") }
+      frame.line("}")
+    case .ifLet(let pattern, let subject, let then, let otherwise, _):
+      try expr(subject, d)
+      frame.line("if (\(tests(pattern, target).joined(separator: " && "))) {")
+      try indented { try matched(pattern, then, d) }
+      frame.line("} else {")
+      try indented {
+        frame.line("k_drop(&\(target));")
+        if let otherwise { try expr(otherwise, d) }
+      }
+      frame.line("}")
+    case .propagate(let inner, let loc):
+      try expr(inner, d)
+      frame.line("if (k_try(&\(target), \(at(loc)))) {")
+      indented {
+        frame.line("r = k_move(&\(target));")
+        frame.line("goto ret;")
+      }
+      frame.line("}")
     }
+  }
+
+  /// Runs `body` with the names of `pattern` bound to parts of the value in slot `d`, and
+  /// replaces that value with the result.
+  private func matched(_ pattern: Pattern, _ body: Expr, _ d: Int) throws {
+    frame.scopes.append([])
+    let top = bindParts(pattern, "t[\(d)]", d + 1)
+    try expr(body, top)
+    frame.scopes.removeLast()
+    frame.line("k_leave(&t[\(d)], \(top - d));")
   }
 
   private func indented(_ body: () throws -> Void) rethrows {
@@ -561,6 +618,7 @@ private final class ProgramCompiler {
   private func call(_ callee: Expr, _ args: [Arg], _ d: Int, _ loc: Loc) throws {
     _ = slot(d + 1)
     if case .field(let object, let field, let fieldLoc) = callee {
+      if field == "then" { throw unsupported("'.then'", fieldLoc) }
       try expr(object, d)
       frame.line("k_member(&t[\(d)], \(name(field)), \(at(fieldLoc)));")
     } else {

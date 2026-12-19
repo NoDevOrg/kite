@@ -111,6 +111,7 @@ static KData *unique_data(V *slot) {
   KData *d = slot->data;
   if (d->head.refs == 1) return d;
   KData *copy = new_data(d->head.kind, d->count + 1);
+  copy->tag = d->tag;
   push_copies(copy, d->items, d->count);
   k_set(slot, data_value(copy));
   return copy;
@@ -138,6 +139,22 @@ static void build(V *s, KKind kind, int n) {
 void k_list(V *s, int n) { build(s, K_LIST, n); }
 void k_tuple(V *s, int n) { build(s, K_TUPLE, n); }
 
+void k_record(V *s, const KRecord *type) {
+  build(s, K_RECORD, type->count);
+  s[0].data->record = type;
+}
+
+const KCase kc_ok = {"ok", 1}, kc_err = {"err", 1}, kc_some = {"some", 1}, kc_none = {"none", 0};
+
+static V variant_of(const KCase *c, V payload) {
+  KData *d = new_data(K_VARIANT, 1);
+  d->tag = c;
+  push(d, payload);
+  return data_value(d);
+}
+
+static V some(V v) { return variant_of(&kc_some, v); }
+
 void k_closure(V *s, KCode code, int params, int captures) {
   KFn *f = allocate(sizeof *f + (size_t)captures * sizeof(V));
   *f = (KFn){.head = {.refs = 1, .kind = K_FN}, .code = code, .params = params, .captures = captures};
@@ -150,10 +167,16 @@ void k_closure(V *s, KCode code, int params, int captures) {
 static KObj *dying;
 static bool draining;
 
+static void free_dict(KDict *d);
+
 static void free_object(KObj *obj) {
   switch (obj->kind) {
+  case K_DICT:
+  case K_SET: free_dict((KDict *)obj); break;
   case K_LIST:
-  case K_TUPLE: {
+  case K_TUPLE:
+  case K_RECORD:
+  case K_VARIANT: {
     KData *d = (KData *)obj;
     for (int64_t i = 0; i < d->count; i++) k_drop(&d->items[i]);
     free(d->items);
@@ -221,6 +244,19 @@ static void quote(Buffer *out, const KStr *s) {
 }
 
 static void render(Buffer *out, V v);
+static void render_dict(Buffer *out, const KDict *d);
+
+static void render_record(Buffer *out, const KData *d) {
+  add_text(out, d->record->name);
+  add_text(out, d->count ? " { " : " {");
+  for (int64_t i = 0; i < d->count; i++) {
+    if (i) add_text(out, ", ");
+    add_text(out, d->record->fields[i]->text);
+    add_text(out, ": ");
+    render(out, d->items[i]);
+  }
+  add_text(out, d->count ? " }" : "}");
+}
 
 static void render_items(Buffer *out, const KData *d, const char *open, const char *close) {
   add_text(out, open);
@@ -236,6 +272,15 @@ static void render(Buffer *out, V v) {
   switch (v.kind) {
   case K_LIST: render_items(out, v.data, "[", "]"); break;
   case K_TUPLE: render_items(out, v.data, "(", ")"); break;
+  case K_RECORD: render_record(out, v.data); break;
+  case K_VARIANT:
+    add_text(out, v.data->tag->name);
+    render_items(out, v.data, "(", ")");
+    break;
+  case K_CASE:
+  case K_CONSTRUCTOR: add_text(out, v.tag->name); break;
+  case K_DICT:
+  case K_SET: render_dict(out, v.dict); break;
   case K_METHOD:
     add_text(out, "<method ");
     add_text(out, v.method->name->text);
@@ -304,6 +349,139 @@ static void check_size(int64_t count, const char *what, int line, int col) {
        (int64_t)MAX_ITEMS);
 }
 
+// MARK: Dicts
+
+typedef struct {
+  // The key as source, which is what makes two keys the same.
+  KStr *text;
+  uint64_t hash;
+  V key, value;
+} Entry;
+
+// Entries in insertion order, and an open-addressed index of their positions. A set is a dict
+// whose values are all unit.
+struct KDict {
+  KObj head;
+  int64_t count, capacity;
+  Entry *entries;
+  int64_t index_size;  // a power of two, or zero
+  int32_t *index;  // -1 for a free place
+};
+
+static V new_dict(KKind kind) {
+  KDict *d = allocate(sizeof *d);
+  *d = (KDict){.head = {.refs = 1, .kind = kind}};
+  return (V){.kind = kind, .dict = d};
+}
+
+static void free_dict(KDict *d) {
+  for (int64_t i = 0; i < d->count; i++) {
+    V text = k_str(d->entries[i].text);
+    k_drop(&text);
+    k_drop(&d->entries[i].key);
+    k_drop(&d->entries[i].value);
+  }
+  free(d->entries);
+  free(d->index);
+}
+
+static void render_dict(Buffer *out, const KDict *d) {
+  bool is_set = d->head.kind == K_SET;
+  add_text(out, is_set ? "set()" : "dict()");
+  for (int64_t i = 0; i < d->count; i++) {
+    add_text(out, is_set ? ".add(" : ".set(");
+    render(out, d->entries[i].key);
+    if (!is_set) {
+      add_text(out, ", ");
+      render(out, d->entries[i].value);
+    }
+    add_text(out, ")");
+  }
+}
+
+// The text of the key being looked up. `hash_key` fills it and `find` and `put` read it.
+static Buffer key_text;
+
+static uint64_t hash_key(V key) {
+  key_text.size = 0;
+  render(&key_text, key);
+  uint64_t hash = 14695981039346656037u;
+  for (size_t i = 0; i < key_text.size; i++) hash = (hash ^ (unsigned char)key_text.bytes[i]) * 1099511628211u;
+  return hash ^ hash >> 32;
+}
+
+// The entry whose key has this text, or NULL.
+static Entry *find_text(const KDict *d, uint64_t hash, const char *text, size_t size) {
+  if (!d->count) return NULL;
+  for (uint64_t at = hash;; at++) {
+    int32_t i = d->index[at & (uint64_t)(d->index_size - 1)];
+    if (i < 0) return NULL;
+    Entry *e = &d->entries[i];
+    if (e->hash == hash && (size_t)e->text->size == size && memcmp(e->text->bytes, text, size) == 0) return e;
+  }
+}
+
+static Entry *find(const KDict *d, uint64_t hash) { return find_text(d, hash, key_text.bytes, key_text.size); }
+
+static void index_entry(KDict *d, int64_t i) {
+  uint64_t mask = (uint64_t)(d->index_size - 1), at = d->entries[i].hash & mask;
+  while (d->index[at] >= 0) at = (at + 1) & mask;
+  d->index[at] = (int32_t)i;
+}
+
+static void rebuild_index(KDict *d) {
+  for (int64_t i = 0; i < d->index_size; i++) d->index[i] = -1;
+  for (int64_t i = 0; i < d->count; i++) index_entry(d, i);
+}
+
+// Makes room for one more entry, keeping the index at most half full.
+static void grow(KDict *d) {
+  if (d->count < d->capacity) return;
+  d->capacity = d->capacity * 2 + 4;
+  d->entries = resize(d->entries, (size_t)d->capacity * sizeof(Entry));
+  while (d->index_size < d->capacity * 2) d->index_size = d->index_size ? d->index_size * 2 : 8;
+  d->index = resize(d->index, (size_t)d->index_size * sizeof(int32_t));
+  rebuild_index(d);
+}
+
+// Sets the key last passed to `hash_key`. A key that's already there keeps its place, and the
+// new key and value replace the old ones.
+static void put(KDict *d, uint64_t hash, V key, V value) {
+  Entry *e = find(d, hash);
+  if (e) {
+    k_set(&e->key, key);
+    k_set(&e->value, value);
+    return;
+  }
+  grow(d);
+  d->entries[d->count] = (Entry){string_of(key_text.bytes, key_text.size).str, hash, key, value};
+  index_entry(d, d->count++);
+}
+
+static void remove_entry(KDict *d, Entry *e) {
+  V text = k_str(e->text);
+  k_drop(&text);
+  k_drop(&e->key);
+  k_drop(&e->value);
+  memmove(e, e + 1, (size_t)(d->entries + d->count - e - 1) * sizeof *e);
+  d->count--;
+  rebuild_index(d);
+}
+
+static KDict *unique_dict(V *slot) {
+  KDict *d = slot->dict;
+  if (d->head.refs == 1) return d;
+  V copy = new_dict(d->head.kind);
+  for (int64_t i = 0; i < d->count; i++) {
+    const Entry *e = &d->entries[i];
+    grow(copy.dict);
+    copy.dict->entries[i] = (Entry){k_dup(k_str(e->text)).str, e->hash, k_dup(e->key), k_dup(e->value)};
+    index_entry(copy.dict, copy.dict->count++);
+  }
+  k_set(slot, copy);
+  return copy.dict;
+}
+
 // MARK: Equality
 
 static bool equal(V a, V b) {
@@ -313,6 +491,21 @@ static bool equal(V a, V b) {
   case K_INT:
   case K_BOOL: return a.i == b.i;
   case K_STR: return same_string(a.str, b.str);
+  case K_CASE:
+  case K_CONSTRUCTOR: return a.tag == b.tag;
+  case K_DICT:
+  case K_SET:
+    if (a.dict->count != b.dict->count) return false;
+    for (int64_t i = 0; i < a.dict->count; i++) {
+      const Entry *e = &a.dict->entries[i];
+      const Entry *other = find_text(b.dict, e->hash, e->text->bytes, (size_t)e->text->size);
+      if (!other || !equal(e->value, other->value)) return false;
+    }
+    return true;
+  case K_RECORD:
+  case K_VARIANT:
+    if (a.data->tag != b.data->tag) return false;
+    // fall through
   case K_LIST:
   case K_TUPLE:
     if (a.data->count != b.data->count) return false;
@@ -456,6 +649,19 @@ _Noreturn void k_no_match(V v, const char *what, int line, int col) {
   trap(line, col, "%s pattern doesn't match %v", what, v);
 }
 
+_Noreturn void k_no_arm(V v, int line, int col) { trap(line, col, "no arm matched %v", v); }
+
+bool k_is_string(V v, const KStr *s) { return v.kind == K_STR && same_string(v.str, s); }
+
+bool k_try(V *s, int line, int col) {
+  if (k_is_variant(s[0], &kc_ok) || k_is_variant(s[0], &kc_some)) {
+    k_set(&s[0], k_dup(s[0].data->items[0]));
+    return false;
+  }
+  if (k_is_variant(s[0], &kc_err) || k_is_case(s[0], &kc_none)) return true;
+  trap(line, col, "? needs a Result or an Option, got %v", s[0]);
+}
+
 // MARK: Indexing
 
 static V *item_at(KData *list, int64_t i, int line, int col) {
@@ -469,6 +675,7 @@ void k_index(V *s, int line, int col) {
   switch (s[0].kind) {
   case K_LIST: break;
   case K_STR: trap(line, col, "Strings can't be indexed; index their characters with s.chars()[i]");
+  case K_DICT: trap(line, col, "Dicts can't be indexed; d.get(key) returns an Option");
   case K_TUPLE: trap(line, col, "tuples can't be indexed; read fields with t.0, t.1");
   default: trap(line, col, "%v can't be indexed", s[0]);
   }
@@ -535,6 +742,20 @@ static V run_range(const KBuiltin *self, V *args, int argc, bool labeled, int li
 const KBuiltin k_min = {"min", run_min}, k_max = {"max", run_max}, k_abs = {"abs", run_abs};
 const KBuiltin k_range = {"range", run_range};
 
+static V run_dict(const KBuiltin *self, V *args, int argc, bool labeled, int line, int col) {
+  (void)self, (void)args;
+  if (argc || labeled) trap(line, col, "dict() takes no arguments; add entries with .set(key, value)");
+  return new_dict(K_DICT);
+}
+
+static V run_set(const KBuiltin *self, V *args, int argc, bool labeled, int line, int col) {
+  (void)self, (void)args;
+  if (argc || labeled) trap(line, col, "set() takes no arguments; add items with .add(item)");
+  return new_dict(K_SET);
+}
+
+const KBuiltin k_dict = {"dict", run_dict}, k_empty_set = {"set", run_set};
+
 // MARK: Fields
 
 #define METHODS(X) \
@@ -563,7 +784,27 @@ static bool parse_int(const char *bytes, int64_t size, int64_t *result);
 // Reads a field into `out`. Returns false when `name` is a method, and traps when it's neither.
 static bool read_field(V v, KName *name, V *out, int line, int col) {
   int64_t i;
+  if (v.kind == K_RECORD) {
+    const KRecord *type = v.data->record;
+    for (i = 0; i < type->count; i++) {
+      if (type->fields[i] != name) continue;
+      *out = k_dup(v.data->items[i]);
+      return true;
+    }
+    if (method_of(name) != M_unknown) return false;
+    Buffer fields = {0};
+    for (i = 0; i < type->count; i++) {
+      if (i) add_text(&fields, ", ");
+      add_text(&fields, type->fields[i]->text);
+    }
+    add_bytes(&fields, "", 1);
+    trap(line, col, "%s has no field '%s'; its fields are %s", type->name, name->text, fields.bytes);
+  }
   bool count = strcmp(name->text, "count") == 0;
+  if ((v.kind == K_DICT || v.kind == K_SET) && count) {
+    *out = k_int(v.dict->count);
+    return true;
+  }
   if (v.kind == K_LIST && count) {
     *out = k_int(v.data->count);
     return true;
@@ -768,6 +1009,22 @@ static void change(V *target, Method m, const Call *c) {
     need_shape(c, 0, "no arguments");
     KData *list = unique_data(target);
     if (list->count) k_drop(&list->items[--list->count]);
+  } else if ((target->kind == K_DICT && m == M_set) || (target->kind == K_SET && m == M_add)) {
+    bool is_set = target->kind == K_SET;
+    need_shape(c, is_set ? 1 : 2, is_set ? "one item" : "(key, value)");
+    uint64_t hash = hash_key(args[0]);
+    if (!find(target->dict, hash)) {
+      check_size(target->dict->count + 1, is_set ? "this set" : "this dict", c->line, c->col);
+    }
+    KDict *d = unique_dict(target);
+    put(d, hash, k_move(&args[0]), is_set ? k_unit() : k_move(&args[1]));
+  } else if ((target->kind == K_DICT || target->kind == K_SET) && m == M_remove) {
+    need_shape(c, 1, target->kind == K_SET ? "one item" : "one key");
+    uint64_t hash = hash_key(args[0]);
+    if (find(target->dict, hash)) {
+      KDict *d = unique_dict(target);
+      remove_entry(d, find(d, hash));
+    }
   } else {
     no_method(*target, c);
   }
@@ -896,6 +1153,16 @@ static V list_method(V receiver, Method m, const Call *c) {
     k_drop(&used);
     return result;
   }
+  case M_at: {
+    need_args(c, 1);
+    if (args[0].kind != K_INT) trap(c->line, c->col, "at needs an Int index");
+    int64_t i = args[0].i;
+    return i >= 0 && i < n ? some(k_dup(list->items[i])) : k_case(&kc_none);
+  }
+  case M_first:
+  case M_last:
+    need_args(c, 0);
+    return n ? some(k_dup(list->items[m == M_first ? 0 : n - 1])) : k_case(&kc_none);
   case M_contains:
     need_args(c, 1);
     for (int64_t i = 0; i < n; i++) {
@@ -905,6 +1172,15 @@ static V list_method(V receiver, Method m, const Call *c) {
   case M_join: return join(list, c);
   default: no_method(receiver, c);
   }
+}
+
+// The byte offset `count` characters after the one at `start`.
+static int64_t skip_characters(const KStr *s, int64_t start, int64_t count) {
+  int64_t i = start;
+  while (count-- > 0) {
+    for (i++; i < s->size && !starts_character(s->bytes[i]);) i++;
+  }
+  return i;
 }
 
 static V string_method(V receiver, Method m, const Call *c) {
@@ -919,7 +1195,92 @@ static V string_method(V receiver, Method m, const Call *c) {
     }
     return data_value(out);
   }
+  case M_slice: {
+    int64_t from, to;
+    slice_bounds(c, character_count(s->bytes, s->size), &from, &to);
+    int64_t start = skip_characters(s, 0, from), end = skip_characters(s, start, to - from);
+    return string_of(s->bytes + start, (size_t)(end - start));
+  }
+  case M_lower: {
+    need_args(c, 0);
+    V lowered = string_of(s->bytes, (size_t)s->size);
+    char *bytes = string_bytes(lowered.str);
+    for (int64_t i = 0; i < s->size; i++) {
+      if (bytes[i] >= 'A' && bytes[i] <= 'Z') bytes[i] += 'a' - 'A';
+    }
+    return lowered;
+  }
+  case M_is_alnum: {
+    need_args(c, 0);
+    bool all = s->size > 0;
+    for (int64_t i = 0; i < s->size; i++) {
+      char b = s->bytes[i];
+      all = all && ((b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9'));
+    }
+    return k_bool(all);
+  }
+  case M_to_int: {
+    need_args(c, 0);
+    int64_t n;
+    return parse_int(s->bytes, s->size, &n) ? some(k_int(n)) : k_case(&kc_none);
+  }
   default: no_method(receiver, c);
+  }
+}
+
+static V int_method(V receiver, Method m, const Call *c) {
+  if (m != M_to_string) no_method(receiver, c);
+  need_args(c, 0);
+  Buffer digits = {0};
+  add_int(&digits, receiver.i);
+  V text = string_of(digits.bytes, digits.size);
+  free(digits.bytes);
+  return text;
+}
+
+static V dict_method(V receiver, Method m, const Call *c) {
+  KDict *d = receiver.dict;
+  bool is_set = receiver.kind == K_SET;
+  if (m == M_has || (m == M_get && !is_set)) {
+    need_args(c, 1);
+    const Entry *e = find(d, hash_key(c->args[0]));
+    if (m == M_has) return k_bool(e != NULL);
+    return e ? some(k_dup(e->value)) : k_case(&kc_none);
+  }
+  if (is_set ? m != M_items : m != M_keys && m != M_values && m != M_entries) no_method(receiver, c);
+  need_args(c, 0);
+  KData *out = new_data(K_LIST, d->count);
+  for (int64_t i = 0; i < d->count; i++) {
+    const Entry *e = &d->entries[i];
+    push(out, m == M_values ? k_dup(e->value)
+         : m == M_entries ? tuple_of(k_dup(e->key), k_dup(e->value)) : k_dup(e->key));
+  }
+  return data_value(out);
+}
+
+// `or` and `or_err`, which any enum case can be asked for and only Option and Result have.
+static V case_method(V receiver, Method m, const Call *c) {
+  if (m != M_or && m != M_or_err) no_method(receiver, c);
+  need_args(c, 1);
+  bool is_some = k_is_variant(receiver, &kc_some), is_none = k_is_case(receiver, &kc_none);
+  if (m == M_or) {
+    if (is_some || k_is_variant(receiver, &kc_ok)) return k_dup(receiver.data->items[0]);
+    if (is_none || k_is_variant(receiver, &kc_err)) return k_move(&c->args[0]);
+    trap(c->line, c->col, "or works on an Option or a Result, not %v", receiver);
+  }
+  if (is_some) return variant_of(&kc_ok, k_dup(receiver.data->items[0]));
+  if (is_none) return variant_of(&kc_err, k_move(&c->args[0]));
+  trap(c->line, c->col, "or_err turns an Option into a Result, not %v", receiver);
+}
+
+static void with(V *record, const Call *c) {
+  const KRecord *type = record->data->record;
+  if (c->argc) trap(c->line, c->col, "with takes labeled values: %s.with(field: value)", type->name);
+  for (int k = 0; k < c->labeled; k++) {
+    int i = 0;
+    while (i < type->count && type->fields[i] != c->labels[k]) i++;
+    if (i == type->count) trap(c->line, c->col, "%s has no field '%s'", type->name, c->labels[k]->text);
+    k_set(&unique_data(record)->items[i], k_move(&c->args[k]));
   }
 }
 
@@ -932,6 +1293,15 @@ static void call_method(V *s, KName *name, const Call *c) {
   switch (s[0].kind) {
   case K_LIST: k_set(&s[0], list_method(s[0], m, c)); break;
   case K_STR: k_set(&s[0], string_method(s[0], m, c)); break;
+  case K_INT: k_set(&s[0], int_method(s[0], m, c)); break;
+  case K_DICT:
+  case K_SET: k_set(&s[0], dict_method(s[0], m, c)); break;
+  case K_CASE:
+  case K_VARIANT: k_set(&s[0], case_method(s[0], m, c)); break;
+  case K_RECORD:
+    if (m != M_with) no_method(s[0], c);
+    with(&s[0], c);
+    break;
   default: no_method(s[0], c);
   }
 }
@@ -965,6 +1335,14 @@ static void call(V *s, int argc, KName *const *labels, int labeled, int line, in
     call_method(s, name, &c);
   } else if (s[0].kind == K_FN) {
     call_function(s, argc, labeled, line, col);
+  } else if (s[0].kind == K_CONSTRUCTOR) {
+    const KCase *tag = s[0].tag;
+    if (labeled || argc != tag->arity) {
+      trap(line, col, "%s takes %d value(s)", tag->name, (int64_t)tag->arity);
+    }
+    build(args, K_VARIANT, argc);
+    args[0].data->tag = tag;
+    s[0] = k_move(&args[0]);
   } else if (s[0].kind == K_BUILTIN) {
     s[0] = s[0].builtin->run(s[0].builtin, args, argc, labeled, line, col);
   } else {
@@ -1035,6 +1413,27 @@ static void pretty(Buffer *out, V v, int64_t indent, int64_t column, int64_t wid
     }
     add_spaces(out, indent);
     add_text(out, "]");
+  } else if (v.kind == K_RECORD && v.data->count) {
+    out->size = start;
+    add_text(out, v.data->record->name);
+    add_text(out, " {\n");
+    for (int64_t i = 0; i < v.data->count; i++) {
+      const char *field = v.data->record->fields[i]->text;
+      add_spaces(out, inner);
+      add_text(out, field);
+      add_text(out, ": ");
+      pretty(out, v.data->items[i], inner, inner + (int64_t)strlen(field) + 2, width);
+      add_text(out, ",\n");
+    }
+    add_spaces(out, indent);
+    add_text(out, "}");
+  } else if (v.kind == K_VARIANT && v.data->count == 1) {
+    const char *name = v.data->tag->name;
+    out->size = start;
+    add_text(out, name);
+    add_text(out, "(");
+    pretty(out, v.data->items[0], indent, column + (int64_t)strlen(name) + 1, width);
+    add_text(out, ")");
   }
 }
 

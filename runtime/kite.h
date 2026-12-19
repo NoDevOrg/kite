@@ -16,12 +16,18 @@ typedef enum {
   K_EMPTY,  // a cell whose variable isn't declared yet
   K_INT,
   K_BOOL,
+  K_CASE,  // an enum case without a payload
+  K_CONSTRUCTOR,  // a case that still needs its payload
   K_BUILTIN,
   K_MEMBER,  // the method of a call, in the slot after its receiver
   // Kinds from here on point to a counted object.
   K_STR,
   K_LIST,
   K_TUPLE,
+  K_RECORD,
+  K_VARIANT,  // an enum case with a payload
+  K_DICT,
+  K_SET,
   K_FN,
   K_METHOD,
   K_CELL,
@@ -38,10 +44,13 @@ typedef struct KObj {
 
 typedef struct KStr KStr;
 typedef struct KData KData;
+typedef struct KDict KDict;
 typedef struct KFn KFn;
 typedef struct KMethod KMethod;
 typedef struct KCell KCell;
 typedef struct KName KName;
+typedef struct KCase KCase;
+typedef struct KRecord KRecord;
 typedef struct KBuiltin KBuiltin;
 
 typedef struct V {
@@ -51,10 +60,12 @@ typedef struct V {
     KObj *obj;
     KStr *str;
     KData *data;
+    KDict *dict;
     KFn *fn;
     KMethod *method;
     KCell *cell;
     KName *name;
+    const KCase *tag;
     const KBuiltin *builtin;
   };
 } V;
@@ -65,9 +76,13 @@ struct KStr {
   const char *bytes;
 };
 
-// The items of a list or a tuple.
+// The items of a list or a tuple, the fields of a record, or the payload of a case.
 struct KData {
   KObj head;
+  union {
+    const KRecord *record;
+    const KCase *tag;
+  };
   int64_t count, capacity;
   V *items;
 };
@@ -95,6 +110,17 @@ struct KName {
   int method;  // the runtime's number for a method with this name, filled in on first use
 };
 
+struct KCase {
+  const char *name;
+  int arity;
+};
+
+struct KRecord {
+  const char *name;
+  int count;
+  KName *const *fields;
+};
+
 typedef struct KTest {
   KStr *name;
   KCode code;
@@ -115,6 +141,9 @@ static inline V k_bool(bool b) { return (V){.kind = K_BOOL, .i = b}; }
 static inline V k_str(KStr *s) { return (V){.kind = K_STR, .str = s}; }
 static inline V k_fn(KFn *f) { return (V){.kind = K_FN, .fn = f}; }
 static inline V k_builtin(const KBuiltin *b) { return (V){.kind = K_BUILTIN, .builtin = b}; }
+
+static inline V k_case(const KCase *c) { return (V){.kind = K_CASE, .tag = c}; }
+static inline V k_constructor(const KCase *c) { return (V){.kind = K_CONSTRUCTOR, .tag = c}; }
 
 static inline V k_dup(V v) {
   if (v.kind >= K_STR) v.obj->refs++;
@@ -154,7 +183,8 @@ static inline void k_take(V *t, V *args, int n) {
   for (int i = 0; i < n; i++) t[i] = k_move(&args[i]);
 }
 
-extern const KBuiltin k_min, k_max, k_abs, k_range;
+extern const KBuiltin k_min, k_max, k_abs, k_range, k_dict, k_empty_set;
+extern const KCase kc_ok, kc_err, kc_some, kc_none;
 
 // Cells. The compiled program only passes slots that hold one.
 V k_new_cell(void);
@@ -167,12 +197,22 @@ static inline V k_first(V cell, V otherwise) {
 // Builds a value from `n` operands.
 void k_list(V *s, int n);
 void k_tuple(V *s, int n);
+void k_record(V *s, const KRecord *type);
 void k_closure(V *s, KCode code, int params, int captures);
 
 // Pattern tests. They borrow their operand, and `k_at` borrows the item it returns.
 static inline bool k_is_tuple(V v, int n) { return v.kind == K_TUPLE && v.data->count == n; }
+static inline bool k_is_int(V v, int64_t i) { return v.kind == K_INT && v.i == i; }
+static inline bool k_is_bool(V v, bool b) { return v.kind == K_BOOL && v.i == b; }
+bool k_is_string(V v, const KStr *s);
+static inline bool k_is_case(V v, const KCase *c) { return v.kind == K_CASE && v.tag == c; }
+static inline bool k_is_variant(V v, const KCase *c) { return v.kind == K_VARIANT && v.data->tag == c; }
 static inline V k_at(V v, int i) { return v.data->items[i]; }
 _Noreturn void k_no_match(V v, const char *what, int line, int col);
+_Noreturn void k_no_arm(V v, int line, int col);
+
+// `value?`. Unwraps ok and some. Returns true when s[0] is what the function should return.
+bool k_try(V *s, int line, int col);
 
 // Operators.
 typedef enum { K_EQ, K_NE, K_LT, K_GT, K_LE, K_GE, K_ADD, K_SUB, K_MUL, K_DIV, K_REM } KOp;
