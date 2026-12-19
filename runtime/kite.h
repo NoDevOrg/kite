@@ -147,6 +147,13 @@ V k_app_update(void);
 #define K_STRING(text) {{{1}, K_STR}, sizeof(text) - 1, text}
 #define K_FUNCTION(code, params) {{{1}, K_FN}, code, params, 0, {}}
 
+// The functions here check a value's kind before they follow its pointer. Where they are inlined for a value
+// of a known kind, GCC 14 and 15 can warn about the branch that doesn't run. GCC 11 to 13 and 16 don't.
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Warray-bounds"
+#endif
+
 static inline V k_unit(void) { return (V){.kind = K_UNIT}; }
 static inline V k_empty(void) { return (V){.kind = K_EMPTY}; }
 static inline V k_http(void) { return (V){.kind = K_MODULE}; }
@@ -286,5 +293,9 @@ KStatus k_call_strings(KFn *function, const KText *arguments, int count, KText *
 // at 1,000,000. A limit below 0 or over 1,000,000,000 changes nothing. Don't call it during a call.
 void k_set_max_items(int64_t items);
 int k_test_main(int argc, char **argv);
+
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
 
 #endif
