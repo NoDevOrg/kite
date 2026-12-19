@@ -356,9 +356,9 @@ def in_interpreter(parts, command, sources):
     calls_in_interpreter(parts, cases)
 
 
-def calls_in_interpreter(parts, cases):
-    """Runs (function, arguments, status, result) cases with `kite test`. `parts` are the files of the
-    compiler, whose own tests are left out."""
+def calls_in_interpreter(parts, cases, budgets=()):
+    """Runs (function, arguments, status, result) cases with `kite test`, which gets `budgets` as flags.
+    `parts` are the files of the compiler, whose own tests are left out."""
     program = b""
     for part in parts:
         with open(part, "rb") as file:
@@ -370,7 +370,7 @@ def calls_in_interpreter(parts, cases):
         path = os.path.join(scratch, "all.kite")
         with open(path, "wb") as file:
             file.write(program + b"\n")
-        out, err, status = run(KITE, "test", path, "--json")
+        out, err, status = run(KITE, "test", path, "--json", *budgets)
     try:
         report = json.loads(out)
     except ValueError:

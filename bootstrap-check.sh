@@ -128,6 +128,20 @@ plain() {
   group diagcheck "checker" ./driver random 2000 1
   group diagcheck "checker" ./driver tokens 3000 1
 }
+emitted() {
+  group emitcheck "emitter" ./driver sample
+  group emitcheck "emitter" ./driver runs
+  group emitcheck "emitter" ./driver files "$files" compiler.kite
+  group emitcheck "emitter" ./driver errors
+  group emitcheck "emitter" ./driver constructs
+  group emitcheck "emitter" ./driver text
+  group emitcheck "emitter" ./driver nesting
+  group emitcheck "emitter" ./driver limits
+  group emitcheck "emitter" ./driver trees 2000 1
+  group emitcheck "emitter" ./driver typed 60 1
+  group emitcheck "emitter" ./driver edits 1000 1
+  group emitcheck "emitter" ./driver tokens 1000 1
+}
 sanitized() {
   group lexcheck "lexer with sanitizers" ./driver.sanitized files "$files"
   group lexcheck "lexer with sanitizers" ./driver.sanitized errors
@@ -142,12 +156,26 @@ sanitized() {
   group diagcheck "checker with sanitizers" ./driver.sanitized matches 2000 2
   group diagcheck "checker with sanitizers" ./driver.sanitized random 500 2
 }
+# `limits` traps, which leaves memory behind, so it isn't here.
+emitted_sanitized() {
+  group emitcheck "emitter with sanitizers" ./driver.sanitized files "$files" compiler.kite
+  group emitcheck "emitter with sanitizers" ./driver.sanitized errors
+  group emitcheck "emitter with sanitizers" ./driver.sanitized constructs
+  group emitcheck "emitter with sanitizers" ./driver.sanitized text
+  group emitcheck "emitter with sanitizers" ./driver.sanitized nesting
+  group emitcheck "emitter with sanitizers" ./driver.sanitized trees 500 2
+  group emitcheck "emitter with sanitizers" ./driver.sanitized typed 10 101
+  group emitcheck "emitter with sanitizers" ./driver.sanitized edits 300 2
+}
 # Side by side, because many groups don't keep every core busy.
 start plain
 start sanitized
+start emitted
+start emitted_sanitized
 start group lexcheck "lexer" "$root/compiler/lexer.kite" interpreter "$files"
 start group parsecheck "parser" "$root/compiler/lexer.kite" interpreter "$root/compiler/parser.kite" "$files"
 start group diagcheck "checker" "$root/compiler/lexer.kite" interpreter "$root/compiler/parser.kite" "$root/compiler/checker.kite" "$files"
+start group emitcheck "emitter" "$root/compiler/lexer.kite" interpreter "$root/compiler/parser.kite" "$root/compiler/checker.kite" "$root/compiler/emitter.kite" "$files"
 join
 usage() {
   local status=0
