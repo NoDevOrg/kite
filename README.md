@@ -34,7 +34,8 @@ Tests live in the same file as the logic. The test host answers HTTP effects its
 Kite is an early spike. Expect the language to change without notice.
 
 - **The interpreter runs the whole language.** `kite check` and `kite test` cover everything in [REFERENCE.md](REFERENCE.md), including app cores with effects and rollback.
-- **The compiler covers a small part of it.** `kite emit-c` turns pure functions over Int, Bool, enums, flat records and one borrowed list into C, with typed Swift and TypeScript callers. The same C builds as a native object and as WebAssembly. It has no strings, multiplication, division or effects yet, so an `update` function can't be compiled.
+- **Whole programs compile to C, except app cores.** `kite emit-program` turns a file and its tests into C that prints the same report as `kite test`. It refuses a file that uses `start`, `http` or `.then`. Compiled programs have no step or memory budget.
+- **The typed compiler covers a small part of it.** `kite emit-c` turns pure functions over Int, Bool, enums, flat records and one borrowed list into C, with typed Swift and TypeScript callers. The same C builds as a native object and as WebAssembly. It has no strings, multiplication, division or effects yet.
 - **No app can host a core yet.** Effects, rollback and budgets exist only in the test host.
 - **Type annotations are parsed and not checked.** A misspelled field fails when the test runs it.
 - **There are no prebuilt binaries.** `install.sh` builds the CLI from this repository.
@@ -56,7 +57,7 @@ To put `kite` on your PATH, run the install script. It builds the release CLI an
 PREFIX=/usr/local ./install.sh
 ```
 
-`./check.sh` runs everything CI runs. It also needs Clang, which comes with the Swift toolchain, and [mise](https://mise.jdx.dev). `mise install` fetches the versions of jq, Node and Zig pinned in [mise.toml](mise.toml), and the check scripts put them on their own PATH. Zig links the WebAssembly modules. The binding checks fetch TypeScript 6.0.3 with `npm exec` on the first run.
+`./check.sh` runs everything CI runs. It also needs Python 3, Clang, which comes with the Swift toolchain, and [mise](https://mise.jdx.dev). `mise install` fetches the versions of jq, Node and Zig pinned in [mise.toml](mise.toml), and the check scripts put them on their own PATH. Zig links the WebAssembly modules. The binding checks fetch TypeScript 6.0.3 with `npm exec` on the first run.
 
 ```sh
 mise install
@@ -85,7 +86,33 @@ python3 tools/algocheck.py "$(mktemp -d)/cases.kite" 50 42
 
 The [trials](trials/) directory keeps two exercises in which an agent that had never seen Kite was given the reference page and a problem list. It holds the pages as given, the agents' solutions and a log of every `kite` command they ran. In the December trial the agent's 39 algorithms and two app cores passed hidden tests. Each trial also turned up gaps in the language and in the reference page.
 
+`ALGO_RUNNER=compiled` runs the same cases through `kite emit-program` instead of the interpreter.
+
+## Compile a whole program
+
+`kite emit-program` prints one C file for a program and its tests. Compile it with the runtime in [runtime/](runtime/), which needs only Clang, libc and pthreads. After building the CLI, run
+
+```sh
+.build/release/kite emit-program examples/algorithms.kite > /tmp/algorithms.c
+clang -std=c11 -O2 -pthread -I runtime /tmp/algorithms.c runtime/kite.c -o /tmp/algorithms
+/tmp/algorithms
+```
+
+The program runs the tests and prints the report `kite test` would. It takes `--json`, `--quiet` and `--max-failures N`, and exits with status 1 if a test fails. A trap has the same message, line and column, and ends only its own test.
+
+A compiled program differs from the interpreter in these ways:
+
+- It has no step budget and no memory budget. The caps on `while`, on recursion and on the size of a value still apply.
+- `count`, `chars()` and `slice` work on Unicode code points, and the interpreter works on grapheme clusters. They differ on combining sequences, such as an `e` followed by a combining accent.
+- `lower()` and `is_alnum()` know only ASCII letters and digits.
+- Strings are equal when their bytes are equal. The interpreter also treats composed and decomposed forms of a character as equal.
+- What a test holds when it traps, and lambdas that reach themselves through a variable, stay in memory until the program exits.
+
+[program-check.sh](program-check.sh) compares the two on the files in [fixtures/](fixtures/) and on two of the examples. The [design](docs/specs/2026-12-19-program-backend-design.md) explains how the generated code works.
+
 ## Compile a rule and generate bindings
+
+`emit-c`, `emit-header`, `emit-swift` and `emit-ts` are a separate, typed compiler for small pure functions that an app calls directly.
 
 [examples/rules.kite](examples/rules.kite) decides a shop's checkout button. `summary` folds the cart lines into a count, a backorder count and a blocked flag. `checkout_button` takes the buyer, with a card that may be absent, and returns a label and a disabled flag. A Swift caller passes `KiteBuyer(signedIn: true, card: nil)`, and a TypeScript caller passes `{ signedIn: true, card: null }`. [rules-check.sh](rules-check.sh) compiles the file and calls it both ways.
 

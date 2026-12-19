@@ -1,0 +1,420 @@
+// Every test in this file fails. program-check.sh runs it with the interpreter and as a
+// compiled program, and compares every message, line and column.
+
+// MARK: expect
+
+fn double(n: Int) -> Int { n * 2 }
+fn yes() -> Bool { true }
+
+test "expect equal" { expect double(2) == 5 }
+test "expect a bare value" { expect 1 + 1 }
+test "expect a bare string" {
+  expect "a\tb\n\"c\" \\ é ?"
+}
+test "expect across lines" {
+  expect double(
+    4
+  ) == 9
+}
+test "expect less" { expect 2 + 3 < 4 }
+test "expect not equal" { expect "a" != "a" }
+test "expect and" { expect 1 < 2 && 2 < 1 }
+test "expect or" { expect 2 < 1 || 3 < 1 }
+test "expect not" { expect !true }
+test "expect an equality in parentheses" { expect (1 == 2) }
+test "expect needs a Bool" { expect !1 }
+test "expect and needs a Bool" { expect 1 < 2 && 3 }
+test "expect compares kinds that don't compare" { expect 1 < "a" }
+test "expect a function equals itself" { expect double == double }
+test "expect a function's value" { expect double }
+test "expect a builtin's value" { expect min }
+test "expect unit" { expect if false { 1 } }
+test "expect stops its test at the first failure" {
+  expect 1 == 1
+  expect 2 == 3
+  expect 4 == 5
+}
+test "a name with \"quotes\", a \\, a ? and an é" { expect 1 == 2 }
+
+// Swift calls these two spellings of one letter equal. Each has to keep its own bytes.
+test "a composed letter" { expect "é" == "x" }
+test "a letter and an accent" { expect "é" == "x" }
+
+// MARK: Arithmetic
+
+test "add overflow" { expect 9223372036854775807 + 1 == 0 }
+test "subtract overflow" { expect -9223372036854775807 - 2 == 0 }
+test "multiply overflow" { expect 4611686018427387904 * 2 == 0 }
+test "negate overflow" { expect -(-9223372036854775807 - 1) == 0 }
+test "divide overflow" { expect (-9223372036854775807 - 1) / -1 == 0 }
+test "remainder overflow" { expect (-9223372036854775807 - 1) % -1 == 0 }
+test "divide by zero" { expect 1 / 0 == 0 }
+test "remainder by zero" { expect 1 % 0 == 0 }
+test "add an Int and a String" { expect 1 + "a" == 0 }
+test "subtract Strings" { expect "a" - "b" == 0 }
+test "negate a String" { expect -"a" == 0 }
+test "order Bools" { expect (true < false) == true }
+
+// MARK: Booleans
+
+test "and needs a Bool on its left" { let x = 1 && true }
+test "and needs a Bool on its right" { let x = true && "s" }
+test "or needs a Bool on its left" { let x = "s" || true }
+test "or needs a Bool on its right" { let x = false || 2 }
+test "not needs a Bool" { let x = !0 }
+test "if needs a Bool" { if 1 { 2 } }
+
+// MARK: while
+
+test "while passes its cap" {
+  var i = 0
+  while i < 10, max 3 { i = i + 1 }
+}
+test "while with a cap of zero" { while true, max 0 {} }
+test "while needs a Bool" { while 1, max 3 {} }
+test "while needs an Int cap" { while true, max "3" {} }
+test "while needs a cap of 0 or more" { while false, max -1 {} }
+test "while evaluates its cap before its condition" { while 1 / 0 == 1, max 5 % 0 {} }
+
+// MARK: Calls
+
+test "too few arguments" { double() }
+test "too many arguments" { double(1, 2) }
+test "labeled arguments" { double(n: 1) }
+test "call an Int" {
+  let n = 3
+  n(1)
+}
+test "call a String" { "f"(1) }
+test "min takes two Ints" { min(1) }
+test "max takes Ints" { max(1, "2") }
+test "abs takes one Int" { abs(1, 2) }
+test "min takes no labels" { min(1, 2, by: 3) }
+test "an Int has no fields" { let x = 5.size }
+test "a String has no such field" { let x = "abc".size }
+test "a callee that fails first" { (1 / 0)(1 % 0) }
+
+// MARK: Limits
+
+test "a String that grows past the limit" {
+  var s = "0123456789"
+  while true, max 30 { s = s + s }
+}
+
+// MARK: Grouping. These repeat a call and a place so the grouped report has ties and counts.
+
+test "group 1" { expect double(1) == 0 }
+test "group 2" { expect double(2) == 0 }
+test "group 3" { expect double(3) == 0 }
+test "group 4" { expect yes() == false }
+test "group 5" { expect yes() == false }
+test "group 6" { [1, 0].map(double).map(x -> 1 / x) }
+
+// MARK: Lists and tuples
+
+fn pair() -> (Int, Int) { (1, 2) }
+fn long() -> List<String> { ["the first of several strings", "the second of several strings", "ok"] }
+
+test "diff of short lists" { expect [1, 2, 3] == [1, 3] }
+test "diff across lines" {
+  expect long() == ["the first of several strings", "ok", "the second of several strings"]
+}
+test "diff of nested lists" {
+  expect [long(), [], long()] == [long(), long()]
+}
+test "diff of a long tuple stays on one line" {
+  expect (long(), 1) == (long(), 2)
+}
+test "a bare value across lines" { expect [long(), [["é"]], [pair(), (3, "a")]] }
+test "width counts characters" {
+  expect ["ééééééééééééé", "ééééééééééééé", "ééééééééééééé", "ab"] == []
+}
+test "expect list comparison" { expect [1, 2] != [1, 2] }
+test "order lists with <" { expect [1] < [2] }
+test "add a list and an Int" { let x = [1] + 2 }
+test "subtract lists" { let x = [1] - [1] }
+
+test "index past the end" { let x = [1, 2, 3][5] }
+test "index below zero" { let x = [1, 2, 3][-1] }
+test "index with a String" { let x = [1]["a"] }
+test "index a String" { let x = "abc"[0] }
+test "index a tuple" { let x = (1, 2)[0] }
+test "index an Int" { let x = 5[0] }
+test "index evaluates its base first" { let x = (1 / 0)[1 % 0] }
+test "assign past the end" {
+  var xs = [1]
+  xs[1] = 2
+}
+test "assign past the end of an inner list" {
+  var g = [[1], [2, 3]]
+  g[1][2] = 4
+}
+test "assign an item of an Int" {
+  var g = [1]
+  g[0][0] = 4
+}
+test "assign with a String index" {
+  var xs = [1]
+  xs["a"] = 2
+}
+test "index assignment evaluates the value first" {
+  var xs = [1]
+  xs[9] = 1 / 0
+}
+
+test "let pattern" { let (a, b, c) = pair() }
+test "var pattern" { var (a, (b, c)) = pair() }
+test "for pattern" { for (a, b) in [(1, 2), (3, 4, 5)] { } }
+test "for over an Int" { for x in 5 {} }
+test "for over a String" { for x in "abc" {} }
+test "tuple field past the end" { let x = pair().2 }
+test "tuple field with a name" { let x = pair().size }
+test "tuple field too big for an Int" { let x = pair().99999999999999999999 }
+test "list field" { let x = [1].size }
+test "Int field with a number" { let x = 5.0 }
+
+// MARK: Lambdas and functions as values
+
+test "lambda with too many arguments" { (x -> x)(1, 2) }
+test "a lambda's value" { expect [x -> x, double] }
+test "a method's value" { expect [1].append }
+test "call a count" { [1].count() }
+test "a trap inside a lambda" { [1, 0].map(x -> 1 / x) }
+
+// MARK: List methods
+
+test "unknown method" { [1].push(2) }
+test "method of another type" { [1].remove(2) }
+test "Int method" { 5.append(1) }
+test "tuple method" { pair().append(1) }
+test "function method" { double.map(1) }
+test "String method" { "a".append("b") }
+test "append takes one item" { [1].append() }
+test "append in place takes one item" {
+  var xs = [1]
+  xs = xs.append(1, 2)
+}
+test "append in place on an Int" {
+  var n = 1
+  n = n.append(1)
+}
+test "set takes an index and a value" { [1].set(0) }
+test "set needs an Int index" { [1].set("0", 1) }
+test "set past the end" { [1].set(1, 1) }
+test "set in place past the end" {
+  var xs = [1, 2]
+  xs = xs.set(-1, 1)
+}
+test "set in place evaluates its arguments first" {
+  var n = 5
+  n = n.set(1 / 0, 1)
+}
+test "drop_last takes nothing" { [1].drop_last(1) }
+test "remove in place on a list" {
+  var xs = [1, 2]
+  xs = xs.remove(1)
+}
+test "map takes one argument" { [1].map() }
+test "map takes no labels" { [1].map(f: double) }
+test "map needs a function" { [1].map(2) }
+test "map calls with one argument" { [1].map((a, b) -> a) }
+test "filter needs a Bool" { [1].filter(x -> x) }
+test "any needs a Bool" { [1].any(x -> "s") }
+test "all needs a Bool" { [1].all(double) }
+test "fold takes two arguments" { [1].fold(0) }
+test "fold calls with two arguments" { [1].fold(0, x -> x) }
+test "sum needs Ints" { [1, "a"].sum() }
+test "sum overflow" { [9223372036854775807, 1].sum() }
+test "sum takes nothing" { [1].sum(1) }
+test "reverse takes nothing" { [1].reverse(1) }
+test "enumerated takes nothing" { [1].enumerated(1) }
+test "slice takes two arguments" { [1].slice(1) }
+test "slice takes Ints" { [1].slice(0, "a") }
+test "contains takes one argument" { [1].contains() }
+test "join takes a separator" { ["a"].join(1) }
+test "join needs Strings" { ["a", 2].join("") }
+test "chars takes nothing" { "a".chars(1) }
+test "sort takes nothing" { [1].sort(x -> x) }
+test "sort an Int and a String" { [1, "a"].sort() }
+test "sort functions" { [double, double].sort() }
+test "sort nested values that don't compare" { [[1, 2], [1, "b"], [0, 0]].sort() }
+test "sort_by a key that doesn't compare" { [1, 2, 3].sort_by(x -> if x == 3 { "c" } else { x }) }
+test "sort meets the same first pair" {
+  [5, 4, 3, 7, 9, 8, "a", 1, 2, "b", 0].sort()
+}
+
+// Ints in a scrambled order with a String at each index in `marks`. Sorting long lists takes
+// runs and merges, so each list meets its first Int and String pair in a different place.
+fn mixed(count: Int, step: Int, marks: List<Int>) -> List<Int> {
+  range(0, count).map(i -> if marks.contains(i) { "s" } else { i * step % 101 })
+}
+test "sort 63 items" { mixed(63, 37, [62]).sort() }
+test "sort 64 items" { mixed(64, 37, [40]).sort() }
+test "sort 100 items" { mixed(100, 59, [99]).sort() }
+test "sort 200 items" { mixed(200, 13, [130]).sort() }
+test "sort 300 items that rise" { mixed(300, 1, [250]).sort() }
+test "sort 500 items with two marks" { mixed(500, 43, [499, 320]).sort() }
+test "sort two long runs" { (range(0, 150) + range(0, 90).map(i -> "s")).sort() }
+test "sort a long run and a longer one" { (range(0, 90) + range(0, 200).map(i -> "s")).sort() }
+test "sort four runs" {
+  (range(0, 300).map(i -> (i, 0)) + range(0, 80).map(i -> (i, 0)) + range(0, 40).map(i -> (i, 0)) + range(0, 90).map(i -> (i, "s"))).sort()
+}
+
+// MARK: range and limits
+
+test "range takes two arguments" { range(1) }
+test "range takes Ints" { range(0, "3") }
+test "range takes no labels" { range(0, 3, by: 2) }
+test "range too long" { range(5, 1000006) }
+test "range past Int" { range(-9223372036854775807, 9223372036854775807) }
+test "append past the limit" {
+  var xs = range(0, 1000000)
+  xs = xs.append(1)
+}
+test "a list joined past the limit" { let x = range(0, 600000) + range(0, 400001) }
+test "join past the limit" { range(0, 500001).map(i -> "a").join(",") }
+
+// MARK: Records and enums
+
+type Point { x: Int, y: Int }
+type Box { label: String, inside: Point, note: Option<String> }
+type Empty {}
+type Holder { append: Int, f: Int }
+enum Shape { circle(Int), rect(w: Int, h: Int), dot }
+
+fn origin() -> Point { Point { x: 0, y: 0 } }
+fn box(label: String) -> Box { Box { label: label, inside: origin(), note: some("a note that takes up room") } }
+fn parse(s: String) -> Result<Int, String> { ok(s.to_int().or_err("no number in " + s)? + 1) }
+
+test "diff of short records" { expect origin() == Point { x: 0, y: 1 } }
+test "diff of long records" { expect box("first") == box("second") }
+test "diff inside a case" { expect some(box("first")) == some(box("second")) }
+test "diff of a case with two values" { expect rect(1, 2) == circle(1) }
+test "a bare record" { expect [box("a"), box("b")] }
+test "a bare long case" { expect ok(some([box("a")])) }
+test "an empty record" { expect Empty {} }
+test "a constructor's value" { expect [circle, dot, none] }
+test "a record is never a tuple" { expect origin() == (0, 0) }
+test "missing field" { let x = origin().z }
+test "missing method on a record" { origin().append(1) }
+test "a field that holds an Int isn't a method" {
+  let h = Holder { append: 1, f: 2 }
+  h.append(3)
+}
+test "in place never reads the field" {
+  var h = Holder { append: 1, f: 2 }
+  h = h.append(3)
+}
+test "count on a record" { origin().count }
+test "a number on a record" { let x = origin().0 }
+test "field of a case" { let x = some(1).value }
+test "with takes labels" { origin().with(1) }
+test "with an unknown field" { origin().with(z: 1) }
+test "with on an Int" { 5.with(x: 1) }
+test "record fields run in declared order" { Point { y: 1 / 0, x: 1 % 0 + "" } }
+test "constructor takes its values" { circle() }
+test "constructor takes no labels" { rect(w: 1, h: 2) }
+test "a plain case is not a function" { dot() }
+test "index a record" { origin()[0] }
+test "assign an item of a record" {
+  var p = origin()
+  p[0] = 1
+}
+test "order records" { let x = origin() < origin() }
+test "sort cases" { [dot, dot].sort() }
+
+// MARK: match, ? and Option
+
+fn unwrap(x: Int) -> Int { x? }
+
+test "no arm matches" {
+  match 5 {
+    circle(r) -> r
+    rect(_, _) -> 0
+    dot -> 1
+  }
+}
+test "no arm matches a tuple" {
+  match (1, 2, 3) { (a, b) -> a }
+}
+test "no arm matches a nested value" {
+  match some("s") {
+    some(true) -> 1
+    some(false) -> 2
+    none -> 3
+  }
+}
+test "? needs a Result" { unwrap(1) }
+test "? on another case" { unwrap(circle(1)) }
+test "? on a plain case" { unwrap(dot) }
+test "a trap in a match arm" {
+  match some(0) {
+    some(n) -> 1 / n
+    none -> 0
+  }
+}
+test "expect an error" { expect parse("x") == ok(1) }
+test "or takes one argument" { some(1).or() }
+test "or on another case" { circle(1).or(2) }
+test "or on a plain case" { dot.or(2) }
+test "or on an Int" { 5.or(2) }
+test "or_err takes one argument" { some(1).or_err() }
+test "or_err on a Result" { ok(1).or_err("e") }
+test "or_err on a plain case" { dot.or_err("e") }
+test "an Option has no other methods" { some(1).map(double) }
+test "none has no other methods" { none.get(1) }
+
+// MARK: Dicts, sets, Strings and Ints
+
+test "diff of dicts" { expect dict().set("a", 1).set((1, 2), [3]) == dict().set("a", 1) }
+test "diff of sets" { expect set().add("a").add(some(1)) == set() }
+test "a dict is not a set" { expect dict() == set() }
+test "a long dict stays on one line" {
+  expect range(0, 12).fold(dict(), (d, i) -> d.set(i, "some text")) == dict()
+}
+test "dict takes nothing" { dict(1) }
+test "set takes nothing" { set(1) }
+test "dict takes no labels" { dict(a: 1) }
+test "dict set takes a key and a value" { dict().set(1) }
+test "dict set in place takes a key and a value" {
+  var d = dict()
+  d = d.set(1)
+}
+test "dict remove takes one key" { dict().remove() }
+test "set add takes one item" { set().add(1, 2) }
+test "set remove takes one item" { set().remove() }
+test "dict get takes one argument" { dict().get() }
+test "dict has takes one argument" { dict().has(1, 2) }
+test "dict keys takes nothing" { dict().keys(1) }
+test "dict values takes nothing" { dict().values(1) }
+test "dict entries takes nothing" { dict().entries(1) }
+test "set items takes nothing" { set().items(1) }
+test "a set has no get" { set().add(1).get(1) }
+test "a set has no keys" { set().keys() }
+test "a dict has no items" { dict().set(1, 2).items() }
+test "a dict has no add" { dict().add(1) }
+test "a set has no set" {
+  var s = set()
+  s = s.set(1, 2)
+}
+test "dict field" { dict().size }
+test "index a dict" { dict()["a"] }
+test "index a set" { set()[0] }
+test "assign an item of a dict" {
+  var d = dict()
+  d["a"] = 1
+}
+test "for over a dict" { for x in dict().set(1, 2) {} }
+test "at takes one argument" { [1].at() }
+test "at needs an Int" { [1].at("0") }
+test "first takes nothing" { [1].first(1) }
+test "last takes nothing" { [1].last(1) }
+test "String slice takes two arguments" { "abc".slice(1) }
+test "String slice takes Ints" { "abc".slice("a", 2) }
+test "lower takes nothing" { "A".lower(1) }
+test "is_alnum takes nothing" { "A".is_alnum(1) }
+test "to_int takes nothing" { "1".to_int(10) }
+test "to_string takes nothing" { 1.to_string(10) }
+test "a String has no to_string" { "1".to_string() }
+test "host methods need an app" { 5.send(1) }
+test "host methods on a record" { origin().expect_effect(1) }

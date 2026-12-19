@@ -5,6 +5,8 @@ writes the kite solutions plus one kite test per random case into a scratch file
 `kite test --quiet` on it, and reports failures per problem.
 
 usage: python3 tools/algocheck.py <out.kite> [cases-per-problem] [seed]
+
+Set ALGO_RUNNER=compiled to compile the file with `kite emit-program` and run that instead.
 """
 
 import itertools
@@ -473,6 +475,22 @@ PROBLEMS = {
 }
 
 
+def command(path):
+    """The command that runs the tests in `path`, compiling them first if ALGO_RUNNER asks for it."""
+    runner = os.environ.get("ALGO_RUNNER", "interpreter")
+    cli = f"{ROOT}/.build/release/kite"
+    if runner == "interpreter":
+        return [cli, "test", path, "--json"]
+    if runner != "compiled":
+        sys.exit(f"ALGO_RUNNER is interpreter or compiled, not {runner}")
+    binary = os.path.splitext(os.path.abspath(path))[0]
+    with open(f"{binary}.c", "w") as source:
+        subprocess.run([cli, "emit-program", path], stdout=source, check=True)
+    flags = ["-std=c11", "-O1", "-Wall", "-Wextra", "-Werror", "-pthread", "-I", f"{ROOT}/runtime"]
+    subprocess.run(["clang", *flags, f"{binary}.c", f"{ROOT}/runtime/kite.c", "-o", binary], check=True)
+    return [binary, "--json"]
+
+
 def main():
     out = sys.argv[1]
     per_problem = int(sys.argv[2]) if len(sys.argv) > 2 else 40
@@ -489,7 +507,7 @@ def main():
     open(out, "w").write("\n".join(lines))
 
     # --json lists every failure; the text output caps them, so counting FAIL lines would undercount.
-    run = subprocess.run([f"{ROOT}/.build/release/kite", "test", out, "--json"], capture_output=True, text=True)
+    run = subprocess.run(command(out), capture_output=True, text=True)
     try:
         report = json.loads(run.stdout)
     except json.JSONDecodeError:
