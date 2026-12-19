@@ -72,8 +72,9 @@ static int print_usage(const char *program) {
           "usage: %s dump-tokens|dump-ast|emit-program <file.kite>\n"
           "       %s check <file.kite> [--json]\n"
           "       %s test <file.kite> [--json] [--quiet] [--record] [--max-failures N]\n"
-          "       %*s [--max-steps N] [--max-update-steps N] [--max-memory MB] [--max-items N]\n",
-          program, program, program, (int)strlen(program) + 17, "");
+          "       %*s [--max-steps N] [--max-update-steps N] [--max-memory MB] [--max-items N]\n"
+          "       %s watch <file.kite>\n",
+          program, program, program, (int)strlen(program) + 17, "", program);
   return 2;
 }
 
@@ -271,11 +272,36 @@ static int test(const Options *options, double started) {
   return status == K_RETURNED ? 0 : 1;
 }
 
+// `kite watch`: a plain run each time the file's modification time changes. It never writes to the file.
+static int watch(char *path) {
+  Options options = defaults;
+  options.path = path;
+  bool there = false;
+  struct timespec seen = {0};
+  for (;;) {
+    // The time from before the run, so that a change during the run gets one of its own.
+    struct stat file;
+    bool found = stat(path, &file) == 0;
+    struct timespec now = found ? MODIFIED(file) : (struct timespec){0};
+    if (found != there || now.tv_sec != seen.tv_sec || now.tv_nsec != seen.tv_nsec) {
+      there = found;
+      seen = now;
+      printf("--- %s\n", path);
+      test(&options, milliseconds());
+      if (fflush(stdout) || ferror(stdout)) return 3;
+    }
+    nanosleep(&(struct timespec){.tv_nsec = 100000000}, NULL);
+  }
+}
+
 int main(int argc, char **argv) {
   double started = milliseconds();
-  if (argc > 1 && strcmp(argv[1], "test") == 0) {
+  bool watches = argc > 1 && strcmp(argv[1], "watch") == 0;
+  if (watches || (argc > 1 && strcmp(argv[1], "test") == 0)) {
     Options options;
     if (!parse_options(argc, argv, &options)) return print_usage(argv[0]);
+    // As in the Swift build, the flags of a watch do nothing.
+    if (watches) return watch(options.path);
     // At a limit on the size of files, a write fails then, and doesn't end the process.
     if (options.record) signal(SIGXFSZ, SIG_IGN);
     return test(&options, started);
