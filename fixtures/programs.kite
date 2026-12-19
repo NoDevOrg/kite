@@ -348,8 +348,8 @@ enum Expression { num(Int), plus(Expression, Expression), neg(Expression), zero 
 
 // `start` and `http` are only the test host when nothing here has that name.
 fn from(start: Int) -> Int {
-  let http = start + 1
-  http
+  let http = Own { count: start + 1, f: 0 }
+  http.count
 }
 
 // A builtin wins over a case with its name.

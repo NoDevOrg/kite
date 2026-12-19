@@ -20,6 +20,7 @@ typedef enum {
   K_CONSTRUCTOR,  // a case that still needs its payload
   K_BUILTIN,
   K_MEMBER,  // the method of a call, in the slot after its receiver
+  K_MODULE,  // http, the only one
   // Kinds from here on point to a counted object.
   K_STR,
   K_LIST,
@@ -31,6 +32,9 @@ typedef enum {
   K_FN,
   K_METHOD,
   K_CELL,
+  K_EFFECT,  // what http.get and http.post return
+  K_NEXT,  // a state and the effects it asks for
+  K_APP,
 } KKind;
 
 // The head of every counted object. The link is used once the count has reached zero.
@@ -48,6 +52,7 @@ typedef struct KDict KDict;
 typedef struct KFn KFn;
 typedef struct KMethod KMethod;
 typedef struct KCell KCell;
+typedef struct KApp KApp;
 typedef struct KName KName;
 typedef struct KCase KCase;
 typedef struct KRecord KRecord;
@@ -64,6 +69,7 @@ typedef struct V {
     KFn *fn;
     KMethod *method;
     KCell *cell;
+    KApp *app;
     KName *name;
     const KCase *tag;
     const KBuiltin *builtin;
@@ -76,12 +82,15 @@ struct KStr {
   const char *bytes;
 };
 
-// The items of a list or a tuple, the fields of a record, or the payload of a case.
+// The items of a list or a tuple, the fields of a record, or the payload of a case. An effect
+// holds its arguments and then its `on:` value, if it has one. A Next holds the state and then
+// the effects.
 struct KData {
   KObj head;
   union {
     const KRecord *record;
     const KCase *tag;
+    const KBuiltin *effect;
   };
   int64_t count, capacity;
   V *items;
@@ -124,18 +133,23 @@ struct KRecord {
 typedef struct KTest {
   KStr *name;
   KCode code;
+  int line, col;
 } KTest;
 
 // Defined by the compiled program.
 extern const KTest k_tests[];
 extern const int k_test_count;
 extern KStr k_path;
+// The global `update` that app.send calls, or k_empty() if the program has none.
+V k_app_update(void);
 
 // Static objects start with one reference that nothing gives back, so they are never freed.
 #define K_STRING(text) {{{1}, K_STR}, sizeof(text) - 1, text}
 #define K_FUNCTION(code, params) {{{1}, K_FN}, code, params, 0, {}}
 
 static inline V k_unit(void) { return (V){.kind = K_UNIT}; }
+static inline V k_empty(void) { return (V){.kind = K_EMPTY}; }
+static inline V k_http(void) { return (V){.kind = K_MODULE}; }
 static inline V k_int(int64_t i) { return (V){.kind = K_INT, .i = i}; }
 static inline V k_bool(bool b) { return (V){.kind = K_BOOL, .i = b}; }
 static inline V k_str(KStr *s) { return (V){.kind = K_STR, .str = s}; }
@@ -183,7 +197,7 @@ static inline void k_take(V *t, V *args, int n) {
   for (int i = 0; i < n; i++) t[i] = k_move(&args[i]);
 }
 
-extern const KBuiltin k_min, k_max, k_abs, k_range, k_dict, k_empty_set;
+extern const KBuiltin k_min, k_max, k_abs, k_range, k_dict, k_empty_set, k_start;
 extern const KCase kc_ok, kc_err, kc_some, kc_none;
 
 // Cells. The compiled program only passes slots that hold one.

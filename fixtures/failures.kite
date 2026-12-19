@@ -281,6 +281,7 @@ type Point { x: Int, y: Int }
 type Box { label: String, inside: Point, note: Option<String> }
 type Empty {}
 type Holder { append: Int, f: Int }
+type Own { then: Int }
 enum Shape { circle(Int), rect(w: Int, h: Int), dot }
 
 fn origin() -> Point { Point { x: 0, y: 0 } }
@@ -419,3 +420,46 @@ test "to_string takes nothing" { 1.to_string(10) }
 test "a String has no to_string" { "1".to_string() }
 test "host methods need an app" { 5.send(1) }
 test "host methods on a record" { origin().expect_effect(1) }
+
+// MARK: The test host. app-failures.kite has the messages that need an `update`.
+
+test "send needs an update" { start(1).send(2) }
+test "send checks its arguments before it looks for an update" { start(1).send() }
+test "start takes one argument" { start() }
+test "start takes one argument, not two" { start(1, 2) }
+test "start takes no labels" { start(state: 1) }
+test "http has no other methods" { http.put("/") }
+test "http has no then" { http.then(1 / 0) }
+test "http has no count" { http.count }
+test "http is not a function" { http("/") }
+test "index http" { http[0] }
+test "http's value" { expect [http, http.get, http.post, start] }
+test "http.get takes a url" { http.get() }
+test "http.get takes no body" { http.get("/", 1) }
+test "http.get takes a String" { http.get(1) }
+test "http.get takes no other label" { http.get("/", to: double) }
+test "http.get takes on: and no other label" { http.get("/", to: double, on: double) }
+test "http.post takes a body" { http.post("/") }
+test "http.post takes a String" { http.post(1, "/") }
+test "http.post takes no other label" { http.post("/", body: 1) }
+test "a stored http.get" {
+  let get = http.get
+  get(2)
+}
+test "an effect's value" { expect http.post("/a", [origin()], on: circle) }
+test "an effect with two on:" { expect http.get("/a", on: circle, on: dot) }
+test "an effect has no fields" { http.get("/").url }
+test "an effect has no methods but then" { http.get("/").send(1) }
+test "sort effects" { [http.get("/b"), http.get("/a")].sort() }
+test "then takes effects" { 5.then(http.get("/"), "x", 4) }
+test "then takes effects on a Next" { 5.then(http.get("/")).then(6) }
+test "then evaluates its labeled arguments" { 5.then(http.get("/"), on: 1 / 0) }
+test "a field called then" {
+  let h = [Own { then: 4 }]
+  h[0].then(http.get("/"))
+}
+test "a Next's value" { expect [origin().then(http.get("/a")).then(http.post("/b", "c"), http.get("/d")), 5.then()] }
+test "a Next has no fields" { 5.then(http.get("/")).state }
+test "a Next has no methods but then" { 5.then(http.get("/")).with(x: 1) }
+test "a Next is not its state" { expect 5.then() == 5 }
+test "diff of effects" { expect http.get("/a", on: circle) == http.get("/a", on: dot) }
