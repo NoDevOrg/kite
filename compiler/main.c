@@ -1,13 +1,17 @@
-// Prints the tokens of a Kite file, with the output and exit status of `kite dump-tokens`. Build
-// it with the C that `kite emit-program compiler/lexer.kite` prints and with runtime/kite.c,
-// compiled with -DKITE_NO_MAIN.
+// Runs the parts of the compiler that are written in Kite. `<driver> dump-tokens <file>` and
+// `<driver> dump-ast <file>` have the output and exit status of the `kite` command. Build it with the
+// C that `kite emit-program` prints for the joined parts, and with runtime/kite.c, compiled with
+// -DKITE_NO_MAIN.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "kite.h"
 
-extern KFn kv_dump_tokens;
+extern KFn kv_dump_tokens, kv_dump_ast;
+static const struct { const char *name; KFn *function; } commands[] = {
+  {"dump-tokens", &kv_dump_tokens}, {"dump-ast", &kv_dump_ast}, {NULL, NULL},
+};
 
 // Reads a whole file into memory that the caller frees. Returns false if it can't.
 static bool read_file(const char *path, KText *text) {
@@ -33,16 +37,20 @@ static bool read_file(const char *path, KText *text) {
 }
 
 int main(int argc, char **argv) {
-  if (argc != 2) {
-    fprintf(stderr, "usage: %s <file.kite>\n", argv[0]);
+  int i = 0;
+  while (commands[i].name && (argc != 3 || strcmp(argv[1], commands[i].name) != 0)) i++;
+  if (!commands[i].name) {
+    fprintf(stderr, "usage: %s dump-tokens|dump-ast <file.kite>\n", argv[0]);
     return 2;
   }
-  KText arguments[] = {{argv[1], strlen(argv[1])}, {NULL, 0}}, result;
-  if (!read_file(argv[1], &arguments[1])) {
-    printf("%s:1:1: error: can't read %s\n", argv[1], argv[1]);
+  KText arguments[] = {{argv[2], strlen(argv[2])}, {NULL, 0}}, result;
+  if (!read_file(argv[2], &arguments[1])) {
+    printf("%s:1:1: error: can't read %s\n", argv[2], argv[2]);
     return 1;
   }
-  KStatus status = k_call_strings(&kv_dump_tokens, arguments, 2, &result);
+  // A dump or the C for a file is several times as long as the file.
+  k_set_max_items(20000000);
+  KStatus status = k_call_strings(commands[i].function, arguments, 2, &result);
   FILE *out = status == K_TRAPPED ? stderr : stdout;
   bool written = fwrite(result.bytes, 1, result.size, out) == result.size;
   if (status == K_TRAPPED) fputs("\n", stderr);

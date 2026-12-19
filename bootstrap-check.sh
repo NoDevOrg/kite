@@ -11,8 +11,10 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cp fixtures/calls.kite fixtures/calls.c "$work"
 # Each part uses only itself and the parts before it, so the files make one program in this order.
-parts=(lexer)
-for part in "${parts[@]}"; do cat "compiler/$part.kite"; done > "$work/compiler.kite"
+parts=(lexer parser)
+for part in "${parts[@]}"; do
+  cat "compiler/$part.kite" >> "$work/compiler.kite"
+done
 cd "$work"
 
 fail() { echo "bootstrap-check: $*" >&2; exit 1; }
@@ -53,8 +55,8 @@ fi
 start build calls -DKITE_NO_MAIN calls.gen.c calls.c
 start sanitize calls.sanitized -DKITE_NO_MAIN calls.gen.c calls.c
 start build tests compiler.gen.c
-start build lexer -DKITE_NO_MAIN compiler.gen.c "$root/compiler/main.c"
-start sanitize lexer.sanitized -DKITE_NO_MAIN compiler.gen.c "$root/compiler/main.c"
+start build driver -DKITE_NO_MAIN compiler.gen.c "$root/compiler/main.c"
+start sanitize driver.sanitized -DKITE_NO_MAIN compiler.gen.c "$root/compiler/main.c"
 join
 
 # called <count> <command>: runs the calls and checks how many there were.
@@ -74,7 +76,7 @@ called 32 env ASAN_OPTIONS=detect_leaks=0 ./calls.sanitized --traps
 echo "bootstrap-check: 48 calls from C return, fail or trap as they should, also with the sanitizers"
 
 # The compiler's own tests, in the interpreter and compiled.
-tests=11
+tests=23
 untimed() { grep -v '^  "milliseconds" : ' "$1"; }
 "$kite" test compiler.kite --json > interpreted.json || { cat interpreted.json >&2; fail "a test fails in the interpreter"; }
 ./tests --json > compiled.json || { cat compiled.json >&2; fail "a test fails when compiled"; }
@@ -83,31 +85,52 @@ jq -e --argjson n "$tests" '.passed == $n and .failed == 0 and .snapshots_writte
   fail "compiler/ should have $tests tests"
 echo "bootstrap-check: $tests tests in compiler/ pass in the interpreter and compiled"
 
-# The compiled lexer against `kite dump-tokens`. The number of .kite files that git tracks keeps
-# an empty list from passing. Change it when you add or remove a file.
-files=27
+export PYTHONDONTWRITEBYTECODE=1
+# The compiled parts against the Swift ones. The number of .kite files that git tracks keeps an empty
+# list from passing. Change it when you add or remove a file.
+files=28
 export ASAN_OPTIONS="detect_leaks=$leaks"
-lexcheck() { python3 "$root/tools/lexcheck.py" "$@"; }
-# group <label> <arguments>: runs one group and prints its line.
+# group <tool> <label> <arguments>: runs one group and prints its line.
 group() {
-  local label="$1" line
-  shift
-  line=$(lexcheck "$@") || { echo "$line" >&2; fail "lexcheck.py ${*:2} fails"; }
+  local tool="$1" label="$2" line
+  shift 2
+  line=$(python3 "$root/tools/$tool.py" "$@") || { echo "$line" >&2; fail "$tool.py ${*:2} fails"; }
   echo "bootstrap-check: $label, $line"
 }
-group "lexer" ./lexer files "$files"
-group "lexer" ./lexer errors
-group "lexer" ./lexer edges
-group "lexer" ./lexer limits
-group "lexer with sanitizers" ./lexer.sanitized files "$files"
-group "lexer with sanitizers" ./lexer.sanitized errors
-group "lexer with sanitizers" ./lexer.sanitized random 400 1
-group "lexer" "$root/compiler/lexer.kite" interpreter "$files"
-needs_file() {
+group lexcheck "lexer" ./driver files "$files"
+group lexcheck "lexer" ./driver errors
+group lexcheck "lexer" ./driver edges
+group lexcheck "lexer" ./driver limits
+group lexcheck "lexer with sanitizers" ./driver.sanitized files "$files"
+group lexcheck "lexer with sanitizers" ./driver.sanitized errors
+group lexcheck "lexer with sanitizers" ./driver.sanitized random 400 1
+group parsecheck "parser" ./driver files "$files" compiler.kite
+group parsecheck "parser" ./driver errors
+group parsecheck "parser" ./driver edges
+group parsecheck "parser" ./driver nesting
+group parsecheck "parser" ./driver limits
+group parsecheck "parser" ./driver random 3000 1
+group parsecheck "parser with sanitizers" ./driver.sanitized files "$files" compiler.kite
+group parsecheck "parser with sanitizers" ./driver.sanitized errors
+group parsecheck "parser with sanitizers" ./driver.sanitized edges
+group parsecheck "parser with sanitizers" ./driver.sanitized random 1000 2
+start group lexcheck "lexer" "$root/compiler/lexer.kite" interpreter "$files"
+start group parsecheck "parser" "$root/compiler/lexer.kite" interpreter "$root/compiler/parser.kite" "$files"
+join
+usage() {
   local status=0
   "$@" > usage.txt 2>&1 || status=$?
-  [ "$status" = 2 ] || fail "$* should exit with 2 without a file, not $status"
+  [ "$status" = 2 ] || fail "$* should exit with 2, not $status"
+  grep -q "^usage: " usage.txt || fail "$* should print its usage"
 }
-needs_file "$kite" dump-tokens
-needs_file ./lexer
-needs_file ./lexer.sanitized
+for command in dump-tokens dump-ast; do
+  usage "$kite" "$command"
+  usage "$kite" "$command" compiler.kite --json
+  for driver in ./driver ./driver.sanitized; do
+    usage "$driver" "$command"
+    usage "$driver" "$command" compiler.kite compiler.kite
+  done
+done
+usage ./driver
+usage ./driver compiler.kite
+usage ./driver dump compiler.kite
