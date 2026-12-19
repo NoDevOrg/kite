@@ -77,7 +77,7 @@ An edit that changes no byte of the C, such as a comment at the end of a line, l
 
 - the fixed point, with the size and `cksum` in the line it prints
 - `kite check` on every `.kite` file in the checkout, with pinned numbers of files that are clean and of errors in the five that continue another file
-- `kite check`, `check --json` and `emit-program` on small sources with one error each from the lexer, the parser and the checker, with the whole output and the status pinned
+- `kite check` on an error from the lexer, the parser and the checker, `check --json` on the one from the lexer, and `emit-program` on the one from the checker and on a missing file, with the whole output and the status pinned
 - the five examples, the fixtures and generated sources of `program-check.sh`, the two trial cores and the compiler's own tests, each compiled, run, and compared with pinned counts and exit status, and then all reports with the checksum
 - one sentence and status 2 for each command that needs Swift
 - `tools/algocheck.py` with `KITE` set to the new binary, and `CC` and `CFLAGS` to its compiler and flags. The tool ignored the exit status of the program it runs, and now requires the one that fits the report
@@ -158,6 +158,14 @@ With the address and undefined behavior sanitizers of GCC 13, the `kite` from th
 - With the limit at two rounds, the header change stopped with an error and left the seed as it was.
 
 **What this doesn't cover.** The commands need a 64-bit host where the stack grows down. `check` in a seed-built `kite` is compared with Swift's only by `bootstrap-check.sh`, on a driver built from the same C with Clang. No compiler newer than the ones listed was tried, and a new one can bring new warnings. `build.sh` doesn't use `-Werror`, so those wouldn't stop it. A seed that reproduces itself and adds something would pass once no Swift is left to compare with.
+
+## Code review
+
+gpt-6.2-sol reviewed the diff from `kite-emitter` in two rounds and approved `a24273c`. All findings were accepted.
+
+- `algocheck.py` ignored the `CFLAGS` that `seed-check.sh` hands to every other build. It uses them now.
+- The design claimed a check of `check --json` that didn't exist. It exists now.
+- The table of errors gave `build.sh` one argument, and it takes two. The list of error checks was vague. Both are corrected.
 
 ## Not in this change
 
