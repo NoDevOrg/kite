@@ -6,7 +6,7 @@ let usage = """
                    [--max-steps N] [--max-update-steps N] [--max-memory MB] [--max-items N]
          kite emit-c|emit-header|emit-swift|emit-ts <file.kite>
          kite emit-program <file.kite>
-         kite dump-tokens <file.kite>
+         kite dump-tokens|dump-ast <file.kite>
          kite watch <file.kite>
   """
 
@@ -244,12 +244,13 @@ guard arguments.count >= 2, let options = parseOptions(arguments.dropFirst(2)) e
   exit(2)
 }
 let path = arguments[1]
-if arguments[0] == "emit-program" || arguments[0] == "dump-tokens" {
+let printers = ["emit-program": compileProgram, "dump-tokens": dumpTokens, "dump-ast": dumpAst]
+if let printer = printers[arguments[0]] {
   guard arguments.count == 2 else {
     FileHandle.standardError.write(Data((usage + "\n").utf8))
     exit(2)
   }
-  runOnLargeStack { arguments[0] == "dump-tokens" ? dumpTokens(path) : compileProgram(path) }
+  runOnLargeStack { printer(path) }
 }
 switch arguments[0] {
 case "check": runOnLargeStack { check(path, json: options.json) }

@@ -88,3 +88,33 @@ cp false.kite before.kite
 report false.kite --record
 counts 0 5 0
 cmp false.kite before.kite
+
+# An `==` inside the right side isn't where the comparison splits, so --record keeps what follows it.
+cat > inner.kite <<'KITE'
+test "if" { let x = 1 expect 5 == if x == 1 { 3 } else { 4 } }
+test "match" { expect 5 == match 1 == 1 { true -> 3, false -> 4 } }
+test "chain" { expect 1 == 1 == if 1 == 2 { true } else { false } }
+KITE
+report inner.kite
+counts 0 3 0
+jq -e '[.failures[].message | split("\n")[0]] ==
+  ["expect 5 failed", "expect 5 failed", "expect 1 == 1 failed"]' report.json >/dev/null
+report inner.kite --record
+counts 3 0 3
+cat > recorded.kite <<'KITE'
+test "if" { let x = 1 expect 5 == 5 }
+test "match" { expect 5 == 5 }
+test "chain" { expect 1 == 1 == true }
+KITE
+cmp inner.kite recorded.kite
+
+# A pattern's number has to fit in an Int, as a literal's does.
+cat > large.kite <<'KITE'
+fn f(n: Int) -> Int {
+  match n { 9223372036854775807 -> 1, -9223372036854775807 -> 2, -9223372036854775808 -> 3, _ -> 4 }
+}
+KITE
+status=0
+"$kite" check large.kite > large.txt || status=$?
+[ "$status" = 1 ]
+[ "$(cat large.txt)" = "large.kite:2:67: error: integer literal 9223372036854775808 is too large" ]

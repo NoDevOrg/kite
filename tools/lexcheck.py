@@ -1,8 +1,9 @@
-"""Compares a compiled compiler/lexer.kite with `kite dump-tokens`: stdout, stderr and exit status.
+"""Compares `<driver> dump-tokens` with `kite dump-tokens`: stdout, stderr and exit status. The
+driver is compiler/main.c with the compiled parts of the compiler.
 
-usage: python3 tools/lexcheck.py <lexer> files <count>
-       python3 tools/lexcheck.py <lexer> errors|edges|limits
-       python3 tools/lexcheck.py <lexer> random <count> <seed>
+usage: python3 tools/lexcheck.py <driver> files <count>
+       python3 tools/lexcheck.py <driver> errors|edges|limits
+       python3 tools/lexcheck.py <driver> random <count> <seed>
        python3 tools/lexcheck.py <lexer.kite> interpreter <count>
 
 `files` reads every .kite file that git tracks, and <count> is how many there should be. `random`
@@ -25,6 +26,8 @@ KITE = f"{ROOT}/.build/release/kite"
 LETTERS = b"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_"
 DIGITS = b"0123456789"
 SYMBOLS = b"{}()[],:.+-*/%<>!=?"
+# The limit that compiler/main.c sets.
+MAX_ITEMS = 20_000_000
 # Both sides of every boundary in UTF-8.
 BOUNDARIES = [65, 127, 128, 143, 144, 159, 160, 191, 193, 194, 223, 224, 225, 237, 239, 240, 241, 244, 245]
 
@@ -52,10 +55,10 @@ def run(*command):
     return done.stdout, done.stderr, done.returncode
 
 
-def reference(path):
-    out, err, status = run(KITE, "dump-tokens", path)
+def reference(path, command="dump-tokens"):
+    out, err, status = run(KITE, command, path)
     if err or status not in (0, 1):
-        sys.exit(f"kite dump-tokens {path} exited with {status}\n{err.decode(errors='replace')[:2000]}")
+        sys.exit(f"kite {command} {path} exited with {status}\n{err.decode(errors='replace')[:2000]}")
     return out, err, status
 
 
@@ -67,10 +70,11 @@ def first_difference(a, b):
 
 
 class Comparison:
-    """Runs both lexers on many inputs side by side."""
+    """Runs a command of `kite` and of the driver on many inputs side by side."""
 
-    def __init__(self, lexer):
-        self.lexer = lexer
+    def __init__(self, driver, command="dump-tokens"):
+        self.driver = driver
+        self.command = command
         self.scratch = tempfile.TemporaryDirectory()
 
     def write(self, i, data):
@@ -80,7 +84,7 @@ class Comparison:
         return path
 
     def one(self, path):
-        return reference(path), run(self.lexer, path)
+        return reference(path, self.command), run(self.driver, self.command, path)
 
     def paths(self, named):
         """Compares both on (name, path) pairs. Returns the reference results."""
@@ -92,7 +96,7 @@ class Comparison:
                 continue
             different += 1
             if different <= 5:
-                kept = os.path.join(tempfile.gettempdir(), f"lexcheck-{different}.kite")
+                kept = os.path.join(tempfile.gettempdir(), f"{self.command}-{different}.kite")
                 if os.path.isfile(path):
                     with open(path, "rb") as source, open(kept, "wb") as copy:
                         copy.write(source.read())
@@ -107,11 +111,11 @@ class Comparison:
         return self.paths([(name, self.write(i, data)) for i, (name, data) in enumerate(named)])
 
 
-def files(lexer, wanted):
+def files(driver, wanted):
     names = tracked()
     expect_count(names, wanted)
     tokens = 0
-    for name, (out, _, status) in zip(names, Comparison(lexer).paths([(n, os.path.join(ROOT, n)) for n in names])):
+    for name, (out, _, status) in zip(names, Comparison(driver).paths([(n, os.path.join(ROOT, n)) for n in names])):
         kinds = [line.split(b" ")[2] for line in out.splitlines()]
         if status != 0 or kinds.count(b"eof") != 1 or kinds[-1] != b"eof":
             sys.exit(f"kite dump-tokens {name} should end in one eof token and exit with 0")
@@ -146,9 +150,9 @@ def error_cases():
     return cases
 
 
-def errors(lexer):
+def errors(driver):
     cases = error_cases()
-    comparison = Comparison(lexer)
+    comparison = Comparison(driver)
     results = comparison.data([(repr(source), source) for source, _, _ in cases])
     for i, ((source, place, message), (out, _, status)) in enumerate(zip(cases, results)):
         path = os.path.join(comparison.scratch.name, f"{i}.kite")
@@ -206,7 +210,8 @@ def edge_cases():
         ("a long comment", b"//" + b"c" * 900_000),
         ("many lines", b"\n" * 900_000),
         ("deep brackets", b"([{" * 4_000 + b"}])" * 4_000),
-        ("as many bytes as a list can hold", b"a" + b" " * 999_999),
+        ("a file of 1,200,000 bytes", b"a" + b" " * 1_200_000),
+        ("a dump of 2,900,000 bytes", b"(" * 90_000),
     ]
     for byte in range(256):
         for before in (b"", b"-", b"a", b"1"):
@@ -215,8 +220,8 @@ def edge_cases():
     return cases
 
 
-def edges(lexer):
-    comparison = Comparison(lexer)
+def edges(driver):
+    comparison = Comparison(driver)
     cases = edge_cases()
     results = comparison.data(cases)
     if results[0][0] != SAMPLE_DUMP:
@@ -231,24 +236,39 @@ def edges(lexer):
     return f"{named} edge inputs, {len(cases) - named} short ones and 2 unreadable paths give the same result"
 
 
-def limits(lexer):
-    """Values past the runtime's limit. Swift lexes these, and the compiled lexer has to trap."""
-    cases = [
-        ("a source over the limit", b" " * 1_000_001, "this list", 1_000_001),
-        ("a string that repairs grow over the limit", b'"' + b"\xff" * 333_334 + b'"', "this String", 1_000_002),
-        ("a dump over the limit", b"(" * 60_000, "this String", None),
+def limits(driver):
+    """Values around the driver's limit. Swift lexes all of these."""
+    at_limit = ("a source at the limit", b"a" + b" " * (MAX_ITEMS - 1))
+    Comparison(driver).data([at_limit])
+    over = [
+        ("a source over the limit", b" " * (MAX_ITEMS + 1), "this list", MAX_ITEMS + 1),
+        ("a string that repairs grow over the limit", b'"' + b"\xff" * (MAX_ITEMS // 3 + 1) + b'"', "this String", MAX_ITEMS + 1),
+        ("a dump over the limit", b"(" * 700_000, "this String", None),
     ]
-    comparison = Comparison(lexer)
-    for i, (name, source, what, size) in enumerate(cases):
+    comparison = Comparison(driver)
+
+    def one(i):
+        name, source, what, size = over[i]
         path = comparison.write(i, source)
         dump, _, accepted = reference(path)
         if accepted != 0 or not dump.endswith(b" eof end of file\n"):
-            sys.exit(f"kite dump-tokens should lex {name}")
-        out, err, status = run(lexer, path)
-        wanted = rf"\S+\.kite:\d+:\d+: {what} would hold {size or '[0-9]+'} items; a value can hold at most 1000000 \(--max-items\)\n"
-        if out or status != 3 or not re.fullmatch(wanted, err.decode(errors="replace")):
-            sys.exit(f"{name} should trap with {wanted!r}, but exited with {status}\n{out[:300]!r}\n{err[:2000]!r}")
-    return f"{len(cases)} inputs over the size limit trap with a message and exit with 3"
+            return f"kite dump-tokens should lex {name}"
+        return over_the_limit(name, run(driver, "dump-tokens", path), what, size)
+
+    with ThreadPoolExecutor(len(over)) as pool:
+        for problem in pool.map(one, range(len(over))):
+            if problem:
+                sys.exit(problem)
+    return f"a source of {MAX_ITEMS} bytes gives the same dump, and {len(over)} inputs over that limit trap with a message and exit with 3"
+
+
+def over_the_limit(name, result, what, size=None):
+    """What is wrong with the trap that `name` should end in, or None."""
+    out, err, status = result
+    wanted = rf"\S+\.kite:\d+:\d+: {what} would hold {size or '[0-9]+'} items; a value can hold at most {MAX_ITEMS} \(--max-items\)\n"
+    if out or status != 3 or not re.fullmatch(wanted, err.decode(errors="replace")):
+        return f"{name} should trap with {wanted!r}, but exited with {status}\n{out[:300]!r}\n{err[:2000]!r}"
+    return None
 
 
 # Bytes that start, end or break tokens, or characters in UTF-8.
@@ -282,7 +302,7 @@ def edited(source, rng):
     return bytes(data)
 
 
-def random_edits(lexer, count, seed):
+def random_edits(driver, count, seed):
     count, rng = int(count), random.Random(int(seed))
     sources = [(name, read(name)) for name in tracked()]
     cases = []
@@ -295,7 +315,7 @@ def random_edits(lexer, count, seed):
     repaired = 0
     # In parts, so that a long run doesn't hold every result at once.
     for start in range(0, count, 1000):
-        for out, _, status in Comparison(lexer).data(cases[start:start + 1000]):
+        for out, _, status in Comparison(driver).data(cases[start:start + 1000]):
             message = out.split(b": error: ", 1)[1].decode(errors="replace") if status else "lexed"
             seen[next(kind for kind in seen if message.startswith(kind))] += 1
             repaired += status == 0 and rb"\xef\xbf\xbd" in out
@@ -314,28 +334,29 @@ def literal(data):
     return b'"' + data + b'"'
 
 
-def interpreter(source, wanted):
-    """Runs the Kite lexer with `kite test` under its default budgets, on the text of each file and
-    of each error case that is valid UTF-8."""
-    names = tracked()
-    expect_count(names, wanted)
-    cases = [read(name) for name in names] + [case[0] for case in error_cases()]
-    valid = []
-    for data in cases:
-        try:
-            data.decode()
-            valid.append(data)
-        except UnicodeDecodeError:
-            pass
-    with open(source, "rb") as file:
-        program = file.read().split(b'\ntest "')[0]
+def is_utf8(data):
+    try:
+        data.decode()
+        return True
+    except UnicodeDecodeError:
+        return False
+
+
+def in_interpreter(parts, command, sources):
+    """Runs the command's Kite function with `kite test` on each of `sources`, which are valid UTF-8,
+    and requires the bytes that the command prints. `parts` are the files of the compiler, whose own
+    tests are left out."""
+    program = b""
+    for part in parts:
+        with open(part, "rb") as file:
+            program += file.read().split(b'\ntest "')[0] + b"\n"
     with tempfile.TemporaryDirectory() as scratch:
-        for i, data in enumerate(valid):
-            path = os.path.join(scratch, "case.kite")
+        path = os.path.join(scratch, "case.kite")
+        for i, data in enumerate(sources):
             with open(path, "wb") as file:
                 file.write(data)
-            out, _, status = reference(path)
-            call = b"dump_tokens(" + literal(path.encode()) + b", " + literal(data) + b")"
+            out, _, status = reference(path, command)
+            call = command.replace("-", "_").encode() + b"(" + literal(path.encode()) + b", " + literal(data) + b")"
             program += b'\ntest "%d" { expect %s == %s(%s) }' % (i, call, b"err" if status else b"ok", literal(out))
         path = os.path.join(scratch, "all.kite")
         with open(path, "wb") as file:
@@ -347,9 +368,17 @@ def interpreter(source, wanted):
         sys.exit(f"kite test didn't print a report\n{out[:2000]!r}\n{err[:2000]!r}")
     for failure in report["failures"][:3]:
         print(f"case {failure['test']}: {failure['message'][:1000]}")
-    if status != 0 or report["failed"] or report["passed"] != len(valid) or report["snapshots_written"]:
-        sys.exit(f"{report['failed']} of {len(valid)} sources differ in the interpreter")
-    return f"in the interpreter, {len(names)} files and {len(valid) - len(names)} errors give the same result under its default budgets"
+    if status != 0 or report["failed"] or report["passed"] != len(sources) or report["snapshots_written"]:
+        sys.exit(f"{report['failed']} of {len(sources)} sources differ in the interpreter")
+
+
+def interpreter(source, wanted):
+    """The text of each file and of each error case that is valid UTF-8, under the default budgets."""
+    names = tracked()
+    expect_count(names, wanted)
+    sources = [read(name) for name in names] + [case[0] for case in error_cases() if is_utf8(case[0])]
+    in_interpreter([source], "dump-tokens", sources)
+    return f"in the interpreter, {len(names)} files and {len(sources) - len(names)} errors give the same result under its default budgets"
 
 
 GROUPS = {

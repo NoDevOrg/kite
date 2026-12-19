@@ -282,6 +282,9 @@ typedef enum {
 // has to read text that may not be valid UTF-8 with `bytes()`. Free `result->bytes` when done with
 // it. Only one call can run at a time. What a trapped call held stays in memory.
 KStatus k_call_strings(KFn *function, const KText *arguments, int count, KText *result);
+// Sets how many items one List, String, Dict or Set can hold, for the calls that follow. It starts
+// at 1,000,000. A limit below 0 or over 1,000,000,000 changes nothing. Don't call it during a call.
+void k_set_max_items(int64_t items);
 int k_test_main(int argc, char **argv);
 
 #endif

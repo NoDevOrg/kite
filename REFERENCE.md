@@ -11,13 +11,14 @@ Kite is a small language for app logic. A program is one `.kite` file of `type`,
     --json                         # every result as JSON, for tools
 ./kite emit-program file.kite      # print the program and its tests as C, to compile with runtime/kite.c
 ./kite dump-tokens file.kite       # print the file's tokens, one per line
+./kite dump-ast file.kite          # print the file's syntax tree, one node per line
 ```
 
 `emit-program` compiles everything on this page. Compiled programs have no step or memory budget, so an update that only the step budget would stop keeps running. They count Strings in Unicode code points, and their `lower()` and `is_alnum()` know only ASCII.
 
 ## Syntax rules
 
-- Statements are separated by newlines. There are no semicolons.
+- Put each statement on its own line. There are no semicolons. A statement ends where the next token can't continue it.
 - `//` starts a comment.
 - A `(` starts a call, and a `[` starts an index, only on the same line as what comes before it. A line that starts with `.` continues a method chain.
 - A binary operator continues onto the next line. A line that starts with `-` right after an expression, including an `if` or `match`, reads as subtraction: `-1` after `let x = y` means `y - 1`. After a `for` or `while` block it starts a new expression. When in doubt, write `0 - 1` or wrap it in parentheses.

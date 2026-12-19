@@ -33,7 +33,7 @@ extension Token.Kind {
 
 /// Printable ASCII as it is, and a backslash or any other byte as `\x` and two hex digits, so a
 /// token's text stays on its line.
-private func escaped(_ text: String) -> String {
+func escaped(_ text: String) -> String {
   let digits = Array("0123456789abcdef")
   var out = ""
   for byte in text.utf8 {

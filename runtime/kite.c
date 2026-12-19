@@ -12,7 +12,6 @@
 #include <time.h>
 
 #define MAX_DEPTH 100000
-#define MAX_ITEMS 1000000
 #define STACK_BYTES ((size_t)1 << 30)
 // Calls trap while this much stack is left, which the runtime's own recursion can use.
 #define STACK_RESERVE ((size_t)16 << 20)
@@ -396,10 +395,16 @@ _Noreturn static void trap(int line, int col, const char *format, ...) {
   longjmp(*trap_target, 1);
 }
 
+static int64_t max_items = 1000000;
+
+void k_set_max_items(int64_t items) {
+  if (items >= 0 && items <= 1000000000) max_items = items;
+}
+
 static void check_size(int64_t count, const char *what, int line, int col) {
-  if (count <= MAX_ITEMS) return;
+  if (count <= max_items) return;
   trap(line, col, "%s would hold %d items; a value can hold at most %d (--max-items)", what, count,
-       (int64_t)MAX_ITEMS);
+       max_items);
 }
 
 // MARK: Dicts
@@ -788,7 +793,7 @@ static V run_range(const KBuiltin *self, const Call *c) {
   int64_t from = c->args[0].i, to = c->args[1].i, count;
   if (from >= to) return data_value(new_data(K_LIST, 0));
   if (__builtin_sub_overflow(to, from, &count)) count = INT64_MAX;
-  if (count > MAX_ITEMS) {
+  if (count > max_items) {
     char what[64];
     snprintf(what, sizeof what, "range(%lld, %lld)", (long long)from, (long long)to);
     check_size(count, what, c->line, c->col);

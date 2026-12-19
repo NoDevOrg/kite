@@ -35,7 +35,7 @@ Kite is an early spike. Expect the language to change without notice.
 
 - **The interpreter runs the whole language.** `kite check` and `kite test` cover everything in [REFERENCE.md](REFERENCE.md), including app cores with effects and rollback.
 - **Whole programs compile to C.** `kite emit-program` turns a file and its tests into C that prints the same report as `kite test`, app cores included. Compiled programs have no step or memory budget.
-- **The lexer is also written in Kite.** [compiler/lexer.kite](compiler/lexer.kite) compiles to C and gives the same tokens as the Swift one. The `kite` command still uses the Swift lexer.
+- **The lexer and the parser are also written in Kite.** [compiler/](compiler/) compiles to C and gives the same tokens and the same syntax tree as the Swift code. The `kite` command still uses the Swift lexer and parser.
 - **The typed compiler covers a small part of it.** `kite emit-c` turns pure functions over Int, Bool, enums, flat records and one borrowed list into C, with typed Swift and TypeScript callers. The same C builds as a native object and as WebAssembly. It has no strings, multiplication, division or effects yet.
 - **No app can host a core yet.** Effects and rollback exist only in the test host, and budgets only in the interpreter.
 - **Type annotations are parsed and not checked.** A misspelled field fails when the test runs it.
@@ -151,24 +151,27 @@ clang -std=c11 -O2 -pthread -DKITE_NO_MAIN -I runtime /tmp/shout.c /tmp/main.c r
 /tmp/shout
 ```
 
-It prints `hello!`. The status is `K_RETURNED` for a String or an `ok`, and `K_RETURNED_ERR` for an `err`. After a trap it is `K_TRAPPED`, and the result is the message with its place in the Kite source. Only one call can run at a time. [runtime/kite.h](runtime/kite.h) has the rest.
+It prints `hello!`. The status is `K_RETURNED` for a String or an `ok`, and `K_RETURNED_ERR` for an `err`. After a trap it is `K_TRAPPED`, and the result is the message with its place in the Kite source. Only one call can run at a time. `k_set_max_items(n)`, between calls, sets how many items one List, String, Dict or Set can hold. It starts at 1,000,000. [runtime/kite.h](runtime/kite.h) has the rest.
 
 ## The compiler in Kite
 
-The aim is a Kite that builds with only a C compiler. So the compiler is being rewritten in Kite, one part at a time, and each part has to print the same bytes as its Swift counterpart. The lexer is the first. It is a pure function from the source to a list of tokens, and [compiler/main.c](compiler/main.c) reads the file and prints the result.
+The aim is a Kite that builds with only a C compiler. So the compiler is being rewritten in Kite, one part at a time, and each part has to print the same bytes as its Swift counterpart. The lexer and the parser are done. They are pure functions from the source to tokens and to a syntax tree, and [compiler/main.c](compiler/main.c) reads the file and prints the result. Kite has no imports, so the parts are joined into one file.
 
 ```sh
-.build/release/kite emit-program compiler/lexer.kite > /tmp/lexer.c
-clang -std=c11 -O2 -pthread -DKITE_NO_MAIN -I runtime /tmp/lexer.c compiler/main.c runtime/kite.c -o /tmp/lexer
-/tmp/lexer examples/todos.kite
+cat compiler/lexer.kite compiler/parser.kite > /tmp/compiler.kite
+.build/release/kite emit-program /tmp/compiler.kite > /tmp/compiler.c
+clang -std=c11 -O2 -pthread -DKITE_NO_MAIN -I runtime /tmp/compiler.c compiler/main.c runtime/kite.c -o /tmp/compiler
+/tmp/compiler dump-tokens examples/todos.kite
+/tmp/compiler dump-ast examples/todos.kite
 ```
 
-`kite dump-tokens examples/todos.kite` prints the same from the Swift lexer. [bootstrap-check.sh](bootstrap-check.sh) compares the two on every `.kite` file in the repository, on files that don't lex and on random edits. The compiled lexer stops with a message when its source or its output is over 1,000,000 bytes, which is the most a String can hold. The Swift lexer has no such limit. The [design](docs/specs/2026-12-19-kite-lexer-design.md) has the token format and the conventions for the parts that follow.
+`kite dump-tokens` and `kite dump-ast` print the same from the Swift code. [bootstrap-check.sh](bootstrap-check.sh) compares the two on every `.kite` file in the repository, on files with errors and on random edits. The driver exits with 0, with 1 for an error in the source, with 2 for wrong usage and with 3 when the Kite code traps. It traps when its source or its output is over 20,000,000 bytes, and on code nested deeper than 100,000 calls can follow, which is between 11,000 and 100,000 levels. The Swift code has neither limit. The designs of the [lexer](docs/specs/2026-12-19-kite-lexer-design.md) and the [parser](docs/specs/2026-12-19-kite-parser-design.md) have the two formats, the syntax tree and the conventions for the parts that follow.
 
 To compare them on 10,000 other random edits, build both and run
 
 ```sh
-python3 tools/lexcheck.py /tmp/lexer random 10000 2
+python3 tools/lexcheck.py /tmp/compiler random 10000 2
+python3 tools/parsecheck.py /tmp/compiler random 10000 3
 ```
 
 ## Compile a rule and generate bindings

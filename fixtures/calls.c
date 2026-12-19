@@ -8,7 +8,7 @@
 #include "kite.h"
 
 extern KFn kv_greet, kv_same, kv_sizes, kv_nothing, kv_number, kv_number_in_ok, kv_past_the_end, kv_forever;
-extern KFn kv_run_app, kv_run_app_and_trap;
+extern KFn kv_run_app, kv_run_app_and_trap, kv_twice, kv_nine;
 
 static int calls, wrong;
 
@@ -37,6 +37,30 @@ static void check_returns(void) {
   check("an app", &kv_run_app, 1, TEXT("b"), none, K_RETURNED, TEXT("sab"));
 }
 
+static void check_item_limit(void) {
+  KText none = {NULL, 0};
+  KText over_7 = TEXT("calls.kite:33:41: this String would hold 8 items; a value can hold at most 7 (--max-items)");
+  static char half_a_million[500001];
+  memset(half_a_million, 'a', sizeof half_a_million);
+  check("over the default limit", &kv_twice, 1, (KText){half_a_million, 500001}, none, K_TRAPPED,
+        TEXT("calls.kite:33:41: this String would hold 1000002 items; a value can hold at most 1000000 (--max-items)"));
+  k_set_max_items(7);
+  check("over a lower limit", &kv_twice, 1, TEXT("abcd"), none, K_TRAPPED, over_7);
+  k_set_max_items(-1);
+  check("a limit below 0", &kv_twice, 1, TEXT("abcd"), none, K_TRAPPED, over_7);
+  k_set_max_items(1000000001);
+  check("a limit that's too high", &kv_twice, 1, TEXT("abcd"), none, K_TRAPPED, over_7);
+  k_set_max_items(8);
+  check("at the limit", &kv_twice, 1, TEXT("abcd"), none, K_RETURNED, TEXT("abcdabcd"));
+  check("a range over the limit", &kv_nine, 1, none, none, K_TRAPPED,
+        TEXT("calls.kite:34:47: range(0, 9) would hold 9 items; a value can hold at most 8 (--max-items)"));
+  k_set_max_items(0);
+  check("an empty String at a limit of 0", &kv_twice, 1, none, none, K_RETURNED, TEXT(""));
+  check("over a limit of 0", &kv_twice, 1, TEXT("a"), none, K_TRAPPED,
+        TEXT("calls.kite:33:41: this String would hold 2 items; a value can hold at most 0 (--max-items)"));
+  k_set_max_items(1000000);
+}
+
 static void check_traps(void) {
   KText none = {NULL, 0};
   check("a trap", &kv_past_the_end, 1, TEXT("a"), none, K_TRAPPED,
@@ -51,6 +75,7 @@ static void check_traps(void) {
   check("a list in ok", &kv_number_in_ok, 1, TEXT("a"), none, K_TRAPPED,
         TEXT("a function called from C returned ok([\"a\", 1]), not a String or a Result of Strings"));
   check_returns();
+  check_item_limit();
 }
 
 int main(int argc, char **argv) {
