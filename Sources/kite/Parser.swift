@@ -261,16 +261,47 @@ final class Parser {
     }
   }
 
+  /// `expect a == b` compares two values. `expect a < b`, `expect a && b`, `expect a != b` and
+  /// `expect !a` assert a Bool. Anything else is a snapshot of one value.
   private func parseExpect() throws -> Expect {
     let keyword = advance()
+    let first = pos
     let actualStart = peek.start
-    let actual = try parseBinary(level: 3)
-    let actualEnd = previous.end
+    let whole = try parseBinary(level: 0)
+    let wholeEnd = previous.end
+    var actual = whole
     var expected: Expr?
+    var asserts = false
+    var actualEnd = wholeEnd
     var replace: Range<Int>?
-    if eat("==") {
-      expected = try parseBinary(level: 3)
-      replace = actualEnd..<previous.end
+    switch whole {
+    case .binary("==", let lhs, let rhs, _):
+      // `==` binds loosest of what is left, so the split is the last one outside any bracket.
+      var depth = 0
+      var split: Int?
+      for k in first..<pos where tokens[k].kind == .symbol {
+        switch tokens[k].text {
+        case "(", "[", "{": depth += 1
+        case ")", "]", "}": depth -= 1
+        case "==" where depth == 0: split = k
+        default: break
+        }
+      }
+      // `expect (a == b)` has no split to record at, so it asserts like any other Bool.
+      guard let split else {
+        asserts = true
+        break
+      }
+      actual = lhs
+      expected = rhs
+      actualEnd = tokens[split - 1].end
+      replace = actualEnd..<wholeEnd
+    case .binary(let op, _, _, _) where ["||", "&&", "!=", "<", ">", "<=", ">="].contains(op):
+      asserts = true
+    case .not:
+      asserts = true
+    default:
+      break
     }
     var lineStart = keyword.start
     while lineStart > 0 && src[lineStart - 1] != 10 { lineStart -= 1 }
@@ -279,6 +310,7 @@ final class Parser {
     return Expect(
       actual: actual,
       expected: expected,
+      asserts: asserts,
       source: String(decoding: src[actualStart..<actualEnd], as: UTF8.self),
       insertAt: actualEnd,
       replace: replace,

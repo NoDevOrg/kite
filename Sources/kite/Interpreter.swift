@@ -481,10 +481,18 @@ final class Interpreter {
   }
 
   private func check(_ x: Expect, _ env: Env) throws {
+    if x.asserts { return try assert(x, env) }
     let actual = try eval(x.actual, env)
     let column = x.indent.count + "expect ".count + x.source.count + " == ".count
     let snapshot = " == " + pretty(actual, indent: x.indent, column: column)
     guard let expectedExpr = x.expected else {
+      guard recordSnapshots else {
+        throw KiteError(
+          message: "expect \(x.source) has nothing to compare with. Its value is\n  "
+            + pretty(actual, indent: "  ", column: 2)
+            + "\nadd == and the value you expect, or run kite test --record to write this one into the file",
+          loc: x.loc)
+      }
       edits.append(Edit(range: x.insertAt..<x.insertAt, text: snapshot))
       return
     }
@@ -496,6 +504,27 @@ final class Interpreter {
     }
     throw KiteError(
       message: "expect \(x.source) failed\n" + diff(expected: expected, actual: actual), loc: x.loc)
+  }
+
+  /// A comparison names both sides when it fails. Each side is evaluated once.
+  private func assert(_ x: Expect, _ env: Env) throws {
+    var sides = ""
+    let result: Value
+    if case .binary(let op, let lhs, let rhs, let loc) = x.actual, op != "&&", op != "||" {
+      let scope = Env(parent: env)
+      let left = try eval(lhs, env)
+      let right = try eval(rhs, env)
+      scope.define(" left", left, mutable: false)
+      scope.define(" right", right, mutable: false)
+      result = try eval(.binary(op, .name(" left", loc), .name(" right", loc), loc), scope)
+      sides = "\n  left:  \(render(left))\n  right: \(render(right))"
+    } else {
+      result = try eval(x.actual, env)
+    }
+    guard case .bool(let passed) = result else {
+      throw KiteError(message: "expect \(x.source) needs a Bool, got \(render(result))", loc: x.loc)
+    }
+    if !passed { throw KiteError(message: "expect \(x.source) failed: it is false" + sides, loc: x.loc) }
   }
 
   // MARK: Expressions
