@@ -228,6 +228,13 @@ The interpreter was 1.7 to 4 times as slow as Swift's before this change, so not
 
 **What the checks don't cover.** A full disk is stood in for by a limit on the size of files. Nobody pulled the plug after a `rename`. Access lists, hard links and files of another owner are untested. `watch` runs on the local file systems of the machines, not on a network one. The width at which a value with characters of several code points wraps differs from Swift's, as allowed, and isn't compared.
 
+## Code review
+
+gpt-6.2-sol reviewed the change in two rounds with `sol-loop`, and approved it in the second.
+
+- The memory count left out the lists that hold the apps, so a test that started apps without end never reached its budget. Fixed, with a test.
+- In `watchcheck.py`, the long run could end just before the file is saved, and then a `watch` that misses changes during a run could pass. Not changed. The save has most of a second to land in, the gap is milliseconds, and the script failed on the Swift build before its fix.
+
 ## Found and not fixed
 
 - A String with a carriage return and a newline in it is recorded as those two raw characters, in both builds. A literal can't span lines, so the file no longer parses. Kite has no escape for a carriage return, so this needs a change to the language.
