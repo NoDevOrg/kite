@@ -82,9 +82,11 @@ The driver `compiler/main.c` prints both kinds of result to stdout and exits wit
 
 ## Conventions for the rest of the compiler
 
+`tools/namecheck.py` checks items 2 to 4, and `bootstrap-check.sh` runs `kite check` on each prefix of the parts for item 1.
+
 1. **Files.** Sources are in `compiler/`, one file per part: `lexer.kite`, `parser.kite`, `checker.kite`, `emitter.kite`. A build concatenates them in that order. A part uses only names from itself and the parts before it, so every prefix of the list is a program too.
-2. **Enum cases.** Case names are global and no variable, parameter or function may use one. A bare name in a pattern turns into a case as soon as some part declares a case with that name. Every case in `compiler/` has a prefix, and the prefixes belong to one part each: `tok_` for the lexer, `ex_`, `st_` and `pat_` for the parser, `ck_` for the checker and `em_` for the emitter.
-3. **Functions.** Each part prefixes its functions: `lex_`, `parse_`, `check_` and `emit_`. The exceptions are the entry points `lex`, `parse`, `check` and `emit`, the dumps `dump_tokens`, `dump_tree` and `dump_diagnostics`, and the shared `source_error_line`.
+2. **Enum cases.** Case names are global and no variable, parameter or function may use one. A bare name in a pattern turns into a case as soon as some part declares a case with that name. Every case in `compiler/` has a prefix, and the prefixes belong to one part each: `tok_` for the lexer, `ex_`, `st_`, `pat_` and `ast_` for the parser, `ck_` for the checker and `em_` for the emitter.
+3. **Functions.** Each part prefixes its functions: `lex_`, `parse_`, `check_` and `emit_`. The exceptions are the entry points `lex`, `parse`, `check` and `emit`, the dumps `dump_tokens`, `dump_ast` and `dump_diagnostics`, and the shared `source_error_line`.
 4. **Other names.** Variables, parameters, fields, lambda parameters, loop variables and names bound in patterns never start with a case prefix. Types have no prefix. A part may not declare a type that an earlier part or the prelude has (`Result`, `Option`, `HttpError`). `kite check` on the concatenated files reports every clash.
 5. **Shared types.** `lexer.kite` declares `Token`, `TokenKind` and `SourceError { message, line, col }`. Later parts return `err(SourceError { ... })` for their errors.
 6. **Dumps.** Each part has `fn dump_...(path: String, source: String) -> Result<String, String>`, and the Swift CLI has a command that prints the same bytes. One line per item, ASCII only, with the text escape above.
@@ -93,7 +95,7 @@ The driver `compiler/main.c` prints both kinds of result to stdout and exits wit
 
 ## Where the two lexers differ
 
-A List or String holds at most 1,000,000 items, and every value the Kite lexer makes has to fit. It traps on a source over 1,000,000 bytes, on a dump longer than that, and on a string token that grows past it when invalid bytes become U+FFFD. The Swift lexer has no such limit. The driver reports the trap and exits with 3.
+A List or String holds a limited number of items, and every value the Kite lexer makes has to fit. The [parser's change](2026-12-19-kite-parser-design.md) raised the driver's limit from 1,000,000 to 20,000,000. The lexer traps on a source over that many bytes, on a dump longer than that, and on a string token that grows past it when invalid bytes become U+FFFD. The Swift lexer has no such limit. The driver reports the trap and exits with 3.
 
 The driver reads anything that `fopen` can read. Swift reads regular files only, so it refuses a device like `/dev/null`.
 

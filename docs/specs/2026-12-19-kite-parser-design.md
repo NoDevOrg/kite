@@ -10,7 +10,7 @@ The aim is a Kite that builds with only a C compiler. The [lexer](2026-12-19-kit
 - `AST.swift` has the tree. `Checker.swift`, `Interpreter.swift`, `ProgramCompiler.swift` and the typed compiler read it.
 - `compiler/lexer.kite` has `lex`, `Token` and `SourceError`.
 - `compiler/main.c` calls one fixed function, `dump_tokens`.
-- `runtime/kite.c` stops any value over 1,000,000 items. A dump of the joined sources is longer than that.
+- `runtime/kite.c` stops a value that grows over 1,000,000 items. The output for the finished compiler will be longer than that.
 
 ## Decisions
 
@@ -26,8 +26,9 @@ The aim is a Kite that builds with only a C compiler. The [lexer](2026-12-19-kit
 10. **The script joins the files (my call).** `bootstrap-check.sh` concatenates the files in `parts` into its temporary directory. There is no committed copy to get out of date.
 11. **`k_set_max_items(int64_t)` in the runtime (coordinator for the API, my call for the shape).** A host calls it before it calls Kite code. The default stays 1,000,000, and so does the limit of a program's own tests.
 12. **The driver sets 20,000,000 items (my call).** The reasons are under "The item limit".
-13. **`tools/namecheck.py` reads the names from `kite dump-ast` (my call).** It needs no second parser for Kite.
-14. **`ast_` is one more case prefix for the parser (my call).** The dump's stack holds expressions, statements, patterns and lines, and needs an enum for that. The entry point for the dump is `dump_ast`. The lexer's design called it `dump_tree`, and is corrected.
+13. **The interpreter keeps its default budgets (my call).** The joined sources take about 6 of the 10 million steps, so the checks need no raised ones.
+14. **`tools/namecheck.py` reads the names from `kite dump-ast` (my call).** It needs no second parser for Kite.
+15. **`ast_` is one more case prefix for the parser (my call).** The dump's stack holds expressions, statements, patterns and lines, and needs an enum for that. The entry point for the dump is `dump_ast`. The lexer's design called it `dump_tree`, and is corrected.
 
 ## The dump
 
@@ -53,7 +54,9 @@ An item's children follow it, one deeper. The place is there when the Swift type
 5 ex_int 1
 ```
 
-The `text` fields below use the escape of the token dump: printable ASCII as it is, and a backslash or any other byte as `\x` and two hex digits. So a line never breaks inside a text, and a text that can hold a space is always the last field of its line. A name is an identifier, which needs no escape.
+Every line ends with a newline, the last one too. A `B` is `true` or `false`. `insert` and the two ends of `replace` are byte offsets, and the second end is just past the range.
+
+The `text` fields below use the escape of the token dump: printable ASCII as it is, and a backslash or any other byte as `\x` and two hex digits. So a line never breaks inside a text, and a text that can hold a space is always the last field of its line. One space comes before it, also when it is empty. A name is an identifier, or a number in `t.0`, and needs no escape.
 
 | Line | Children, in order |
 |---|---|
@@ -100,11 +103,12 @@ The children's number and kinds tell the optional ones apart, so the dump has on
 
 How the checker and the emitter are expected to use them:
 
-- `parse(source: String) -> Result<Program, SourceError>` is the entry point. Parse the prelude and the user's file, and join the four lists of the two programs. Nothing needs the source or the tokens again. An `expect` carries the text, offsets and indentation it needs.
+- `parse(source: String) -> Result<Program, SourceError>` is the entry point. Parse the prelude and the user's file. The checker reads the four lists of both joined. The emitter also needs the user's `Program` by itself, because the runtime has the prelude's cases. Nothing needs the source or the tokens again. An `expect` carries the text, offsets and indentation it needs.
 - Walk with one function per enum, for example `check_expr(c, scope, expr)` with a `match` over every `ex_` case. `kite check` names any case that such a `match` misses.
 - Return what a function learned, since Kite has no shared mutable state. A list of diagnostics can be passed in and returned, and appending to it stays cheap while nothing else holds it.
 - A walk calls itself once or twice for each level of the tree. A chain like `a + b + c` is a tree as deep as the chain is long, and the parser accepts longer chains than such a walk can follow in 100,000 calls. A part that has to accept them loops down the left side of `ex_binary`, or keeps its own stack as `parse_dump` does.
 - Names bound in patterns must not start with a case prefix. `pat_bnd(name)` is an unknown case, which `kite check` reports, but a bare `pat_wildcrd` is a new name that matches everything. `namecheck.py` reports it.
+- `parse_dump_item` lists the parts of any node in order, as `AstItem`s. A pass that looks for one kind of node, such as the emitter's search for names that lambdas read, can use it, but it also builds the text of each line.
 
 ## Errors
 
@@ -112,14 +116,14 @@ The parser stops at the first error, and all lexing errors come before any parsi
 
 | # | Message | Place | When |
 |---|---|---|---|
-| 1 | `expected 'T' but found D` | the token found | a fixed token is missing. The parser asks for one in 30 places |
+| 1 | `expected 'T' but found D` | the token found | a fixed token is missing. 26 places can raise it. Eight more ask for a token that the code before them has just seen |
 | 2 | `expected a name but found D` | the token found | a field, case, function, parameter, lambda parameter, variable or pattern name is missing or is a keyword |
 | 3 | `expected a type name but found D` | the token found | a declaration, a type parameter or an annotation has none |
 | 4 | `expected 'type', 'enum', 'fn' or 'test' but found D` | the token found | something else is at the top level |
 | 5 | `expected the test's name as a string` | the token found | `test` without a string |
 | 6 | `expected '}' but found end of file` | the end | a block doesn't end |
 | 7 | `a while loop needs a cap on its iterations: while condition, max 1000 { ... }` | the token after the condition, or after the comma | `, max` is missing |
-| 8 | `kite has no 'OP'; write TARGET = TARGET OP value` | the operator | `+=`, `-=` or `*=` after an expression statement. `TARGET` is its source, which can hold newlines |
+| 8 | `kite has no 'OP='; write TARGET = TARGET OP value` | the operator | `+=`, `-=` or `*=` after an expression statement. `TARGET` is its source, which can hold newlines |
 | 9 | `fields can't be assigned; build a new record with NAME = NAME.with(FIELD: value)` | the `=` | the target is a field, or an index of one. `NAME` is `x` unless the record is a plain name |
 | 10 | `only a var, or an index of one like xs[i], can be assigned` | the `=` | any other target |
 | 11 | `expected a field or method name after '.'` | the token after the dot | it is not an identifier or a number |
@@ -131,17 +135,37 @@ The parser stops at the first error, and all lexing errors come before any parsi
 ## Bugs in the Swift parser
 
 1. **A number in a pattern that doesn't fit in 64 bits became 0.** `match n { 99999999999999999999 -> 1, _ -> 2 }` gave 1 for `n = 0`. It is now error 12, as in an expression. The smallest Int can't be written as a pattern, as it can't be written as an expression, because its digits alone don't fit.
-2. **An `expect a == b` split at the wrong `==` when `b` was an `if`, a `match` or a lambda with its own `==` outside any bracket.** `expect f(5) == if x == 1 { 3 } else { 4 }` reported its source as `f(5) == if x`, and `kite test --record` replaced everything after `x`, which lost the user's code. The parser now splits at the operator it parsed.
+2. **An `expect a == b` split at the wrong `==` when `b` was an `if`, a `match` or a lambda with its own `==` outside any bracket.** `expect f(5) == if x == 1 { 3 } else { 4 }` reported its source as `f(5) == if x`, and `kite test --record` replaced everything after `x`, which lost the user's code. The parser now splits at the operator it parsed, when that is outside any bracket. `expect (a == b)` still asserts a Bool.
 
 ## The item limit
 
-`k_set_max_items(n)` sets how many items one value can hold from then on. It ignores a limit below 0 or over 1,000,000,000. A host calls it between calls, not during one. The message of the trap names the limit in force.
+`k_set_max_items(n)` sets how many items one value can hold from then on. It ignores a limit below 0 or over 1,000,000,000. A host calls it between calls, not during one. The message of the trap names the limit in force. The limit applies where the runtime checked it before: `range`, joining Strings and Lists, `append`, `set`, `add`, `join`, `bytes` and `decode_utf8`. It isn't a limit on memory, and the arguments of a call from C aren't checked.
 
-The driver sets 20,000,000. The longest value is the output. The C for a file is about 7 times as long as its source, the token dump 9 times, and the tree dump is longer. The measured sizes are under "Checked". A compiler of 300 KB of Kite, about three times what is expected, stays under the limit in every dump. A list of 20,000,000 items takes 320 MB, so a runaway loop still stops before it fills a normal machine.
+The driver sets 20,000,000. The longest value is the output, and the token dump is the longest output. It is 6.6 times as long as the joined sources, and 9 times as long as `examples/algorithms.kite`. The C is 4.8 and 7 times as long, and the tree dump 3.1 and 4.2 times. The two parts are 54 KB now. A finished compiler of 200 KB would give a token dump of up to 1.8 MB, over the old limit and a tenth of the new one. A list of 20,000,000 items takes 320 MB, so one runaway loop stops before it fills a normal machine.
 
 ## Deep nesting
 
-The Swift CLI parses on a 1 GB stack and has no check, so it crashes when the stack ends. Compiled Kite traps at 100,000 calls, with a message and status 3. They can't agree on every input without a limit in the Swift parser, which this change doesn't add. Where each one stops is measured under "Checked". The script pins three things: both give the same dump for nesting well inside the limit, the compiled parser traps with `recursion is deeper than 100000 calls` well past it, and the Swift parser still parses that input. The Swift crash is measured by hand only, because where it happens depends on the build.
+The Swift CLI parses on a 1 GB stack and has no check, so it crashes when the stack ends. Compiled Kite traps at 100,000 calls, with a message and status 3. They can't agree on every input without a limit in the Swift parser, which this change doesn't add.
+
+| Nested | Deepest the compiled parser reads | Deepest the Swift parser reads |
+|---|---|---|
+| parentheses, tuples, lists | 16,600 | 603,000 |
+| records, `match` | 16,600 | 515,000 |
+| blocks | 12,400 | 431,000 |
+| `if`, `if let` | 11,000 | 406,000 |
+| lambdas | 19,900 | 603,000 |
+| arguments | 19,900 | 728,000 |
+| indexes | 24,900 | 859,000 |
+| `for`, `while` | 49,900 | 1,520,000 |
+| `else if`, case patterns, type arguments | 49,900 | over 2,000,000 |
+| tuple patterns | 99,900 | over 2,000,000 |
+| tuple types | 49,900 | over 60,000, where it was stopped |
+
+Chains of operators, `-`, `!`, `.b`, `()`, `[0]` and `?` don't nest calls in either parser. The compiled one read 300,000 of each and the Swift one 1,500,000.
+
+The script pins four things for each construct. Both give the same dump 10,000 deep. 110,000 deep, the compiled parser traps with `recursion is deeper than 100000 calls` and status 3, and the Swift parser still parses. Both give the same dump for chains of 100,000. A tuple type copies its source once for each type around it, in both parsers, so those use 2,000 and 55,000. The Swift crash is measured by hand only, because where it happens depends on the build.
+
+In the interpreter, the Kite parser reads 12,000 nested parentheses. 16,000 run out of steps.
 
 ## Known traps
 
@@ -149,7 +173,6 @@ The Swift CLI parses on a 1 GB stack and has no check, so it crashes when the st
 - A keyword can be a label, a field after a dot and a payload label, but not a variable or a declared field.
 - `(let) -> x` is read as a lambda, because the lookahead takes any identifier, and then fails on the name.
 - The target in message 8 and a tuple type are source slices. They can hold newlines, comments and bytes that aren't UTF-8.
-- The output of the joined sources is over the interpreter's limit too, so the interpreter runs get larger budgets, and the summary line names them.
 
 ## Checks
 
@@ -157,14 +180,58 @@ The Swift CLI parses on a 1 GB stack and has no check, so it crashes when the st
 
 - **Files.** Every `.kite` file that git tracks, and the joined compiler.
 - **A pinned dump.** A source with every kind of node, and its dump written out, so that two dumps that both lack a field don't pass.
-- **Errors.** At least one source for every place in `Parser.swift` that can fail, with the place and the message written out. The tool counts those places in `Parser.swift` and fails when the number changes.
+- **Errors.** At least one source for every place in `Parser.swift` that can fail, with the position and the message written out. The tool finds those places in `Parser.swift` by function and call, and fails when one has no source. It names the eight that can't fail.
 - **Edges.** The syntax rules of `REFERENCE.md`, listed in the plan.
 - **Random edits of tokens.** Delete, duplicate, swap, replace, splice from another file, and change the space between two tokens. The line says how many parsed and how many reached each message, and the group fails if one was never reached.
-- **Nesting.** The three things above for parentheses, blocks, `if`, lambdas, patterns and types, and long chains of operators, prefixes, calls and `else if`.
-- **The interpreter.** `dump_ast` on every tracked file and every error source that is valid UTF-8.
-- **Sanitizers.** Files, errors, edges and random edits, with leak detection on Linux.
-- **The driver.** Its commands, wrong usage, and a value over its limit, which traps with status 3.
+- **Nesting.** What "Deep nesting" says.
+- **The interpreter.** `dump_ast` on every tracked file, the joined compiler and every error source that is valid UTF-8.
+- **Sanitizers.** Files, errors, edges and random edits, with leak detection on Linux. The address sanitizer can't follow a `longjmp` out of 100,000 calls, so nesting runs without it.
+- **The driver.** Its commands, wrong usage, a dump of 19 MB, and one over its limit, which traps with status 3.
 - **Names.** `tools/namecheck.py`, and `kite check` on every prefix of the parts.
+
+## Checked
+
+Run on 2026-12-19 on Linux (aarch64, 20 cores) with Swift 6.4.1 and its clang 21. CI runs the same scripts on macOS and on Linux x86-64.
+
+| Check | Result | What it doesn't cover |
+|---|---|---|
+| Files | 28 files and the joined compiler give the same dump, 54,027 lines, also with the sanitizers | Files with errors |
+| Errors | 213 sources print the error written in `parsecheck.py`, from all 53 places that can fail | Sources with more than one error. Both parsers stop at the first |
+| The labels of those places, by hand | a copy of the Swift parser that reports its line raised each of the 213 errors at the place its label names | |
+| Edges | 32 inputs and 2,430 pairs of expressions, 1,827 of which parse, give the same result, also with the sanitizers | |
+| Nesting | 18 constructs and 8 chains behave as above | The sanitizers, and where exactly each parser stops |
+| Limits | a dump of 19,200,145 bytes is the same, and one over 20,000,000 traps | |
+| Interpreter | 28 files, the joined compiler and 212 errors give the Swift dump under the default budgets | Sources that aren't valid UTF-8 |
+| The parser's own tests | 12 pass in both | |
+| Random edits of tokens, seed 1 in the script, and seed 2 with the sanitizers | 3,000 and 2,000 agree | |
+| Random edits, seed 11, by hand | 200,000 agree, and 25,136 of them parsed | Everything after the first error of an edit |
+| Random edits, seed 12, with the sanitizers, by hand | 30,000 agree, and 3,763 parsed | The same |
+| Calls from C | 51 behave as written in `calls.c`, eight of them about the item limit | |
+
+The 174,864 edits of seed 11 that didn't parse reached every message: 68,202 a missing symbol, 34,540 a missing expression, 19,938 a missing name, 13,689 no declaration, 9,718 a missing type name, 7,423 a test without a name, 6,699 a missing field name, 2,804 a missing pattern, 2,155 a bare type, 2,109 an open block, 2,021 an assigned field, 1,868 a `while` without a cap, 1,349 a large number, 1,191 a bad target and 1,158 `+=`.
+
+`bootstrap-check.sh` takes 30 seconds on this machine, and took 9 before. The compiled parser dumps the joined sources in 25 ms, and `kite dump-ast` in 23 ms.
+
+Each of these was changed once in a copy of the repository. `bootstrap-check.sh` exited 1 every time, and 0 on an unchanged copy. The script stops at the first failure, so it also ran with every step reporting. Each changed program compiled, except the one that declares a type twice.
+
+| Change | What failed |
+|---|---|
+| `+ -` and `* / %` trade their levels | the parser's own tests, files, edges, random edits, the interpreter |
+| `(` on the next line starts a call | the same |
+| `-` at the start of a line starts a statement | its own tests, edges, random edits. The tracked files and the interpreter's sources didn't find it |
+| `insert_at` is one too large | its own tests, files, edges, limits, random edits, the interpreter |
+| The place of an index is the token after the `[` | its own tests, files, edges, nesting, random edits, the interpreter |
+| `expected pattern` instead of `expected a pattern` | its own tests, errors, random edits, the interpreter |
+| The Kite dump leaves out a lambda's parameters | its own tests, files, edges, nesting, random edits, the interpreter |
+| A function in `parser.kite` without `parse_` | the names |
+| A case in `parser.kite` that starts with `tok_` | the names |
+| A variable that starts with `st_` | the names |
+| `parser.kite` declares `SourceError` too | the names, and `kite check` on the joined parts |
+| `lexer.kite` calls a function of `parser.kite` | `kite check` on the parts up to the lexer |
+| The driver doesn't raise the limit | the lexer's edges and limits, nesting, the parser's limits |
+| The script expects 29 files | the file counts |
+| The dump's loop has a cap six times smaller | nesting |
+| `Parser.swift` has one more place that can fail | errors |
 
 ## Not in this change
 

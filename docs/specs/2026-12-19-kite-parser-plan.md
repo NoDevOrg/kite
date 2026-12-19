@@ -17,6 +17,25 @@ Goal: the compiled `compiler/parser.kite` prints the same bytes and exits with t
 
 Every field of `AST.swift` in the dump, the order in which errors are found, the split of an `expect`, caps that could be too small, and checks that can't fail.
 
+## Changes from review
+
+A different model, gpt-6.3-astra, reviewed the spec and plan against the source. This section wins over the tasks below.
+
+Accepted:
+
+- Eight of the 34 calls of `expect("T")` can't fail, because the code before each has looked at the same token. `parsecheck.py` names them, and requires a source for every other place. Some calls of `ident()` can fail only on a keyword, so each place gets the kinds of token that can reach it.
+- The split of an `expect` has to be the operator that was parsed and also be outside any bracket, so that `expect (a == b)` stays an assertion. `expect-check.sh` pins an `if`, a `match` and a chain, and the edges have lambdas and parentheses.
+- Chains don't nest calls, so they are a separate group that never traps.
+- The design says which operations check the item limit, and promises nothing about memory. The calls from C also cover a limit of 0 and `range`.
+- `in_interpreter` removes the tests from each part before it joins them. The tests of the lexer stand in the middle of the joined file.
+- Only a pattern may have a name that starts with a case prefix, and only if it is a declared case.
+- A `;` is one of the edge inputs. `REFERENCE.md` said that newlines separate statements, which was never required.
+- The design states the newline, the spelling of a Bool and the ends of a range in the dump.
+
+Declined: nothing.
+
+Two things in the tasks changed for another reason. The interpreter needed no larger budgets. Tasks 4 and 5 became one commit, because the driver's new commands change the calls in both tools.
+
 ## Tasks
 
 Each ends in a commit. Tests come with the code they test.
