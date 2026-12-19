@@ -267,7 +267,7 @@ GROWTH = {
 
 # App cores. `CORE` has an update for each way to fail, and for what one can do to another app.
 CORE = """type S { n: Int, xs: List<Int> }
-enum A { add(Int), index(Int), over, div, cap, deep, big, arm(Int), bad, spin(Int), ask(String), ask_bad, quiet, to(S, A), last(S, A), then_bad(S, A), start_bad, check(Int), answer(S, Int), later(Int) }
+enum A { add(Int), index(Int), over, div, cap, deep, big, arm(Int), bad, spin(Int), ask(String), ask_bad, quiet, to(S, A), last(S, A), then_bad(S, A), start_bad, check(Int), answer(S, Int), later(Int), asked }
 fn down(n: Int) -> Int { down(n + 1) }
 fn update(s: S, a: A) -> Next<S, A> {
   match a {
@@ -290,7 +290,7 @@ fn update(s: S, a: A) -> Next<S, A> {
     start_bad -> { let b = start(s) b.send(ask("/n")) 1 / 0 }
     check(n) -> { expect s.n < n s }
     answer(app, n) -> { app.expect_effect(http.get("/a")) app.respond(n) 1 / 0 }
-    later(f) -> s.then(http.get("/l", on: f))
+    later(f) -> s.then(http.get("/l", on: f)), asked -> { let next = s.then(http.get("/z")) let other = s.with(n: 9) 1 / 0 }
   }
 }
 """
@@ -321,6 +321,8 @@ ROLLBACKS = [
     # The state, the queue and what is checked stay. A failed update adds nothing but its failure.
     ('a.send(ask("/a")) a.expect_effect(http.get("/a")) a.send(ask("/b")) a.send(ask_bad) a.send(div) a.respond(4)'
      ' a.expect_effect(http.get("/b")) a.respond(5) a.expect_failure("not 5") a.expect_failure("zero") expect a.state.n == 10', []),
+    # Neither does one that had its effects and its next state ready.
+    ('a.send(asked) a.expect_failure("zero") expect a.state.n == 1', []),
     # Failures are checked in order, and those of one app don't show in the other.
     ('a.send(div) a.send(index(3)) b.send(over) a.expect_failure("zero") a.expect_failure("index 3") b.expect_failure("overflow")', []),
     ('a.send(div) a.send(index(3)) a.expect_failure("index")', ["30:48 the next failed update doesn't mention \"index\"\n+ actual   update(div) " + FAILED + "division by zero"]),
