@@ -34,7 +34,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - run: apt-get update && apt-get install -y --no-install-recommends curl ca-certificates xz-utils
+      - run: apt-get update && apt-get install -y --no-install-recommends curl ca-certificates xz-utils python3
       - uses: jdx/mise-action@v2
       - run: swift --version
       - run: ./check.sh

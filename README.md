@@ -57,7 +57,7 @@ To put `kite` on your PATH, run the install script. It builds the release CLI an
 PREFIX=/usr/local ./install.sh
 ```
 
-`./check.sh` runs everything CI runs. It also needs Clang, which comes with the Swift toolchain, and [mise](https://mise.jdx.dev). `mise install` fetches the versions of jq, Node and Zig pinned in [mise.toml](mise.toml), and the check scripts put them on their own PATH. Zig links the WebAssembly modules. The binding checks fetch TypeScript 6.0.3 with `npm exec` on the first run.
+`./check.sh` runs everything CI runs. It also needs Python 3, Clang, which comes with the Swift toolchain, and [mise](https://mise.jdx.dev). `mise install` fetches the versions of jq, Node and Zig pinned in [mise.toml](mise.toml), and the check scripts put them on their own PATH. Zig links the WebAssembly modules. The binding checks fetch TypeScript 6.0.3 with `npm exec` on the first run.
 
 ```sh
 mise install
