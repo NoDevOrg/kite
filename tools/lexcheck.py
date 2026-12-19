@@ -343,21 +343,30 @@ def is_utf8(data):
 
 
 def in_interpreter(parts, command, sources):
-    """Runs the command's Kite function with `kite test` on each of `sources`, which are valid UTF-8,
-    and requires the bytes that the command prints. `parts` are the files of the compiler, whose own
-    tests are left out."""
+    """Runs the command's Kite function on each of `sources`, which are valid UTF-8, and requires the
+    bytes that the command prints."""
+    cases = []
+    with tempfile.TemporaryDirectory() as scratch:
+        path = os.path.join(scratch, "case.kite")
+        for data in sources:
+            with open(path, "wb") as file:
+                file.write(data)
+            out, _, status = reference(path, command)
+            cases.append((command.replace("-", "_"), [path.encode(), data], status, out))
+    calls_in_interpreter(parts, cases)
+
+
+def calls_in_interpreter(parts, cases):
+    """Runs (function, arguments, status, result) cases with `kite test`. `parts` are the files of the
+    compiler, whose own tests are left out."""
     program = b""
     for part in parts:
         with open(part, "rb") as file:
             program += file.read().split(b'\ntest "')[0] + b"\n"
+    for i, (function, arguments, status, out) in enumerate(cases):
+        call = function.encode() + b"(" + b", ".join(map(literal, arguments)) + b")"
+        program += b'\ntest "%d" { expect %s == %s(%s) }' % (i, call, b"err" if status else b"ok", literal(out))
     with tempfile.TemporaryDirectory() as scratch:
-        path = os.path.join(scratch, "case.kite")
-        for i, data in enumerate(sources):
-            with open(path, "wb") as file:
-                file.write(data)
-            out, _, status = reference(path, command)
-            call = command.replace("-", "_").encode() + b"(" + literal(path.encode()) + b", " + literal(data) + b")"
-            program += b'\ntest "%d" { expect %s == %s(%s) }' % (i, call, b"err" if status else b"ok", literal(out))
         path = os.path.join(scratch, "all.kite")
         with open(path, "wb") as file:
             file.write(program + b"\n")
@@ -368,8 +377,8 @@ def in_interpreter(parts, command, sources):
         sys.exit(f"kite test didn't print a report\n{out[:2000]!r}\n{err[:2000]!r}")
     for failure in report["failures"][:3]:
         print(f"case {failure['test']}: {failure['message'][:1000]}")
-    if status != 0 or report["failed"] or report["passed"] != len(sources) or report["snapshots_written"]:
-        sys.exit(f"{report['failed']} of {len(sources)} sources differ in the interpreter")
+    if status != 0 or report["failed"] or report["passed"] != len(cases) or report["snapshots_written"]:
+        sys.exit(f"{report['failed']} of {len(cases)} sources differ in the interpreter")
 
 
 def interpreter(source, wanted):

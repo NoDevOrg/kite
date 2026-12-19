@@ -107,8 +107,6 @@ group() {
   line=$(python3 "$root/tools/$tool.py" "$@") || { echo "$line" >&2; fail "$tool.py ${*:2} fails"; }
   echo "bootstrap-check: $label, $line"
 }
-ties=$(python3 "$root/tools/diagcheck.py" ties) || fail "diagcheck.py ties fails"
-echo "bootstrap-check: checker, $ties"
 group lexcheck "lexer" ./driver files "$files"
 group lexcheck "lexer" ./driver errors
 group lexcheck "lexer" ./driver edges
@@ -126,8 +124,23 @@ group parsecheck "parser with sanitizers" ./driver.sanitized files "$files" comp
 group parsecheck "parser with sanitizers" ./driver.sanitized errors
 group parsecheck "parser with sanitizers" ./driver.sanitized edges
 group parsecheck "parser with sanitizers" ./driver.sanitized random 2000 2
+group diagcheck "checker" ./driver ties
+group diagcheck "checker" ./driver files "$files" compiler.kite
+group diagcheck "checker" ./driver errors
+group diagcheck "checker" ./driver json
+group diagcheck "checker" ./driver matches 5000 1
+group diagcheck "checker" ./driver nesting
+group diagcheck "checker" ./driver limits
+group diagcheck "checker" ./driver random 2000 1
+group diagcheck "checker" ./driver tokens 3000 1
+group diagcheck "checker with sanitizers" ./driver.sanitized files "$files" compiler.kite
+group diagcheck "checker with sanitizers" ./driver.sanitized errors
+group diagcheck "checker with sanitizers" ./driver.sanitized json
+group diagcheck "checker with sanitizers" ./driver.sanitized matches 2000 2
+group diagcheck "checker with sanitizers" ./driver.sanitized random 500 2
 start group lexcheck "lexer" "$root/compiler/lexer.kite" interpreter "$files"
 start group parsecheck "parser" "$root/compiler/lexer.kite" interpreter "$root/compiler/parser.kite" "$files"
+start group diagcheck "checker" "$root/compiler/lexer.kite" interpreter "$root/compiler/parser.kite" "$root/compiler/checker.kite" "$files"
 join
 usage() {
   local status=0
