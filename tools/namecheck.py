@@ -17,7 +17,7 @@ from lexcheck import reference
 PARTS = {
     "lexer": (("tok_",), "lex_", {"lex", "dump_tokens", "source_error_line"}),
     "parser": (("ex_", "st_", "pat_", "ast_"), "parse_", {"parse", "dump_ast"}),
-    "checker": (("ck_",), "check_", {"check", "dump_diagnostics"}),
+    "checker": (("ck_",), "check_", {"check", "dump_diagnostics", "dump_diagnostics_json"}),
     "emitter": (("em_",), "emit_", {"emit"}),
 }
 CASE_PREFIXES = tuple(prefix for cases, _, _ in PARTS.values() for prefix in cases)

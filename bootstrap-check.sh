@@ -11,7 +11,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cp fixtures/calls.kite fixtures/calls.c "$work"
 # Each part uses only itself and the parts before it, so the files make one program in this order.
-parts=(lexer parser)
+parts=(lexer parser checker)
 sources=()
 for part in "${parts[@]}"; do
   sources+=("$root/compiler/$part.kite")
@@ -87,7 +87,7 @@ called 35 env ASAN_OPTIONS=detect_leaks=0 ./calls.sanitized --traps
 echo "bootstrap-check: 51 calls from C return, fail or trap as they should, also with the sanitizers"
 
 # The compiler's own tests, in the interpreter and compiled.
-tests=23
+tests=34
 untimed() { grep -v '^  "milliseconds" : ' "$1"; }
 "$kite" test compiler.kite --json > interpreted.json || { cat interpreted.json >&2; fail "a test fails in the interpreter"; }
 ./tests --json > compiled.json || { cat compiled.json >&2; fail "a test fails when compiled"; }
@@ -98,7 +98,7 @@ echo "bootstrap-check: $tests tests in compiler/ pass in the interpreter and com
 
 # The compiled parts against the Swift ones. The number of .kite files that git tracks keeps an empty
 # list from passing. Change it when you add or remove a file.
-files=28
+files=29
 export ASAN_OPTIONS="detect_leaks=$leaks"
 # group <tool> <label> <arguments>: runs one group and prints its line.
 group() {
@@ -143,6 +143,13 @@ for command in dump-tokens dump-ast; do
     usage "$driver" "$command" compiler.kite compiler.kite
   done
 done
-usage ./driver
-usage ./driver compiler.kite
-usage ./driver dump compiler.kite
+usage "$kite" check
+for driver in ./driver ./driver.sanitized; do
+  usage "$driver"
+  usage "$driver" compiler.kite
+  usage "$driver" dump compiler.kite
+  usage "$driver" check
+  usage "$driver" check compiler.kite --quiet
+  usage "$driver" check compiler.kite --json --json
+  usage "$driver" dump-ast compiler.kite --json
+done
