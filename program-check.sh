@@ -150,9 +150,15 @@ for name in "${clean[@]}"; do start sanitized "$name" "$leaks"; done
 # A trap leaves what its test or its update held, and a lambda that reaches itself is never freed.
 leaky=(failures app-failures cycles rollback effects language-without-runaway "${small[@]}")
 for name in "${leaky[@]}"; do start sanitized "$name" 0; done
+# Random functions and a random app core, also under the sanitizers. The seed is fixed.
+random() {
+  python3 "$root/tools/randomcheck.py" random.kite 80 1 > random.txt || { cat random.txt; fail "a random program differs"; }
+}
+start random
 join
 echo "program-check: the sanitizers found nothing in ${clean[*]} (leaks=$leaks)"
 echo "program-check: the sanitizers found nothing in ${leaky[*]} (leaks=0)"
+echo "program-check: randomcheck.py, $(cat random.txt)"
 
 # refuses <place> <message> <source>: emit-program fails with the message and prints no C.
 refuses() {
