@@ -26867,7 +26867,7 @@ ret: __attribute__((unused));
 
 V kf_run_method_cost(V *a, V *c) {
   (void)a, (void)c;
-  V t[14] = {{0}}, r;
+  V t[16] = {{0}}, r;
   k_take(t, a, 4);
   t[4] = k_dup(t[0]);
   if (k_is_variant(t[4], &kc_val_list)) {
@@ -26927,63 +26927,74 @@ V kf_run_method_cost(V *a, V *c) {
       k_leave(&t[6], 1);
     } else if (k_is_string(t[6], &ks_397)) {
       t[7] = k_dup(t[2]);
-      k_member(&t[7], &kn_first, 5136, 30);
-      k_call(&t[7], 0, 5136, 36);
+      k_field(&t[7], &kn_count, 5135, 30);
+      t[8] = k_int(INT64_C(1));
+      k_binary(&t[7], K_EQ, 5135, 37);
+      if (k_if(t[7], 5135, 23)) {
+        t[7] = k_dup(t[2]);
+        k_member(&t[7], &kn_first, 5135, 48);
+        k_call(&t[7], 0, 5135, 54);
+      } else {
+        t[7] = k_dup(k_case(&kc_none));
+      }
       if (k_is_variant(t[7], &kc_some) && k_is_variant(k_at(t[7], 0), &kc_val_string)) {
         t[8] = k_dup(k_at(k_at(t[7], 0), 1));
         t[9] = k_dup(t[8]);
         t[10] = k_dup(t[5]);
-        k_field(&t[10], &kn_count, 5136, 85);
-        k_binary(&t[9], K_MUL, 5136, 78);
+        k_field(&t[10], &kn_count, 5137, 37);
+        k_binary(&t[9], K_MUL, 5137, 30);
+        t[10] = k_dup(t[5]);
+        k_for(t[10], 5138, 11);
+        for (int64_t n_169 = 0; k_next(t[10], n_169, &t[11]); n_169++) {
+          t[12] = k_dup(t[11]);
+          if (k_is_variant(t[12], &kc_val_string)) {
+            t[13] = k_dup(k_at(t[12], 1));
+            t[14] = k_dup(t[9]);
+            t[15] = k_dup(t[13]);
+            k_binary(&t[14], K_ADD, 5138, 84);
+            k_set(&t[9], k_move(&t[14]));
+            t[14] = k_unit();
+            k_leave(&t[12], 2);
+          } else if (true) {
+            t[13] = k_int(INT64_C(1));
+            r = k_move(&t[13]);
+            goto ret;
+            t[13] = k_unit();
+            k_leave(&t[12], 1);
+          } else {
+            k_no_arm(t[12], 5138, 31);
+          }
+          next_169: __attribute__((unused));
+          k_clear(t, 11, 16);
+        }
+        done_169: __attribute__((unused));
+        k_clear(t, 11, 16);
+        k_drop(&t[10]);
+        t[10] = k_dup(k_fn(&kv_run_build_cost));
+        t[12] = k_dup(t[9]);
+        t[13] = k_dup(t[9]);
+        t[14] = k_int(INT64_C(48));
+        k_binary(&t[13], K_DIV, 5139, 37);
+        t[14] = k_int(INT64_C(1));
+        k_binary(&t[13], K_ADD, 5139, 42);
+        t[14] = k_dup(t[3]);
+        k_call(&t[10], 3, 5139, 25);
+        k_leave(&t[9], 1);
         k_leave(&t[7], 2);
       } else if (true) {
-        t[8] = k_int(INT64_C(0));
+        t[8] = k_int(INT64_C(1));
         k_leave(&t[7], 1);
       } else {
-        k_no_arm(t[7], 5136, 20);
+        k_no_arm(t[7], 5135, 17);
       }
-      t[8] = k_dup(t[5]);
-      k_for(t[8], 5137, 9);
-      for (int64_t n_169 = 0; k_next(t[8], n_169, &t[9]); n_169++) {
-        t[10] = k_dup(t[9]);
-        if (k_is_variant(t[10], &kc_val_string)) {
-          t[11] = k_dup(k_at(t[10], 1));
-          t[12] = k_dup(t[7]);
-          t[13] = k_dup(t[11]);
-          k_binary(&t[12], K_ADD, 5137, 82);
-          k_set(&t[7], k_move(&t[12]));
-          t[12] = k_unit();
-          k_leave(&t[10], 2);
-        } else if (true) {
-          t[11] = k_unit();
-          k_leave(&t[10], 1);
-        } else {
-          k_no_arm(t[10], 5137, 29);
-        }
-        next_169: __attribute__((unused));
-        k_clear(t, 9, 14);
-      }
-      done_169: __attribute__((unused));
-      k_clear(t, 9, 14);
-      k_drop(&t[8]);
-      t[8] = k_dup(k_fn(&kv_run_build_cost));
-      t[10] = k_dup(t[7]);
-      t[11] = k_dup(t[7]);
-      t[12] = k_int(INT64_C(48));
-      k_binary(&t[11], K_DIV, 5138, 35);
-      t[12] = k_int(INT64_C(1));
-      k_binary(&t[11], K_ADD, 5138, 40);
-      t[12] = k_dup(t[3]);
-      k_call(&t[8], 3, 5138, 23);
-      k_leave(&t[7], 1);
       k_leave(&t[6], 1);
     } else if (true) {
       t[7] = k_dup(t[5]);
-      k_field(&t[7], &kn_count, 5140, 17);
+      k_field(&t[7], &kn_count, 5143, 17);
       t[8] = k_int(INT64_C(48));
-      k_binary(&t[7], K_DIV, 5140, 24);
+      k_binary(&t[7], K_DIV, 5143, 24);
       t[8] = k_int(INT64_C(3));
-      k_binary(&t[7], K_ADD, 5140, 29);
+      k_binary(&t[7], K_ADD, 5143, 29);
       k_leave(&t[6], 1);
     } else {
       k_no_arm(t[6], 5127, 27);
@@ -26995,29 +27006,29 @@ V kf_run_method_cost(V *a, V *c) {
     if (k_is_string(t[6], &ks_398)) {
       t[7] = k_dup(t[5]);
       t[8] = k_int(INT64_C(1));
-      k_binary(&t[7], K_ADD, 5143, 23);
+      k_binary(&t[7], K_ADD, 5146, 23);
       k_leave(&t[6], 1);
     } else if (k_is_string(t[6], &ks_417)) {
       t[7] = k_dup(t[5]);
       t[8] = k_dup(t[3]);
-      k_binary(&t[7], K_GT, 5144, 26);
-      if (k_if(t[7], 5144, 18)) {
+      k_binary(&t[7], K_GT, 5147, 26);
+      if (k_if(t[7], 5147, 18)) {
         t[7] = k_int(INT64_C(1));
       } else {
         t[7] = k_dup(t[5]);
         t[8] = k_int(INT64_C(1));
-        k_binary(&t[7], K_ADD, 5144, 52);
+        k_binary(&t[7], K_ADD, 5147, 52);
       }
       k_leave(&t[6], 1);
     } else if (true) {
       t[7] = k_dup(t[5]);
       t[8] = k_int(INT64_C(48));
-      k_binary(&t[7], K_DIV, 5145, 17);
+      k_binary(&t[7], K_DIV, 5148, 17);
       t[8] = k_int(INT64_C(1));
-      k_binary(&t[7], K_ADD, 5145, 22);
+      k_binary(&t[7], K_ADD, 5148, 22);
       k_leave(&t[6], 1);
     } else {
-      k_no_arm(t[6], 5142, 31);
+      k_no_arm(t[6], 5145, 31);
     }
     k_leave(&t[4], 2);
   } else if (k_is_variant(t[4], &kc_val_dict)) {
@@ -27035,71 +27046,71 @@ V kf_run_method_cost(V *a, V *c) {
       t[10] = k_dup(t[1]);
       t[11] = k_dup(t[2]);
       t[12] = k_dup(t[3]);
-      k_call(&t[7], 4, 5150, 34);
+      k_call(&t[7], 4, 5153, 34);
       t[8] = k_dup(k_str(&ks_18));
-      k_binary(&t[7], K_NE, 5150, 64);
-      if (k_if(t[7], 5150, 16)) {
+      k_binary(&t[7], K_NE, 5153, 64);
+      if (k_if(t[7], 5153, 16)) {
         t[7] = k_int(INT64_C(1));
       } else {
         t[7] = k_int(INT64_C(3));
         t[8] = k_dup(t[5]);
-        k_field(&t[8], &kn_count, 5150, 94);
-        k_binary(&t[7], K_MUL, 5150, 85);
+        k_field(&t[8], &kn_count, 5153, 94);
+        k_binary(&t[7], K_MUL, 5153, 85);
         t[8] = k_int(INT64_C(4));
-        k_binary(&t[7], K_ADD, 5150, 101);
+        k_binary(&t[7], K_ADD, 5153, 101);
       }
       k_leave(&t[6], 1);
     } else if (true) {
       t[7] = k_int(INT64_C(4));
       t[8] = k_dup(t[5]);
-      k_field(&t[8], &kn_count, 5151, 23);
-      k_binary(&t[7], K_MUL, 5151, 14);
+      k_field(&t[8], &kn_count, 5154, 23);
+      k_binary(&t[7], K_MUL, 5154, 14);
       t[8] = k_int(INT64_C(4));
-      k_binary(&t[7], K_ADD, 5151, 30);
+      k_binary(&t[7], K_ADD, 5154, 30);
       k_leave(&t[6], 1);
     } else {
-      k_no_arm(t[6], 5147, 29);
+      k_no_arm(t[6], 5150, 29);
     }
     k_leave(&t[4], 2);
   } else if (k_is_variant(t[4], &kc_val_set)) {
     t[5] = k_dup(k_at(t[4], 0));
     t[6] = k_dup(t[1]);
     t[7] = k_dup(k_str(&ks_404));
-    k_binary(&t[6], K_EQ, 5154, 15);
-    if (!k_operand(t[6], "||", 5154, 24)) {
+    k_binary(&t[6], K_EQ, 5157, 15);
+    if (!k_operand(t[6], "||", 5157, 24)) {
       t[6] = k_dup(t[1]);
       t[7] = k_dup(k_str(&ks_330));
-      k_binary(&t[6], K_EQ, 5154, 32);
-      if (k_operand(t[6], "&&", 5154, 41)) {
+      k_binary(&t[6], K_EQ, 5157, 32);
+      if (k_operand(t[6], "&&", 5157, 41)) {
         t[6] = k_dup(k_fn(&kv_run_entry_error));
         t[8] = k_dup(t[0]);
         t[9] = k_dup(t[1]);
         t[10] = k_dup(t[2]);
         t[11] = k_dup(t[3]);
-        k_call(&t[6], 4, 5154, 59);
+        k_call(&t[6], 4, 5157, 59);
         t[7] = k_dup(k_str(&ks_18));
-        k_binary(&t[6], K_NE, 5154, 89);
-        k_operand(t[6], "&&", 5154, 41);
+        k_binary(&t[6], K_NE, 5157, 89);
+        k_operand(t[6], "&&", 5157, 41);
       }
-      k_operand(t[6], "||", 5154, 24);
+      k_operand(t[6], "||", 5157, 24);
     }
-    if (k_if(t[6], 5154, 7)) {
+    if (k_if(t[6], 5157, 7)) {
       t[6] = k_int(INT64_C(1));
     } else {
       t[6] = k_int(INT64_C(3));
       t[7] = k_dup(t[5]);
-      k_field(&t[7], &kn_count, 5155, 25);
-      k_binary(&t[6], K_MUL, 5155, 16);
+      k_field(&t[7], &kn_count, 5158, 25);
+      k_binary(&t[6], K_MUL, 5158, 16);
       t[7] = k_int(INT64_C(4));
-      k_binary(&t[6], K_ADD, 5155, 32);
+      k_binary(&t[6], K_ADD, 5158, 32);
     }
     k_leave(&t[4], 2);
   } else if (k_is_variant(t[4], &kc_val_record)) {
     t[5] = k_dup(k_at(t[4], 2));
     t[6] = k_dup(t[5]);
-    k_field(&t[6], &kn_count, 5156, 38);
+    k_field(&t[6], &kn_count, 5159, 38);
     t[7] = k_int(INT64_C(2));
-    k_binary(&t[6], K_ADD, 5156, 45);
+    k_binary(&t[6], K_ADD, 5159, 45);
     k_leave(&t[4], 2);
   } else if (true) {
     t[5] = k_int(INT64_C(3));
@@ -27109,7 +27120,7 @@ V kf_run_method_cost(V *a, V *c) {
   }
   r = k_move(&t[4]);
 ret: __attribute__((unused));
-  k_clear(t, 0, 14);
+  k_clear(t, 0, 16);
   return r;
 }
 
@@ -27119,22 +27130,22 @@ V kf_run_method(V *a, V *c) {
   k_take(t, a, 6);
   t[6] = k_dup(t[1]);
   t[7] = k_dup(k_str(&ks_383));
-  k_binary(&t[6], K_EQ, 5164, 11);
-  if (k_if(t[6], 5164, 3)) {
+  k_binary(&t[6], K_EQ, 5167, 11);
+  if (k_if(t[6], 5167, 3)) {
     t[6] = k_dup(t[2]);
-    k_field(&t[6], &kn_count, 5165, 12);
+    k_field(&t[6], &kn_count, 5168, 12);
     t[7] = k_int(INT64_C(0));
-    k_binary(&t[6], K_GT, 5165, 19);
-    if (k_if(t[6], 5165, 5)) {
+    k_binary(&t[6], K_GT, 5168, 19);
+    if (k_if(t[6], 5168, 5)) {
       t[6] = k_dup(k_fn(&kv_run_fail));
       t[8] = k_dup(k_str(&ks_490));
       t[9] = k_dup(k_fn(&kv_run_render));
       t[11] = k_dup(t[2]);
       t[12] = k_int(INT64_C(0));
-      k_index(&t[11], 5165, 116);
-      k_call(&t[9], 1, 5165, 111);
-      k_binary(&t[8], K_ADD, 5165, 99);
-      k_call(&t[6], 1, 5165, 40);
+      k_index(&t[11], 5168, 116);
+      k_call(&t[9], 1, 5168, 111);
+      k_binary(&t[8], K_ADD, 5168, 99);
+      k_call(&t[6], 1, 5168, 40);
       r = k_move(&t[6]);
       goto ret;
       t[6] = k_unit();
@@ -27153,11 +27164,11 @@ V kf_run_method(V *a, V *c) {
       t[11] = k_dup(t[0]);
       k_leave(&t[10], 1);
     } else {
-      k_no_arm(t[10], 5166, 30);
+      k_no_arm(t[10], 5169, 30);
     }
     t[11] = k_dup(t[5]);
-    k_call(&t[8], 2, 5166, 29);
-    k_call(&t[6], 1, 5166, 20);
+    k_call(&t[8], 2, 5169, 29);
+    k_call(&t[6], 1, 5169, 20);
     r = k_move(&t[6]);
     goto ret;
     t[6] = k_unit();
@@ -27166,7 +27177,7 @@ V kf_run_method(V *a, V *c) {
   }
   k_drop(&t[6]);
   t[6] = k_dup(t[3]);
-  k_field(&t[6], &kn_count, 5168, 23);
+  k_field(&t[6], &kn_count, 5171, 23);
   t[7] = k_dup(t[0]);
   if (k_is_variant(t[7], &kc_val_list)) {
     t[8] = k_dup(k_at(t[7], 0));
@@ -27177,7 +27188,7 @@ V kf_run_method(V *a, V *c) {
     t[14] = k_dup(t[6]);
     t[15] = k_dup(t[4]);
     t[16] = k_dup(t[5]);
-    k_call(&t[9], 6, 5170, 42);
+    k_call(&t[9], 6, 5173, 42);
     k_leave(&t[7], 2);
   } else if (k_is_variant(t[7], &kc_val_string)) {
     t[8] = k_dup(k_at(t[7], 0));
@@ -27190,7 +27201,7 @@ V kf_run_method(V *a, V *c) {
     t[16] = k_dup(t[6]);
     t[17] = k_dup(t[4]);
     t[18] = k_dup(t[5]);
-    k_call(&t[10], 7, 5171, 51);
+    k_call(&t[10], 7, 5174, 51);
     k_leave(&t[7], 3);
   } else if (k_is_variant(t[7], &kc_val_record)) {
     t[8] = k_dup(k_at(t[7], 0));
@@ -27198,8 +27209,8 @@ V kf_run_method(V *a, V *c) {
     t[10] = k_dup(k_at(t[7], 2));
     t[11] = k_dup(t[1]);
     t[12] = k_dup(k_str(&ks_382));
-    k_binary(&t[11], K_EQ, 5172, 50);
-    if (k_if(t[11], 5172, 42)) {
+    k_binary(&t[11], K_EQ, 5175, 50);
+    if (k_if(t[11], 5175, 42)) {
       t[11] = k_dup(k_constructor(&kc_some));
       t[13] = k_dup(k_fn(&kv_run_with));
       t[15] = k_dup(t[8]);
@@ -27208,8 +27219,8 @@ V kf_run_method(V *a, V *c) {
       t[18] = k_dup(t[2]);
       t[19] = k_dup(t[3]);
       t[20] = k_dup(t[5]);
-      k_call(&t[13], 6, 5172, 75);
-      k_call(&t[11], 1, 5172, 66);
+      k_call(&t[13], 6, 5175, 75);
+      k_call(&t[11], 1, 5175, 66);
     } else {
       t[11] = k_dup(k_case(&kc_none));
     }
@@ -27217,14 +27228,14 @@ V kf_run_method(V *a, V *c) {
   } else if (k_is_variant(t[7], &kc_val_variant)) {
     t[8] = k_dup(t[1]);
     t[9] = k_dup(k_str(&ks_409));
-    k_binary(&t[8], K_EQ, 5173, 37);
-    if (!k_operand(t[8], "||", 5173, 45)) {
+    k_binary(&t[8], K_EQ, 5176, 37);
+    if (!k_operand(t[8], "||", 5176, 45)) {
       t[8] = k_dup(t[1]);
       t[9] = k_dup(k_str(&ks_410));
-      k_binary(&t[8], K_EQ, 5173, 53);
-      k_operand(t[8], "||", 5173, 45);
+      k_binary(&t[8], K_EQ, 5176, 53);
+      k_operand(t[8], "||", 5176, 45);
     }
-    if (k_if(t[8], 5173, 29)) {
+    if (k_if(t[8], 5176, 29)) {
       t[8] = k_dup(k_constructor(&kc_some));
       t[10] = k_dup(k_fn(&kv_run_or));
       t[12] = k_dup(t[0]);
@@ -27232,8 +27243,8 @@ V kf_run_method(V *a, V *c) {
       t[14] = k_dup(t[2]);
       t[15] = k_dup(t[6]);
       t[16] = k_dup(t[5]);
-      k_call(&t[10], 5, 5173, 78);
-      k_call(&t[8], 1, 5173, 71);
+      k_call(&t[10], 5, 5176, 78);
+      k_call(&t[8], 1, 5176, 71);
     } else {
       t[8] = k_dup(k_case(&kc_none));
     }
@@ -27248,7 +27259,7 @@ V kf_run_method(V *a, V *c) {
     t[15] = k_dup(t[6]);
     t[16] = k_dup(t[4]);
     t[17] = k_dup(t[5]);
-    k_call(&t[9], 7, 5174, 45);
+    k_call(&t[9], 7, 5177, 45);
     k_leave(&t[7], 2);
   } else if (k_is_variant(t[7], &kc_val_set)) {
     t[8] = k_dup(k_at(t[7], 0));
@@ -27260,14 +27271,14 @@ V kf_run_method(V *a, V *c) {
     t[15] = k_dup(t[6]);
     t[16] = k_dup(t[4]);
     t[17] = k_dup(t[5]);
-    k_call(&t[9], 7, 5175, 44);
+    k_call(&t[9], 7, 5178, 44);
     k_leave(&t[7], 2);
   } else if (k_is_variant(t[7], &kc_val_int)) {
     t[8] = k_dup(k_at(t[7], 0));
     t[9] = k_dup(t[1]);
     t[10] = k_dup(k_str(&ks_402));
-    k_binary(&t[9], K_NE, 5177, 15);
-    if (k_if(t[9], 5177, 7)) {
+    k_binary(&t[9], K_NE, 5180, 15);
+    if (k_if(t[9], 5180, 7)) {
       t[9] = k_dup(k_case(&kc_none));
     } else {
       t[9] = k_dup(k_fn(&kv_run_count_error));
@@ -27275,31 +27286,31 @@ V kf_run_method(V *a, V *c) {
       t[12] = k_dup(t[2]);
       t[13] = k_dup(t[6]);
       t[14] = k_int(INT64_C(0));
-      k_call(&t[9], 4, 5178, 38);
+      k_call(&t[9], 4, 5181, 38);
       t[10] = k_dup(t[8]);
-      k_member(&t[10], &kn_to_string, 5179, 23);
-      k_call(&t[10], 0, 5179, 33);
+      k_member(&t[10], &kn_to_string, 5182, 23);
+      k_call(&t[10], 0, 5182, 33);
       t[11] = k_dup(k_constructor(&kc_some));
       t[13] = k_dup(t[9]);
       t[14] = k_dup(k_str(&ks_18));
-      k_binary(&t[13], K_NE, 5180, 25);
-      if (k_if(t[13], 5180, 14)) {
+      k_binary(&t[13], K_NE, 5183, 25);
+      if (k_if(t[13], 5183, 14)) {
         t[13] = k_dup(k_fn(&kv_run_fail));
         t[15] = k_dup(t[9]);
-        k_call(&t[13], 1, 5180, 41);
+        k_call(&t[13], 1, 5183, 41);
       } else {
         t[13] = k_dup(k_fn(&kv_run_give));
         t[15] = k_dup(k_constructor(&kc_val_string));
         t[17] = k_dup(t[10]);
         t[18] = k_dup(t[10]);
-        k_member(&t[18], &kn_bytes, 5180, 94);
-        k_call(&t[18], 0, 5180, 100);
-        k_field(&t[18], &kn_count, 5180, 102);
+        k_member(&t[18], &kn_bytes, 5183, 94);
+        k_call(&t[18], 0, 5183, 100);
+        k_field(&t[18], &kn_count, 5183, 102);
         t[19] = k_dup(t[5]);
-        k_call(&t[15], 3, 5180, 79);
-        k_call(&t[13], 1, 5180, 68);
+        k_call(&t[15], 3, 5183, 79);
+        k_call(&t[13], 1, 5183, 68);
       }
-      k_call(&t[11], 1, 5180, 13);
+      k_call(&t[11], 1, 5183, 13);
       k_leave(&t[9], 2);
     }
     k_leave(&t[7], 2);
@@ -27307,7 +27318,7 @@ V kf_run_method(V *a, V *c) {
     t[8] = k_dup(k_case(&kc_none));
     k_leave(&t[7], 1);
   } else {
-    k_no_arm(t[7], 5169, 14);
+    k_no_arm(t[7], 5172, 14);
   }
   t[8] = k_dup(t[7]);
   if (k_is_variant(t[8], &kc_some)) {
@@ -27318,17 +27329,17 @@ V kf_run_method(V *a, V *c) {
     t[9] = k_dup(k_fn(&kv_run_fail));
     t[11] = k_dup(k_fn(&kv_run_render));
     t[13] = k_dup(t[0]);
-    k_call(&t[11], 1, 5187, 32);
+    k_call(&t[11], 1, 5190, 32);
     t[12] = k_dup(k_str(&ks_491));
-    k_binary(&t[11], K_ADD, 5187, 43);
+    k_binary(&t[11], K_ADD, 5190, 43);
     t[12] = k_dup(t[1]);
-    k_binary(&t[11], K_ADD, 5187, 64);
+    k_binary(&t[11], K_ADD, 5190, 64);
     t[12] = k_dup(k_str(&ks_1));
-    k_binary(&t[11], K_ADD, 5187, 71);
-    k_call(&t[9], 1, 5187, 21);
+    k_binary(&t[11], K_ADD, 5190, 71);
+    k_call(&t[9], 1, 5190, 21);
     k_leave(&t[8], 1);
   } else {
-    k_no_arm(t[8], 5185, 3);
+    k_no_arm(t[8], 5188, 3);
   }
   k_leave(&t[6], 2);
   r = k_move(&t[6]);
@@ -27344,10 +27355,10 @@ V kf_run_change_error(V *a, V *c) {
   t[4] = k_dup(t[1]);
   if (k_is_string(t[4], &ks_327)) {
     t[5] = k_dup(t[2]);
-    k_field(&t[5], &kn_count, 5195, 14);
+    k_field(&t[5], &kn_count, 5198, 14);
     t[6] = k_int(INT64_C(1));
-    k_binary(&t[5], K_NE, 5195, 21);
-    if (k_if(t[5], 5195, 7)) {
+    k_binary(&t[5], K_NE, 5198, 21);
+    if (k_if(t[5], 5198, 7)) {
       t[5] = k_dup(k_str(&ks_492));
       r = k_move(&t[5]);
       goto ret;
@@ -27358,27 +27369,27 @@ V kf_run_change_error(V *a, V *c) {
     k_drop(&t[5]);
     t[5] = k_dup(t[0]);
     t[6] = k_int(INT64_C(1));
-    k_binary(&t[5], K_ADD, 5196, 16);
+    k_binary(&t[5], K_ADD, 5199, 16);
     t[6] = k_dup(t[3]);
-    k_binary(&t[5], K_GT, 5196, 20);
-    if (k_if(t[5], 5196, 7)) {
+    k_binary(&t[5], K_GT, 5199, 20);
+    if (k_if(t[5], 5199, 7)) {
       t[5] = k_dup(k_fn(&kv_run_too_many));
       t[7] = k_dup(k_str(&ks_460));
       t[8] = k_dup(t[0]);
       t[9] = k_int(INT64_C(1));
-      k_binary(&t[8], K_ADD, 5196, 62);
+      k_binary(&t[8], K_ADD, 5199, 62);
       t[9] = k_dup(t[3]);
-      k_call(&t[5], 3, 5196, 42);
+      k_call(&t[5], 3, 5199, 42);
     } else {
       t[5] = k_dup(k_str(&ks_18));
     }
     k_leave(&t[4], 1);
   } else if (k_is_string(t[4], &ks_158)) {
     t[5] = k_dup(t[2]);
-    k_field(&t[5], &kn_count, 5199, 14);
+    k_field(&t[5], &kn_count, 5202, 14);
     t[6] = k_int(INT64_C(2));
-    k_binary(&t[5], K_NE, 5199, 21);
-    if (k_if(t[5], 5199, 7)) {
+    k_binary(&t[5], K_NE, 5202, 21);
+    if (k_if(t[5], 5202, 7)) {
       t[5] = k_dup(k_str(&ks_493));
       r = k_move(&t[5]);
       goto ret;
@@ -27389,19 +27400,19 @@ V kf_run_change_error(V *a, V *c) {
     k_drop(&t[5]);
     t[5] = k_dup(t[2]);
     t[6] = k_int(INT64_C(0));
-    k_index(&t[5], 5200, 17);
+    k_index(&t[5], 5203, 17);
     if (k_is_variant(t[5], &kc_val_int)) {
       t[6] = k_dup(k_at(t[5], 0));
       t[7] = k_dup(t[6]);
       t[8] = k_int(INT64_C(0));
-      k_binary(&t[7], K_GE, 5202, 16);
-      if (k_operand(t[7], "&&", 5202, 21)) {
+      k_binary(&t[7], K_GE, 5205, 16);
+      if (k_operand(t[7], "&&", 5205, 21)) {
         t[7] = k_dup(t[6]);
         t[8] = k_dup(t[0]);
-        k_binary(&t[7], K_LT, 5202, 26);
-        k_operand(t[7], "&&", 5202, 21);
+        k_binary(&t[7], K_LT, 5205, 26);
+        k_operand(t[7], "&&", 5205, 21);
       }
-      if (k_if(t[7], 5202, 11)) {
+      if (k_if(t[7], 5205, 11)) {
         t[7] = k_dup(k_str(&ks_18));
         r = k_move(&t[7]);
         goto ret;
@@ -27412,38 +27423,38 @@ V kf_run_change_error(V *a, V *c) {
       k_drop(&t[7]);
       t[7] = k_dup(k_str(&ks_469));
       t[8] = k_dup(t[6]);
-      k_member(&t[8], &kn_to_string, 5203, 23);
-      k_call(&t[8], 0, 5203, 33);
-      k_binary(&t[7], K_ADD, 5203, 20);
+      k_member(&t[8], &kn_to_string, 5206, 23);
+      k_call(&t[8], 0, 5206, 33);
+      k_binary(&t[7], K_ADD, 5206, 20);
       t[8] = k_dup(k_str(&ks_470));
-      k_binary(&t[7], K_ADD, 5203, 36);
+      k_binary(&t[7], K_ADD, 5206, 36);
       t[8] = k_dup(t[0]);
-      k_member(&t[8], &kn_to_string, 5203, 79);
-      k_call(&t[8], 0, 5203, 89);
-      k_binary(&t[7], K_ADD, 5203, 72);
+      k_member(&t[8], &kn_to_string, 5206, 79);
+      k_call(&t[8], 0, 5206, 89);
+      k_binary(&t[7], K_ADD, 5206, 72);
       t[8] = k_dup(k_str(&ks_471));
-      k_binary(&t[7], K_ADD, 5203, 92);
+      k_binary(&t[7], K_ADD, 5206, 92);
       k_leave(&t[5], 2);
     } else if (true) {
       t[6] = k_dup(k_str(&ks_494));
       k_leave(&t[5], 1);
     } else {
-      k_no_arm(t[5], 5200, 7);
+      k_no_arm(t[5], 5203, 7);
     }
     k_leave(&t[4], 1);
   } else if (true) {
     t[5] = k_dup(t[2]);
-    k_field(&t[5], &kn_count, 5208, 17);
+    k_field(&t[5], &kn_count, 5211, 17);
     t[6] = k_int(INT64_C(0));
-    k_binary(&t[5], K_NE, 5208, 24);
-    if (k_if(t[5], 5208, 10)) {
+    k_binary(&t[5], K_NE, 5211, 24);
+    if (k_if(t[5], 5211, 10)) {
       t[5] = k_dup(k_str(&ks_495));
     } else {
       t[5] = k_dup(k_str(&ks_18));
     }
     k_leave(&t[4], 1);
   } else {
-    k_no_arm(t[4], 5193, 3);
+    k_no_arm(t[4], 5196, 3);
   }
   r = k_move(&t[4]);
 ret: __attribute__((unused));
@@ -27458,16 +27469,16 @@ V kl_77(V *a, V *c) {
   t[1] = k_dup(k_constructor(&kc_val_string));
   t[3] = k_dup(t[0]);
   t[4] = k_dup(*k_cell(c[0]));
-  if (k_if(t[4], 5239, 54)) {
+  if (k_if(t[4], 5242, 54)) {
     t[4] = k_int(INT64_C(1));
   } else {
     t[4] = k_dup(t[0]);
-    k_member(&t[4], &kn_bytes, 5239, 80);
-    k_call(&t[4], 0, 5239, 86);
-    k_field(&t[4], &kn_count, 5239, 88);
+    k_member(&t[4], &kn_bytes, 5242, 80);
+    k_call(&t[4], 0, 5242, 86);
+    k_field(&t[4], &kn_count, 5242, 88);
   }
   t[5] = k_int(INT64_C(0));
-  k_call(&t[1], 3, 5239, 47);
+  k_call(&t[1], 3, 5242, 47);
   r = k_move(&t[1]);
 ret: __attribute__((unused));
   k_clear(t, 0, 6);
@@ -27480,7 +27491,7 @@ V kl_78(V *a, V *c) {
   k_take(t, a, 1);
   t[1] = k_dup(k_constructor(&kc_val_int));
   t[3] = k_dup(t[0]);
-  k_call(&t[1], 1, 5244, 55);
+  k_call(&t[1], 1, 5247, 55);
   r = k_move(&t[1]);
 ret: __attribute__((unused));
   k_clear(t, 0, 4);
@@ -27493,55 +27504,55 @@ V kf_run_string_method(V *a, V *c) {
   k_take(t, a, 7);
   t[7] = k_dup(t[2]);
   t[8] = k_dup(k_str(&ks_391));
-  k_binary(&t[7], K_EQ, 5213, 11);
-  if (k_if(t[7], 5213, 3)) {
+  k_binary(&t[7], K_EQ, 5216, 11);
+  if (k_if(t[7], 5216, 3)) {
     t[7] = k_dup(t[0]);
-    k_field(&t[7], &kn_count, 5214, 21);
+    k_field(&t[7], &kn_count, 5217, 21);
     t[8] = k_dup(k_constructor(&kc_some));
     t[10] = k_dup(k_fn(&kv_run_bounds));
     t[12] = k_dup(t[3]);
     t[13] = k_dup(t[4]);
     t[14] = k_dup(t[7]);
-    k_call(&t[10], 3, 5215, 33);
+    k_call(&t[10], 3, 5218, 33);
     if (k_is_variant(t[10], &kc_ok) && k_is_tuple(k_at(t[10], 0), 2)) {
       t[11] = k_dup(k_at(k_at(t[10], 0), 0));
       t[12] = k_dup(k_at(k_at(t[10], 0), 1));
       t[13] = k_dup(t[0]);
-      k_member(&t[13], &kn_slice, 5217, 24);
+      k_member(&t[13], &kn_slice, 5220, 24);
       t[15] = k_dup(t[11]);
       t[16] = k_dup(t[12]);
-      k_call(&t[13], 2, 5217, 30);
+      k_call(&t[13], 2, 5220, 30);
       t[14] = k_dup(k_fn(&kv_run_give));
       t[16] = k_dup(k_constructor(&kc_val_string));
       t[18] = k_dup(t[13]);
       t[19] = k_dup(t[1]);
       t[20] = k_dup(t[7]);
-      k_binary(&t[19], K_EQ, 5219, 43);
-      if (k_if(t[19], 5219, 35)) {
+      k_binary(&t[19], K_EQ, 5222, 43);
+      if (k_if(t[19], 5222, 35)) {
         t[19] = k_dup(t[12]);
         t[20] = k_dup(t[11]);
-        k_binary(&t[19], K_SUB, 5219, 59);
+        k_binary(&t[19], K_SUB, 5222, 59);
       } else {
         t[19] = k_dup(t[13]);
-        k_member(&t[19], &kn_bytes, 5219, 78);
-        k_call(&t[19], 0, 5219, 84);
-        k_field(&t[19], &kn_count, 5219, 86);
+        k_member(&t[19], &kn_bytes, 5222, 78);
+        k_call(&t[19], 0, 5222, 84);
+        k_field(&t[19], &kn_count, 5222, 86);
       }
       t[20] = k_dup(t[6]);
-      k_call(&t[16], 3, 5219, 28);
-      k_call(&t[14], 1, 5219, 17);
+      k_call(&t[16], 3, 5222, 28);
+      k_call(&t[14], 1, 5222, 17);
       k_leave(&t[13], 1);
       k_leave(&t[10], 3);
     } else if (k_is_variant(t[10], &kc_err)) {
       t[11] = k_dup(k_at(t[10], 0));
       t[12] = k_dup(k_fn(&kv_run_fail));
       t[14] = k_dup(t[11]);
-      k_call(&t[12], 1, 5221, 31);
+      k_call(&t[12], 1, 5224, 31);
       k_leave(&t[10], 2);
     } else {
-      k_no_arm(t[10], 5215, 17);
+      k_no_arm(t[10], 5218, 17);
     }
-    k_call(&t[8], 1, 5215, 16);
+    k_call(&t[8], 1, 5218, 16);
     r = k_move(&t[8]);
     goto ret;
     t[8] = k_unit();
@@ -27570,11 +27581,11 @@ V kf_run_string_method(V *a, V *c) {
     t[8] = k_bool(false);
     k_leave(&t[7], 1);
   } else {
-    k_no_arm(t[7], 5224, 15);
+    k_no_arm(t[7], 5227, 15);
   }
   t[8] = k_dup(t[7]);
-  k_not(&t[8], 5232, 6);
-  if (k_if(t[8], 5232, 3)) {
+  k_not(&t[8], 5235, 6);
+  if (k_if(t[8], 5235, 3)) {
     t[8] = k_dup(k_case(&kc_none));
     r = k_move(&t[8]);
     goto ret;
@@ -27588,16 +27599,16 @@ V kf_run_string_method(V *a, V *c) {
   t[11] = k_dup(t[3]);
   t[12] = k_dup(t[4]);
   t[13] = k_int(INT64_C(0));
-  k_call(&t[8], 4, 5233, 32);
+  k_call(&t[8], 4, 5236, 32);
   t[9] = k_dup(t[8]);
   t[10] = k_dup(k_str(&ks_18));
-  k_binary(&t[9], K_NE, 5234, 14);
-  if (k_if(t[9], 5234, 3)) {
+  k_binary(&t[9], K_NE, 5237, 14);
+  if (k_if(t[9], 5237, 3)) {
     t[9] = k_dup(k_constructor(&kc_some));
     t[11] = k_dup(k_fn(&kv_run_fail));
     t[13] = k_dup(t[8]);
-    k_call(&t[11], 1, 5234, 42);
-    k_call(&t[9], 1, 5234, 33);
+    k_call(&t[11], 1, 5237, 42);
+    k_call(&t[9], 1, 5237, 33);
     r = k_move(&t[9]);
     goto ret;
     t[9] = k_unit();
@@ -27610,41 +27621,41 @@ V kf_run_string_method(V *a, V *c) {
   if (k_is_string(t[11], &ks_398)) {
     t[12] = k_new_cell();
     t[13] = k_dup(t[0]);
-    k_member(&t[13], &kn_chars, 5237, 23);
-    k_call(&t[13], 0, 5237, 29);
+    k_member(&t[13], &kn_chars, 5240, 23);
+    k_call(&t[13], 0, 5240, 29);
     t[14] = k_dup(t[13]);
-    k_field(&t[14], &kn_count, 5238, 24);
+    k_field(&t[14], &kn_count, 5241, 24);
     t[15] = k_dup(t[1]);
-    k_binary(&t[14], K_EQ, 5238, 31);
+    k_binary(&t[14], K_EQ, 5241, 31);
     k_set(k_cell(t[12]), k_move(&t[14]));
     t[14] = k_dup(t[13]);
-    k_member(&t[14], &kn_map, 5239, 24);
+    k_member(&t[14], &kn_map, 5242, 24);
     t[16] = k_dup(t[12]);
     k_closure(&t[16], kl_77, 1, 1);
-    k_call(&t[14], 1, 5239, 28);
+    k_call(&t[14], 1, 5242, 28);
     t[15] = k_dup(k_fn(&kv_run_count));
     t[17] = k_dup(k_constructor(&kc_val_list));
     t[19] = k_dup(t[14]);
     t[20] = k_dup(t[6]);
-    k_call(&t[17], 2, 5240, 25);
+    k_call(&t[17], 2, 5243, 25);
     t[18] = k_dup(t[1]);
-    k_call(&t[15], 2, 5240, 16);
+    k_call(&t[15], 2, 5243, 16);
     k_leave(&t[12], 3);
     k_leave(&t[11], 1);
   } else if (k_is_string(t[11], &ks_417)) {
     t[12] = k_dup(t[1]);
     t[13] = k_dup(t[5]);
-    k_binary(&t[12], K_GT, 5243, 15);
-    if (k_if(t[12], 5243, 7)) {
+    k_binary(&t[12], K_GT, 5246, 15);
+    if (k_if(t[12], 5246, 7)) {
       t[12] = k_dup(k_constructor(&kc_some));
       t[14] = k_dup(k_fn(&kv_run_fail));
       t[16] = k_dup(k_fn(&kv_run_too_many));
       t[18] = k_dup(k_str(&ks_460));
       t[19] = k_dup(t[1]);
       t[20] = k_dup(t[5]);
-      k_call(&t[16], 3, 5243, 58);
-      k_call(&t[14], 1, 5243, 45);
-      k_call(&t[12], 1, 5243, 36);
+      k_call(&t[16], 3, 5246, 58);
+      k_call(&t[14], 1, 5246, 45);
+      k_call(&t[12], 1, 5246, 36);
       r = k_move(&t[12]);
       goto ret;
       t[12] = k_unit();
@@ -27655,74 +27666,74 @@ V kf_run_string_method(V *a, V *c) {
     t[12] = k_dup(k_fn(&kv_run_count));
     t[14] = k_dup(k_constructor(&kc_val_list));
     t[16] = k_dup(t[0]);
-    k_member(&t[16], &kn_bytes, 5244, 30);
-    k_call(&t[16], 0, 5244, 36);
-    k_member(&t[16], &kn_map, 5244, 38);
+    k_member(&t[16], &kn_bytes, 5247, 30);
+    k_call(&t[16], 0, 5247, 36);
+    k_member(&t[16], &kn_map, 5247, 38);
     k_closure(&t[18], kl_78, 1, 0);
-    k_call(&t[16], 1, 5244, 42);
+    k_call(&t[16], 1, 5247, 42);
     t[17] = k_dup(t[6]);
-    k_call(&t[14], 2, 5244, 25);
+    k_call(&t[14], 2, 5247, 25);
     t[15] = k_dup(t[1]);
-    k_call(&t[12], 2, 5244, 16);
-    k_member(&t[12], &kn_with, 5244, 71);
+    k_call(&t[12], 2, 5247, 16);
+    k_member(&t[12], &kn_with, 5247, 71);
     t[14] = k_dup(t[1]);
     t[15] = k_int(INT64_C(16384));
-    k_binary(&t[14], K_GE, 5244, 89);
-    k_call_labeled(&t[12], 1, (KName *const[]){&kn_large}, 5244, 76);
+    k_binary(&t[14], K_GE, 5247, 89);
+    k_call_labeled(&t[12], 1, (KName *const[]){&kn_large}, 5247, 76);
     k_leave(&t[11], 1);
   } else if (k_is_string(t[11], &ks_399)) {
     t[12] = k_dup(t[0]);
-    k_member(&t[12], &kn_lower, 5247, 21);
-    k_call(&t[12], 0, 5247, 27);
+    k_member(&t[12], &kn_lower, 5250, 21);
+    k_call(&t[12], 0, 5250, 27);
     t[13] = k_dup(k_fn(&kv_run_give));
     t[15] = k_dup(k_constructor(&kc_val_string));
     t[17] = k_dup(t[12]);
     t[18] = k_dup(t[12]);
-    k_member(&t[18], &kn_bytes, 5248, 35);
-    k_call(&t[18], 0, 5248, 41);
-    k_field(&t[18], &kn_count, 5248, 43);
+    k_member(&t[18], &kn_bytes, 5251, 35);
+    k_call(&t[18], 0, 5251, 41);
+    k_field(&t[18], &kn_count, 5251, 43);
     t[19] = k_dup(t[6]);
-    k_call(&t[15], 3, 5248, 26);
-    k_call(&t[13], 1, 5248, 15);
+    k_call(&t[15], 3, 5251, 26);
+    k_call(&t[13], 1, 5251, 15);
     k_leave(&t[12], 1);
     k_leave(&t[11], 1);
   } else if (k_is_string(t[11], &ks_400)) {
     t[12] = k_dup(k_fn(&kv_run_give));
     t[14] = k_dup(k_constructor(&kc_val_bool));
     t[16] = k_dup(t[0]);
-    k_member(&t[16], &kn_is_alnum, 5250, 41);
-    k_call(&t[16], 0, 5250, 50);
-    k_call(&t[14], 1, 5250, 36);
-    k_call(&t[12], 1, 5250, 27);
+    k_member(&t[16], &kn_is_alnum, 5253, 41);
+    k_call(&t[16], 0, 5253, 50);
+    k_call(&t[14], 1, 5253, 36);
+    k_call(&t[12], 1, 5253, 27);
     k_leave(&t[11], 1);
   } else if (true) {
     t[12] = k_dup(k_fn(&kv_run_give));
     t[14] = k_dup(k_fn(&kv_run_some));
     t[16] = k_dup(t[0]);
-    k_member(&t[16], &kn_to_int, 5251, 38);
-    k_call(&t[16], 0, 5251, 45);
+    k_member(&t[16], &kn_to_int, 5254, 38);
+    k_call(&t[16], 0, 5254, 45);
     if (k_is_variant(t[16], &kc_some)) {
       t[17] = k_dup(k_at(t[16], 0));
       t[18] = k_dup(k_constructor(&kc_some));
       t[20] = k_dup(k_constructor(&kc_val_int));
       t[22] = k_dup(t[17]);
-      k_call(&t[20], 1, 5251, 73);
-      k_call(&t[18], 1, 5251, 65);
+      k_call(&t[20], 1, 5254, 73);
+      k_call(&t[18], 1, 5254, 65);
       k_leave(&t[16], 2);
     } else if (k_is_case(t[16], &kc_none)) {
       t[17] = k_dup(k_case(&kc_none));
       k_leave(&t[16], 1);
     } else {
-      k_no_arm(t[16], 5251, 28);
+      k_no_arm(t[16], 5254, 28);
     }
     t[17] = k_dup(t[6]);
-    k_call(&t[14], 2, 5251, 27);
-    k_call(&t[12], 1, 5251, 18);
+    k_call(&t[14], 2, 5254, 27);
+    k_call(&t[12], 1, 5254, 18);
     k_leave(&t[11], 1);
   } else {
-    k_no_arm(t[11], 5235, 8);
+    k_no_arm(t[11], 5238, 8);
   }
-  k_call(&t[9], 1, 5235, 7);
+  k_call(&t[9], 1, 5238, 7);
   k_leave(&t[7], 2);
   r = k_move(&t[7]);
 ret: __attribute__((unused));
@@ -27735,17 +27746,17 @@ V kf_run_with(V *a, V *c) {
   V t[18] = {{0}}, r;
   k_take(t, a, 6);
   t[6] = k_dup(t[3]);
-  k_field(&t[6], &kn_count, 5257, 10);
+  k_field(&t[6], &kn_count, 5260, 10);
   t[7] = k_int(INT64_C(0));
-  k_binary(&t[6], K_GT, 5257, 17);
-  if (k_if(t[6], 5257, 3)) {
+  k_binary(&t[6], K_GT, 5260, 17);
+  if (k_if(t[6], 5260, 3)) {
     t[6] = k_dup(k_fn(&kv_run_fail));
     t[8] = k_dup(k_str(&ks_496));
     t[9] = k_dup(t[0]);
-    k_binary(&t[8], K_ADD, 5257, 69);
+    k_binary(&t[8], K_ADD, 5260, 69);
     t[9] = k_dup(k_str(&ks_497));
-    k_binary(&t[8], K_ADD, 5257, 76);
-    k_call(&t[6], 1, 5257, 38);
+    k_binary(&t[8], K_ADD, 5260, 76);
+    k_call(&t[6], 1, 5260, 38);
     r = k_move(&t[6]);
     goto ret;
     t[6] = k_unit();
@@ -27755,34 +27766,34 @@ V kf_run_with(V *a, V *c) {
   k_drop(&t[6]);
   t[6] = k_dup(t[2]);
   t[7] = k_dup(t[4]);
-  k_for(t[7], 5259, 3);
+  k_for(t[7], 5262, 3);
   for (int64_t n_170 = 0; k_next(t[7], n_170, &t[8]); n_170++) {
-    if (!(k_is_tuple(t[8], 2))) k_no_match(t[8], "for", 5259, 3);
+    if (!(k_is_tuple(t[8], 2))) k_no_match(t[8], "for", 5262, 3);
     t[9] = k_dup(k_at(t[8], 0));
     t[10] = k_dup(k_at(t[8], 1));
     k_drop(&t[8]);
     t[11] = k_int(INT64_C(0));
     t[12] = k_int(INT64_C(1));
-    k_binary(&t[11], K_SUB, 5260, 14);
+    k_binary(&t[11], K_SUB, 5263, 14);
     t[12] = k_dup(t[1]);
-    k_member(&t[12], &kn_enumerated, 5261, 29);
-    k_call(&t[12], 0, 5261, 40);
-    k_for(t[12], 5261, 5);
+    k_member(&t[12], &kn_enumerated, 5264, 29);
+    k_call(&t[12], 0, 5264, 40);
+    k_for(t[12], 5264, 5);
     for (int64_t n_171 = 0; k_next(t[12], n_171, &t[13]); n_171++) {
-      if (!(k_is_tuple(t[13], 2))) k_no_match(t[13], "for", 5261, 5);
+      if (!(k_is_tuple(t[13], 2))) k_no_match(t[13], "for", 5264, 5);
       t[14] = k_dup(k_at(t[13], 0));
       t[15] = k_dup(k_at(t[13], 1));
       k_drop(&t[13]);
       t[16] = k_dup(t[11]);
       t[17] = k_int(INT64_C(0));
-      k_binary(&t[16], K_LT, 5261, 51);
-      if (k_operand(t[16], "&&", 5261, 55)) {
+      k_binary(&t[16], K_LT, 5264, 51);
+      if (k_operand(t[16], "&&", 5264, 55)) {
         t[16] = k_dup(t[15]);
         t[17] = k_dup(t[9]);
-        k_binary(&t[16], K_EQ, 5261, 64);
-        k_operand(t[16], "&&", 5261, 55);
+        k_binary(&t[16], K_EQ, 5264, 64);
+        k_operand(t[16], "&&", 5264, 55);
       }
-      if (k_if(t[16], 5261, 45)) {
+      if (k_if(t[16], 5264, 45)) {
         t[16] = k_dup(t[14]);
         k_set(&t[11], k_move(&t[16]));
         t[16] = k_unit();
@@ -27797,17 +27808,17 @@ V kf_run_with(V *a, V *c) {
     k_drop(&t[12]);
     t[12] = k_dup(t[11]);
     t[13] = k_int(INT64_C(0));
-    k_binary(&t[12], K_LT, 5262, 11);
-    if (k_if(t[12], 5262, 5)) {
+    k_binary(&t[12], K_LT, 5265, 11);
+    if (k_if(t[12], 5265, 5)) {
       t[12] = k_dup(k_fn(&kv_run_fail));
       t[14] = k_dup(t[0]);
       t[15] = k_dup(k_str(&ks_180));
-      k_binary(&t[14], K_ADD, 5262, 38);
+      k_binary(&t[14], K_ADD, 5265, 38);
       t[15] = k_dup(t[9]);
-      k_binary(&t[14], K_ADD, 5262, 58);
+      k_binary(&t[14], K_ADD, 5265, 58);
       t[15] = k_dup(k_str(&ks_1));
-      k_binary(&t[14], K_ADD, 5262, 66);
-      k_call(&t[12], 1, 5262, 32);
+      k_binary(&t[14], K_ADD, 5265, 66);
+      k_call(&t[12], 1, 5265, 32);
       r = k_move(&t[12]);
       goto ret;
       t[12] = k_unit();
@@ -27817,7 +27828,7 @@ V kf_run_with(V *a, V *c) {
     k_drop(&t[12]);
     t[12] = k_dup(t[11]);
     t[13] = k_dup(t[10]);
-    k_set_index(&t[6], &t[12], 1, 5263, 5);
+    k_set_index(&t[6], &t[12], 1, 5266, 5);
     next_170: __attribute__((unused));
     k_clear(t, 8, 18);
   }
@@ -27830,8 +27841,8 @@ V kf_run_with(V *a, V *c) {
   t[12] = k_dup(t[1]);
   t[13] = k_dup(t[6]);
   t[14] = k_dup(t[5]);
-  k_call(&t[9], 4, 5265, 22);
-  k_call(&t[7], 1, 5265, 11);
+  k_call(&t[9], 4, 5268, 22);
+  k_call(&t[7], 1, 5268, 11);
   k_leave(&t[6], 1);
   r = k_move(&t[6]);
 ret: __attribute__((unused));
@@ -27848,14 +27859,14 @@ V kf_run_or(V *a, V *c) {
   t[8] = k_dup(t[2]);
   t[9] = k_dup(t[3]);
   t[10] = k_int(INT64_C(1));
-  k_call(&t[5], 4, 5270, 32);
+  k_call(&t[5], 4, 5273, 32);
   t[6] = k_dup(t[5]);
   t[7] = k_dup(k_str(&ks_18));
-  k_binary(&t[6], K_NE, 5271, 14);
-  if (k_if(t[6], 5271, 3)) {
+  k_binary(&t[6], K_NE, 5274, 14);
+  if (k_if(t[6], 5274, 3)) {
     t[6] = k_dup(k_fn(&kv_run_fail));
     t[8] = k_dup(t[5]);
-    k_call(&t[6], 1, 5271, 37);
+    k_call(&t[6], 1, 5274, 37);
     r = k_move(&t[6]);
     goto ret;
     t[6] = k_unit();
@@ -27877,38 +27888,38 @@ V kf_run_or(V *a, V *c) {
     k_tuple(&t[7], 2);
     k_leave(&t[6], 1);
   } else {
-    k_no_arm(t[6], 5272, 21);
+    k_no_arm(t[6], 5275, 21);
   }
-  if (!(k_is_tuple(t[6], 2))) k_no_match(t[6], "let", 5272, 3);
+  if (!(k_is_tuple(t[6], 2))) k_no_match(t[6], "let", 5275, 3);
   t[7] = k_dup(k_at(t[6], 0));
   t[8] = k_dup(k_at(t[6], 1));
   k_drop(&t[6]);
   t[9] = k_dup(t[1]);
   t[10] = k_dup(k_str(&ks_409));
-  k_binary(&t[9], K_EQ, 5273, 11);
-  if (k_if(t[9], 5273, 3)) {
+  k_binary(&t[9], K_EQ, 5276, 11);
+  if (k_if(t[9], 5276, 3)) {
     t[9] = k_dup(t[8]);
-    k_field(&t[9], &kn_count, 5274, 12);
+    k_field(&t[9], &kn_count, 5277, 12);
     t[10] = k_int(INT64_C(1));
-    k_binary(&t[9], K_EQ, 5274, 19);
-    if (k_operand(t[9], "&&", 5274, 24)) {
+    k_binary(&t[9], K_EQ, 5277, 19);
+    if (k_operand(t[9], "&&", 5277, 24)) {
       t[9] = k_dup(t[7]);
       t[10] = k_dup(k_str(&ks_440));
-      k_binary(&t[9], K_EQ, 5274, 32);
-      if (!k_operand(t[9], "||", 5274, 42)) {
+      k_binary(&t[9], K_EQ, 5277, 32);
+      if (!k_operand(t[9], "||", 5277, 42)) {
         t[9] = k_dup(t[7]);
         t[10] = k_dup(k_str(&ks_439));
-        k_binary(&t[9], K_EQ, 5274, 49);
-        k_operand(t[9], "||", 5274, 42);
+        k_binary(&t[9], K_EQ, 5277, 49);
+        k_operand(t[9], "||", 5277, 42);
       }
-      k_operand(t[9], "&&", 5274, 24);
+      k_operand(t[9], "&&", 5277, 24);
     }
-    if (k_if(t[9], 5274, 5)) {
+    if (k_if(t[9], 5277, 5)) {
       t[9] = k_dup(k_fn(&kv_run_give));
       t[11] = k_dup(t[8]);
       t[12] = k_int(INT64_C(0));
-      k_index(&t[11], 5274, 80);
-      k_call(&t[9], 1, 5274, 75);
+      k_index(&t[11], 5277, 80);
+      k_call(&t[9], 1, 5277, 75);
       r = k_move(&t[9]);
       goto ret;
       t[9] = k_unit();
@@ -27917,34 +27928,34 @@ V kf_run_or(V *a, V *c) {
     }
     k_drop(&t[9]);
     t[9] = k_dup(t[8]);
-    k_field(&t[9], &kn_count, 5275, 12);
+    k_field(&t[9], &kn_count, 5278, 12);
     t[10] = k_int(INT64_C(0));
-    k_binary(&t[9], K_EQ, 5275, 19);
-    if (k_operand(t[9], "&&", 5275, 24)) {
+    k_binary(&t[9], K_EQ, 5278, 19);
+    if (k_operand(t[9], "&&", 5278, 24)) {
       t[9] = k_dup(t[7]);
       t[10] = k_dup(k_str(&ks_115));
-      k_binary(&t[9], K_EQ, 5275, 31);
-      k_operand(t[9], "&&", 5275, 24);
+      k_binary(&t[9], K_EQ, 5278, 31);
+      k_operand(t[9], "&&", 5278, 24);
     }
-    if (!k_operand(t[9], "||", 5275, 41)) {
+    if (!k_operand(t[9], "||", 5278, 41)) {
       t[9] = k_dup(t[8]);
-      k_field(&t[9], &kn_count, 5275, 48);
+      k_field(&t[9], &kn_count, 5278, 48);
       t[10] = k_int(INT64_C(1));
-      k_binary(&t[9], K_EQ, 5275, 55);
-      if (k_operand(t[9], "&&", 5275, 60)) {
+      k_binary(&t[9], K_EQ, 5278, 55);
+      if (k_operand(t[9], "&&", 5278, 60)) {
         t[9] = k_dup(t[7]);
         t[10] = k_dup(k_str(&ks_441));
-        k_binary(&t[9], K_EQ, 5275, 67);
-        k_operand(t[9], "&&", 5275, 60);
+        k_binary(&t[9], K_EQ, 5278, 67);
+        k_operand(t[9], "&&", 5278, 60);
       }
-      k_operand(t[9], "||", 5275, 41);
+      k_operand(t[9], "||", 5278, 41);
     }
-    if (k_if(t[9], 5275, 5)) {
+    if (k_if(t[9], 5278, 5)) {
       t[9] = k_dup(k_fn(&kv_run_give));
       t[11] = k_dup(t[2]);
       t[12] = k_int(INT64_C(0));
-      k_index(&t[11], 5275, 98);
-      k_call(&t[9], 1, 5275, 93);
+      k_index(&t[11], 5278, 98);
+      k_call(&t[9], 1, 5278, 93);
       r = k_move(&t[9]);
       goto ret;
       t[9] = k_unit();
@@ -27956,9 +27967,9 @@ V kf_run_or(V *a, V *c) {
     t[11] = k_dup(k_str(&ks_498));
     t[12] = k_dup(k_fn(&kv_run_render));
     t[14] = k_dup(t[0]);
-    k_call(&t[12], 1, 5276, 75);
-    k_binary(&t[11], K_ADD, 5276, 63);
-    k_call(&t[9], 1, 5276, 20);
+    k_call(&t[12], 1, 5279, 75);
+    k_binary(&t[11], K_ADD, 5279, 63);
+    k_call(&t[9], 1, 5279, 20);
     r = k_move(&t[9]);
     goto ret;
     t[9] = k_unit();
@@ -27967,23 +27978,23 @@ V kf_run_or(V *a, V *c) {
   }
   k_drop(&t[9]);
   t[9] = k_dup(t[8]);
-  k_field(&t[9], &kn_count, 5278, 10);
+  k_field(&t[9], &kn_count, 5281, 10);
   t[10] = k_int(INT64_C(1));
-  k_binary(&t[9], K_EQ, 5278, 17);
-  if (k_operand(t[9], "&&", 5278, 22)) {
+  k_binary(&t[9], K_EQ, 5281, 17);
+  if (k_operand(t[9], "&&", 5281, 22)) {
     t[9] = k_dup(t[7]);
     t[10] = k_dup(k_str(&ks_440));
-    k_binary(&t[9], K_EQ, 5278, 29);
-    k_operand(t[9], "&&", 5278, 22);
+    k_binary(&t[9], K_EQ, 5281, 29);
+    k_operand(t[9], "&&", 5281, 22);
   }
-  if (k_if(t[9], 5278, 3)) {
+  if (k_if(t[9], 5281, 3)) {
     t[9] = k_dup(k_fn(&kv_run_give));
     t[11] = k_dup(k_constructor(&kc_val_variant));
     t[13] = k_dup(k_str(&ks_439));
     t[14] = k_dup(t[8]);
     t[15] = k_dup(t[4]);
-    k_call(&t[11], 3, 5278, 68);
-    k_call(&t[9], 1, 5278, 56);
+    k_call(&t[11], 3, 5281, 68);
+    k_call(&t[9], 1, 5281, 56);
     r = k_move(&t[9]);
     goto ret;
     t[9] = k_unit();
@@ -27992,23 +28003,23 @@ V kf_run_or(V *a, V *c) {
   }
   k_drop(&t[9]);
   t[9] = k_dup(t[8]);
-  k_field(&t[9], &kn_count, 5279, 10);
+  k_field(&t[9], &kn_count, 5282, 10);
   t[10] = k_int(INT64_C(0));
-  k_binary(&t[9], K_EQ, 5279, 17);
-  if (k_operand(t[9], "&&", 5279, 22)) {
+  k_binary(&t[9], K_EQ, 5282, 17);
+  if (k_operand(t[9], "&&", 5282, 22)) {
     t[9] = k_dup(t[7]);
     t[10] = k_dup(k_str(&ks_115));
-    k_binary(&t[9], K_EQ, 5279, 29);
-    k_operand(t[9], "&&", 5279, 22);
+    k_binary(&t[9], K_EQ, 5282, 29);
+    k_operand(t[9], "&&", 5282, 22);
   }
-  if (k_if(t[9], 5279, 3)) {
+  if (k_if(t[9], 5282, 3)) {
     t[9] = k_dup(k_fn(&kv_run_give));
     t[11] = k_dup(k_constructor(&kc_val_variant));
     t[13] = k_dup(k_str(&ks_441));
     t[14] = k_dup(t[2]);
     t[15] = k_dup(t[4]);
-    k_call(&t[11], 3, 5279, 68);
-    k_call(&t[9], 1, 5279, 56);
+    k_call(&t[11], 3, 5282, 68);
+    k_call(&t[9], 1, 5282, 56);
     r = k_move(&t[9]);
     goto ret;
     t[9] = k_unit();
@@ -28020,9 +28031,9 @@ V kf_run_or(V *a, V *c) {
   t[11] = k_dup(k_str(&ks_499));
   t[12] = k_dup(k_fn(&kv_run_render));
   t[14] = k_dup(t[0]);
-  k_call(&t[12], 1, 5280, 69);
-  k_binary(&t[11], K_ADD, 5280, 57);
-  k_call(&t[9], 1, 5280, 11);
+  k_call(&t[12], 1, 5283, 69);
+  k_binary(&t[11], K_ADD, 5283, 57);
+  k_call(&t[9], 1, 5283, 11);
   k_leave(&t[5], 4);
   r = k_move(&t[5]);
 ret: __attribute__((unused));
@@ -28038,14 +28049,14 @@ V kf_run_key(V *a, V *c) {
   if (k_is_variant(t[1], &kc_val_int)) {
     t[2] = k_dup(k_at(t[1], 0));
     t[3] = k_dup(t[2]);
-    k_member(&t[3], &kn_to_string, 5288, 20);
-    k_call(&t[3], 0, 5288, 30);
+    k_member(&t[3], &kn_to_string, 5291, 20);
+    k_call(&t[3], 0, 5291, 30);
     k_leave(&t[1], 2);
   } else if (k_is_variant(t[1], &kc_val_string)) {
     t[2] = k_dup(k_at(t[1], 0));
     t[3] = k_dup(k_str(&ks_30));
     t[4] = k_dup(t[2]);
-    k_binary(&t[3], K_ADD, 5289, 36);
+    k_binary(&t[3], K_ADD, 5292, 36);
     k_leave(&t[1], 2);
   } else if (k_is_variant(t[1], &kc_val_next)) {
     t[2] = k_dup(k_at(t[1], 0));
@@ -28054,24 +28065,24 @@ V kf_run_key(V *a, V *c) {
       t[4] = k_dup(k_at(t[3], 0));
       t[5] = k_dup(k_str(&ks_30));
       t[6] = k_dup(t[4]);
-      k_binary(&t[5], K_ADD, 5290, 72);
+      k_binary(&t[5], K_ADD, 5293, 72);
       k_leave(&t[3], 2);
     } else if (true) {
       t[4] = k_dup(k_fn(&kv_run_render));
       t[6] = k_dup(t[2]);
-      k_call(&t[4], 1, 5290, 95);
+      k_call(&t[4], 1, 5293, 95);
       k_leave(&t[3], 1);
     } else {
-      k_no_arm(t[3], 5290, 27);
+      k_no_arm(t[3], 5293, 27);
     }
     k_leave(&t[1], 2);
   } else if (true) {
     t[2] = k_dup(k_fn(&kv_run_render));
     t[4] = k_dup(t[0]);
-    k_call(&t[2], 1, 5291, 20);
+    k_call(&t[2], 1, 5294, 20);
     k_leave(&t[1], 1);
   } else {
-    k_no_arm(t[1], 5287, 3);
+    k_no_arm(t[1], 5290, 3);
   }
   r = k_move(&t[1]);
 ret: __attribute__((unused));
@@ -28087,30 +28098,30 @@ V kf_run_has_entries(V *a, V *c) {
   if (k_is_variant(t[2], &kc_val_dict)) {
     t[3] = k_dup(t[1]);
     t[4] = k_dup(k_str(&ks_158));
-    k_binary(&t[3], K_EQ, 5298, 28);
-    if (!k_operand(t[3], "||", 5298, 37)) {
+    k_binary(&t[3], K_EQ, 5301, 28);
+    if (!k_operand(t[3], "||", 5301, 37)) {
       t[3] = k_dup(t[1]);
       t[4] = k_dup(k_str(&ks_329));
-      k_binary(&t[3], K_EQ, 5298, 45);
-      k_operand(t[3], "||", 5298, 37);
+      k_binary(&t[3], K_EQ, 5301, 45);
+      k_operand(t[3], "||", 5301, 37);
     }
     k_leave(&t[2], 1);
   } else if (k_is_variant(t[2], &kc_val_set)) {
     t[3] = k_dup(t[1]);
     t[4] = k_dup(k_str(&ks_330));
-    k_binary(&t[3], K_EQ, 5299, 27);
-    if (!k_operand(t[3], "||", 5299, 36)) {
+    k_binary(&t[3], K_EQ, 5302, 27);
+    if (!k_operand(t[3], "||", 5302, 36)) {
       t[3] = k_dup(t[1]);
       t[4] = k_dup(k_str(&ks_329));
-      k_binary(&t[3], K_EQ, 5299, 44);
-      k_operand(t[3], "||", 5299, 36);
+      k_binary(&t[3], K_EQ, 5302, 44);
+      k_operand(t[3], "||", 5302, 36);
     }
     k_leave(&t[2], 1);
   } else if (true) {
     t[3] = k_bool(false);
     k_leave(&t[2], 1);
   } else {
-    k_no_arm(t[2], 5297, 3);
+    k_no_arm(t[2], 5300, 3);
   }
   r = k_move(&t[2]);
 ret: __attribute__((unused));
@@ -28137,48 +28148,48 @@ V kf_run_entry_error(V *a, V *c) {
     k_leave(&t[4], 2);
   } else if (true) {
     t[5] = k_dup(k_builtin(&k_dict));
-    k_call(&t[5], 0, 5306, 122);
+    k_call(&t[5], 0, 5309, 122);
     t[6] = k_dup(k_str(&ks_18));
     k_tuple(&t[5], 2);
     k_leave(&t[4], 1);
   } else {
-    k_no_arm(t[4], 5306, 25);
+    k_no_arm(t[4], 5309, 25);
   }
-  if (!(k_is_tuple(t[4], 2))) k_no_match(t[4], "let", 5306, 3);
+  if (!(k_is_tuple(t[4], 2))) k_no_match(t[4], "let", 5309, 3);
   t[5] = k_dup(k_at(t[4], 0));
   t[6] = k_dup(k_at(t[4], 1));
   k_drop(&t[4]);
   t[7] = k_dup(t[2]);
-  k_field(&t[7], &kn_count, 5307, 10);
+  k_field(&t[7], &kn_count, 5310, 10);
   t[8] = k_dup(t[1]);
   t[9] = k_dup(k_str(&ks_158));
-  k_binary(&t[8], K_EQ, 5307, 29);
-  if (k_if(t[8], 5307, 21)) {
+  k_binary(&t[8], K_EQ, 5310, 29);
+  if (k_if(t[8], 5310, 21)) {
     t[8] = k_int(INT64_C(2));
   } else {
     t[8] = k_int(INT64_C(1));
   }
-  k_binary(&t[7], K_NE, 5307, 17);
-  if (k_if(t[7], 5307, 3)) {
+  k_binary(&t[7], K_NE, 5310, 17);
+  if (k_if(t[7], 5310, 3)) {
     t[7] = k_dup(t[1]);
     t[8] = k_dup(k_str(&ks_447));
-    k_binary(&t[7], K_ADD, 5308, 17);
+    k_binary(&t[7], K_ADD, 5311, 17);
     t[8] = k_dup(t[1]);
     t[9] = k_dup(k_str(&ks_158));
-    k_binary(&t[8], K_EQ, 5308, 39);
-    if (k_if(t[8], 5308, 31)) {
+    k_binary(&t[8], K_EQ, 5311, 39);
+    if (k_if(t[8], 5311, 31)) {
       t[8] = k_dup(k_str(&ks_500));
     } else {
       t[8] = k_dup(t[6]);
       t[9] = k_dup(k_str(&ks_157));
-      k_binary(&t[8], K_EQ, 5308, 80);
-      if (k_if(t[8], 5308, 72)) {
+      k_binary(&t[8], K_EQ, 5311, 80);
+      if (k_if(t[8], 5311, 72)) {
         t[8] = k_dup(k_str(&ks_501));
       } else {
         t[8] = k_dup(k_str(&ks_502));
       }
     }
-    k_binary(&t[7], K_ADD, 5308, 29);
+    k_binary(&t[7], K_ADD, 5311, 29);
     r = k_move(&t[7]);
     goto ret;
     t[7] = k_unit();
@@ -28188,26 +28199,26 @@ V kf_run_entry_error(V *a, V *c) {
   k_drop(&t[7]);
   t[7] = k_dup(t[1]);
   t[8] = k_dup(k_str(&ks_329));
-  k_binary(&t[7], K_EQ, 5310, 11);
-  if (!k_operand(t[7], "||", 5310, 23)) {
+  k_binary(&t[7], K_EQ, 5313, 11);
+  if (!k_operand(t[7], "||", 5313, 23)) {
     t[7] = k_dup(t[5]);
-    k_field(&t[7], &kn_count, 5310, 33);
+    k_field(&t[7], &kn_count, 5313, 33);
     t[8] = k_dup(t[3]);
-    k_binary(&t[7], K_LT, 5310, 40);
-    k_operand(t[7], "||", 5310, 23);
+    k_binary(&t[7], K_LT, 5313, 40);
+    k_operand(t[7], "||", 5313, 23);
   }
-  if (!k_operand(t[7], "||", 5310, 48)) {
+  if (!k_operand(t[7], "||", 5313, 48)) {
     t[7] = k_dup(t[5]);
-    k_member(&t[7], &kn_has, 5310, 58);
+    k_member(&t[7], &kn_has, 5313, 58);
     t[9] = k_dup(k_fn(&kv_run_key));
     t[11] = k_dup(t[2]);
     t[12] = k_int(INT64_C(0));
-    k_index(&t[11], 5310, 75);
-    k_call(&t[9], 1, 5310, 70);
-    k_call(&t[7], 1, 5310, 62);
-    k_operand(t[7], "||", 5310, 48);
+    k_index(&t[11], 5313, 75);
+    k_call(&t[9], 1, 5313, 70);
+    k_call(&t[7], 1, 5313, 62);
+    k_operand(t[7], "||", 5313, 48);
   }
-  if (k_if(t[7], 5310, 3)) {
+  if (k_if(t[7], 5313, 3)) {
     t[7] = k_dup(k_str(&ks_18));
     r = k_move(&t[7]);
     goto ret;
@@ -28219,13 +28230,13 @@ V kf_run_entry_error(V *a, V *c) {
   t[7] = k_dup(k_fn(&kv_run_too_many));
   t[9] = k_dup(k_str(&ks_503));
   t[10] = k_dup(t[6]);
-  k_binary(&t[9], K_ADD, 5311, 24);
+  k_binary(&t[9], K_ADD, 5314, 24);
   t[10] = k_dup(t[5]);
-  k_field(&t[10], &kn_count, 5311, 39);
+  k_field(&t[10], &kn_count, 5314, 39);
   t[11] = k_int(INT64_C(1));
-  k_binary(&t[10], K_ADD, 5311, 46);
+  k_binary(&t[10], K_ADD, 5314, 46);
   t[11] = k_dup(t[3]);
-  k_call(&t[7], 3, 5311, 15);
+  k_call(&t[7], 3, 5314, 15);
   k_leave(&t[4], 3);
   r = k_move(&t[4]);
 ret: __attribute__((unused));
@@ -28238,7 +28249,7 @@ V kl_79(V *a, V *c) {
   V t[2] = {{0}}, r;
   k_take(t, a, 1);
   t[1] = k_dup(t[0]);
-  k_field(&t[1], &kn_1, 5344, 51);
+  k_field(&t[1], &kn_1, 5347, 51);
   r = k_move(&t[1]);
 ret: __attribute__((unused));
   k_clear(t, 0, 2);
@@ -28251,19 +28262,19 @@ V kl_80(V *a, V *c) {
   k_take(t, a, 1);
   t[1] = k_dup(k_constructor(&kc_val_tuple));
   t[3] = k_dup(t[0]);
-  k_field(&t[3], &kn_1, 5345, 74);
-  k_field(&t[3], &kn_0, 5345, 76);
+  k_field(&t[3], &kn_1, 5348, 74);
+  k_field(&t[3], &kn_0, 5348, 76);
   t[4] = k_dup(t[0]);
-  k_field(&t[4], &kn_1, 5345, 84);
-  k_field(&t[4], &kn_1, 5345, 86);
+  k_field(&t[4], &kn_1, 5348, 84);
+  k_field(&t[4], &kn_1, 5348, 86);
   k_list(&t[3], 2);
   t[4] = k_dup(c[0]);
   t[5] = k_int(INT64_C(1));
-  k_binary(&t[4], K_SUB, 5345, 94);
+  k_binary(&t[4], K_SUB, 5348, 94);
   t[5] = k_dup(t[0]);
-  k_field(&t[5], &kn_0, 5345, 104);
-  k_binary(&t[4], K_SUB, 5345, 98);
-  k_call(&t[1], 2, 5345, 68);
+  k_field(&t[5], &kn_0, 5348, 104);
+  k_binary(&t[4], K_SUB, 5348, 98);
+  k_call(&t[1], 2, 5348, 68);
   r = k_move(&t[1]);
 ret: __attribute__((unused));
   k_clear(t, 0, 6);
@@ -28275,7 +28286,7 @@ V kl_81(V *a, V *c) {
   V t[2] = {{0}}, r;
   k_take(t, a, 1);
   t[1] = k_dup(t[0]);
-  k_field(&t[1], &kn_0, 5346, 44);
+  k_field(&t[1], &kn_0, 5349, 44);
   r = k_move(&t[1]);
 ret: __attribute__((unused));
   k_clear(t, 0, 2);
@@ -28294,28 +28305,28 @@ V kf_run_entry_method(V *a, V *c) {
     t[8] = k_bool(false);
     k_leave(&t[7], 1);
   } else {
-    k_no_arm(t[7], 5316, 15);
+    k_no_arm(t[7], 5319, 15);
   }
   t[8] = k_dup(k_fn(&kv_run_has_entries));
   t[10] = k_dup(t[0]);
   t[11] = k_dup(t[2]);
-  k_call(&t[8], 2, 5317, 21);
-  if (k_if(t[8], 5317, 3)) {
+  k_call(&t[8], 2, 5320, 21);
+  if (k_if(t[8], 5320, 3)) {
     t[8] = k_dup(k_fn(&kv_run_entry_error));
     t[10] = k_dup(t[0]);
     t[11] = k_dup(t[2]);
     t[12] = k_dup(t[3]);
     t[13] = k_dup(t[5]);
-    k_call(&t[8], 4, 5318, 34);
+    k_call(&t[8], 4, 5321, 34);
     t[9] = k_dup(t[8]);
     t[10] = k_dup(k_str(&ks_18));
-    k_binary(&t[9], K_NE, 5319, 16);
-    if (k_if(t[9], 5319, 5)) {
+    k_binary(&t[9], K_NE, 5322, 16);
+    if (k_if(t[9], 5322, 5)) {
       t[9] = k_dup(k_constructor(&kc_some));
       t[11] = k_dup(k_fn(&kv_run_fail));
       t[13] = k_dup(t[8]);
-      k_call(&t[11], 1, 5319, 44);
-      k_call(&t[9], 1, 5319, 35);
+      k_call(&t[11], 1, 5322, 44);
+      k_call(&t[9], 1, 5322, 35);
       r = k_move(&t[9]);
       goto ret;
       t[9] = k_unit();
@@ -28326,58 +28337,58 @@ V kf_run_entry_method(V *a, V *c) {
     t[9] = k_dup(k_fn(&kv_run_key));
     t[11] = k_dup(t[3]);
     t[12] = k_int(INT64_C(0));
-    k_index(&t[11], 5320, 27);
-    k_call(&t[9], 1, 5320, 22);
+    k_index(&t[11], 5323, 27);
+    k_call(&t[9], 1, 5323, 22);
     t[10] = k_dup(t[2]);
     t[11] = k_dup(k_str(&ks_329));
-    k_binary(&t[10], K_EQ, 5321, 27);
-    if (k_if(t[10], 5321, 19)) {
+    k_binary(&t[10], K_EQ, 5324, 27);
+    if (k_if(t[10], 5324, 19)) {
       t[10] = k_dup(t[1]);
-      k_member(&t[10], &kn_remove, 5321, 48);
+      k_member(&t[10], &kn_remove, 5324, 48);
       t[12] = k_dup(t[9]);
-      k_call(&t[10], 1, 5321, 55);
+      k_call(&t[10], 1, 5324, 55);
     } else {
       t[10] = k_dup(t[1]);
-      k_member(&t[10], &kn_set, 5321, 77);
+      k_member(&t[10], &kn_set, 5324, 77);
       t[12] = k_dup(t[9]);
       t[13] = k_dup(t[3]);
       t[14] = k_int(INT64_C(0));
-      k_index(&t[13], 5321, 92);
+      k_index(&t[13], 5324, 92);
       t[14] = k_dup(t[7]);
-      if (k_if(t[14], 5321, 97)) {
+      if (k_if(t[14], 5324, 97)) {
         t[14] = k_dup(t[3]);
         t[15] = k_int(INT64_C(1));
-        k_index(&t[14], 5321, 112);
+        k_index(&t[14], 5324, 112);
       } else {
         t[14] = k_dup(k_case(&kc_val_unit));
       }
       k_tuple(&t[13], 2);
-      k_call(&t[10], 2, 5321, 81);
+      k_call(&t[10], 2, 5324, 81);
     }
     t[11] = k_dup(t[10]);
-    k_field(&t[11], &kn_count, 5322, 24);
+    k_field(&t[11], &kn_count, 5325, 24);
     t[12] = k_dup(t[1]);
-    k_field(&t[12], &kn_count, 5322, 40);
-    k_binary(&t[11], K_GT, 5322, 31);
+    k_field(&t[12], &kn_count, 5325, 40);
+    k_binary(&t[11], K_GT, 5325, 31);
     t[12] = k_dup(k_constructor(&kc_some));
     t[14] = k_dup(k_fn(&kv_run_give));
     t[16] = k_dup(t[7]);
-    if (k_if(t[16], 5323, 26)) {
+    if (k_if(t[16], 5326, 26)) {
       t[16] = k_dup(k_constructor(&kc_val_dict));
       t[18] = k_dup(t[10]);
       t[19] = k_dup(t[6]);
-      k_call(&t[16], 2, 5323, 45);
+      k_call(&t[16], 2, 5326, 45);
     } else {
       t[16] = k_dup(k_constructor(&kc_val_set));
       t[18] = k_dup(t[10]);
       t[19] = k_dup(t[6]);
-      k_call(&t[16], 2, 5323, 75);
+      k_call(&t[16], 2, 5326, 75);
     }
-    k_call(&t[14], 1, 5323, 25);
-    k_member(&t[14], &kn_with, 5323, 91);
+    k_call(&t[14], 1, 5326, 25);
+    k_member(&t[14], &kn_with, 5326, 91);
     t[16] = k_dup(t[11]);
-    k_call_labeled(&t[14], 1, (KName *const[]){&kn_grown}, 5323, 96);
-    k_call(&t[12], 1, 5323, 16);
+    k_call_labeled(&t[14], 1, (KName *const[]){&kn_grown}, 5326, 96);
+    k_call(&t[12], 1, 5326, 16);
     r = k_move(&t[12]);
     goto ret;
     t[12] = k_unit();
@@ -28392,50 +28403,50 @@ V kf_run_entry_method(V *a, V *c) {
     k_leave(&t[8], 1);
   } else if (k_is_string(t[8], &ks_403)) {
     t[9] = k_dup(t[7]);
-    if (k_if(t[9], 5327, 14)) {
+    if (k_if(t[9], 5330, 14)) {
       t[9] = k_int(INT64_C(1));
     } else {
       t[9] = k_int(INT64_C(0));
       t[10] = k_int(INT64_C(1));
-      k_binary(&t[9], K_SUB, 5327, 36);
+      k_binary(&t[9], K_SUB, 5330, 36);
     }
     k_leave(&t[8], 1);
   } else if (k_is_string(t[8], &ks_405)) {
     t[9] = k_dup(t[7]);
-    if (k_if(t[9], 5328, 15)) {
+    if (k_if(t[9], 5331, 15)) {
       t[9] = k_int(INT64_C(0));
     } else {
       t[9] = k_int(INT64_C(0));
       t[10] = k_int(INT64_C(1));
-      k_binary(&t[9], K_SUB, 5328, 37);
+      k_binary(&t[9], K_SUB, 5331, 37);
     }
     k_leave(&t[8], 1);
   } else if (k_is_string(t[8], &ks_406)) {
     t[9] = k_dup(t[7]);
-    if (k_if(t[9], 5329, 17)) {
+    if (k_if(t[9], 5332, 17)) {
       t[9] = k_int(INT64_C(0));
     } else {
       t[9] = k_int(INT64_C(0));
       t[10] = k_int(INT64_C(1));
-      k_binary(&t[9], K_SUB, 5329, 39);
+      k_binary(&t[9], K_SUB, 5332, 39);
     }
     k_leave(&t[8], 1);
   } else if (k_is_string(t[8], &ks_408)) {
     t[9] = k_dup(t[7]);
-    if (k_if(t[9], 5330, 18)) {
+    if (k_if(t[9], 5333, 18)) {
       t[9] = k_int(INT64_C(0));
     } else {
       t[9] = k_int(INT64_C(0));
       t[10] = k_int(INT64_C(1));
-      k_binary(&t[9], K_SUB, 5330, 40);
+      k_binary(&t[9], K_SUB, 5333, 40);
     }
     k_leave(&t[8], 1);
   } else if (k_is_string(t[8], &ks_416)) {
     t[9] = k_dup(t[7]);
-    if (k_if(t[9], 5331, 16)) {
+    if (k_if(t[9], 5334, 16)) {
       t[9] = k_int(INT64_C(0));
       t[10] = k_int(INT64_C(1));
-      k_binary(&t[9], K_SUB, 5331, 27);
+      k_binary(&t[9], K_SUB, 5334, 27);
     } else {
       t[9] = k_int(INT64_C(0));
     }
@@ -28443,15 +28454,15 @@ V kf_run_entry_method(V *a, V *c) {
   } else if (true) {
     t[9] = k_int(INT64_C(0));
     t[10] = k_int(INT64_C(1));
-    k_binary(&t[9], K_SUB, 5332, 10);
+    k_binary(&t[9], K_SUB, 5335, 10);
     k_leave(&t[8], 1);
   } else {
-    k_no_arm(t[8], 5325, 15);
+    k_no_arm(t[8], 5328, 15);
   }
   t[9] = k_dup(t[8]);
   t[10] = k_int(INT64_C(0));
-  k_binary(&t[9], K_LT, 5334, 12);
-  if (k_if(t[9], 5334, 3)) {
+  k_binary(&t[9], K_LT, 5337, 12);
+  if (k_if(t[9], 5337, 3)) {
     t[9] = k_dup(k_case(&kc_none));
     r = k_move(&t[9]);
     goto ret;
@@ -28465,16 +28476,16 @@ V kf_run_entry_method(V *a, V *c) {
   t[12] = k_dup(t[3]);
   t[13] = k_dup(t[4]);
   t[14] = k_dup(t[8]);
-  k_call(&t[9], 4, 5335, 32);
+  k_call(&t[9], 4, 5338, 32);
   t[10] = k_dup(t[9]);
   t[11] = k_dup(k_str(&ks_18));
-  k_binary(&t[10], K_NE, 5336, 14);
-  if (k_if(t[10], 5336, 3)) {
+  k_binary(&t[10], K_NE, 5339, 14);
+  if (k_if(t[10], 5339, 3)) {
     t[10] = k_dup(k_constructor(&kc_some));
     t[12] = k_dup(k_fn(&kv_run_fail));
     t[14] = k_dup(t[9]);
-    k_call(&t[12], 1, 5336, 42);
-    k_call(&t[10], 1, 5336, 33);
+    k_call(&t[12], 1, 5339, 42);
+    k_call(&t[10], 1, 5339, 33);
     r = k_move(&t[10]);
     goto ret;
     t[10] = k_unit();
@@ -28484,11 +28495,11 @@ V kf_run_entry_method(V *a, V *c) {
   k_drop(&t[10]);
   t[10] = k_dup(t[8]);
   t[11] = k_int(INT64_C(0));
-  k_binary(&t[10], K_EQ, 5337, 23);
-  if (k_if(t[10], 5337, 14)) {
+  k_binary(&t[10], K_EQ, 5340, 23);
+  if (k_if(t[10], 5340, 14)) {
     t[10] = k_dup(t[1]);
-    k_member(&t[10], &kn_values, 5337, 37);
-    k_call(&t[10], 0, 5337, 44);
+    k_member(&t[10], &kn_values, 5340, 37);
+    k_call(&t[10], 0, 5340, 44);
   } else {
     k_list(&t[10], 0);
   }
@@ -28498,24 +28509,24 @@ V kf_run_entry_method(V *a, V *c) {
   if (k_is_string(t[15], &ks_404)) {
     t[16] = k_dup(k_constructor(&kc_val_bool));
     t[18] = k_dup(t[1]);
-    k_member(&t[18], &kn_has, 5339, 30);
+    k_member(&t[18], &kn_has, 5342, 30);
     t[20] = k_dup(k_fn(&kv_run_key));
     t[22] = k_dup(t[3]);
     t[23] = k_int(INT64_C(0));
-    k_index(&t[22], 5339, 47);
-    k_call(&t[20], 1, 5339, 42);
-    k_call(&t[18], 1, 5339, 34);
-    k_call(&t[16], 1, 5339, 22);
+    k_index(&t[22], 5342, 47);
+    k_call(&t[20], 1, 5342, 42);
+    k_call(&t[18], 1, 5342, 34);
+    k_call(&t[16], 1, 5342, 22);
     k_leave(&t[15], 1);
   } else if (k_is_string(t[15], &ks_403)) {
     t[16] = k_dup(t[1]);
-    k_member(&t[16], &kn_get, 5340, 27);
+    k_member(&t[16], &kn_get, 5343, 27);
     t[18] = k_dup(k_fn(&kv_run_key));
     t[20] = k_dup(t[3]);
     t[21] = k_int(INT64_C(0));
-    k_index(&t[20], 5340, 44);
-    k_call(&t[18], 1, 5340, 39);
-    k_call(&t[16], 1, 5340, 31);
+    k_index(&t[20], 5343, 44);
+    k_call(&t[18], 1, 5343, 39);
+    k_call(&t[16], 1, 5343, 31);
     if (k_is_variant(t[16], &kc_some) && k_is_tuple(k_at(t[16], 0), 2)) {
       t[17] = k_dup(k_at(k_at(t[16], 0), 1));
       t[18] = k_dup(k_constructor(&kc_val_variant));
@@ -28523,54 +28534,54 @@ V kf_run_entry_method(V *a, V *c) {
       t[21] = k_dup(t[17]);
       k_list(&t[21], 1);
       t[22] = k_dup(t[6]);
-      k_call(&t[18], 3, 5341, 38);
+      k_call(&t[18], 3, 5344, 38);
       k_leave(&t[16], 2);
     } else if (k_is_case(t[16], &kc_none)) {
       t[17] = k_dup(k_constructor(&kc_val_variant));
       t[19] = k_dup(k_str(&ks_115));
       k_list(&t[20], 0);
       t[21] = k_int(INT64_C(0));
-      k_call(&t[17], 3, 5342, 26);
+      k_call(&t[17], 3, 5345, 26);
       k_leave(&t[16], 1);
     } else {
-      k_no_arm(t[16], 5340, 14);
+      k_no_arm(t[16], 5343, 14);
     }
     k_leave(&t[15], 1);
   } else if (k_is_string(t[15], &ks_406)) {
     t[16] = k_dup(k_constructor(&kc_val_list));
     t[18] = k_dup(t[10]);
-    k_member(&t[18], &kn_map, 5344, 30);
+    k_member(&t[18], &kn_map, 5347, 30);
     k_closure(&t[20], kl_79, 1, 0);
-    k_call(&t[18], 1, 5344, 34);
+    k_call(&t[18], 1, 5347, 34);
     t[19] = k_dup(t[6]);
-    k_call(&t[16], 2, 5344, 25);
+    k_call(&t[16], 2, 5347, 25);
     k_leave(&t[15], 1);
   } else if (k_is_string(t[15], &ks_408)) {
     t[16] = k_dup(k_constructor(&kc_val_list));
     t[18] = k_dup(t[10]);
-    k_member(&t[18], &kn_enumerated, 5345, 31);
-    k_call(&t[18], 0, 5345, 42);
-    k_member(&t[18], &kn_map, 5345, 44);
+    k_member(&t[18], &kn_enumerated, 5348, 31);
+    k_call(&t[18], 0, 5348, 42);
+    k_member(&t[18], &kn_map, 5348, 44);
     t[20] = k_dup(t[6]);
     k_closure(&t[20], kl_80, 1, 1);
-    k_call(&t[18], 1, 5345, 48);
+    k_call(&t[18], 1, 5348, 48);
     t[19] = k_dup(t[6]);
-    k_call(&t[16], 2, 5345, 26);
+    k_call(&t[16], 2, 5348, 26);
     k_leave(&t[15], 1);
   } else if (true) {
     t[16] = k_dup(k_constructor(&kc_val_list));
     t[18] = k_dup(t[10]);
-    k_member(&t[18], &kn_map, 5346, 23);
+    k_member(&t[18], &kn_map, 5349, 23);
     k_closure(&t[20], kl_81, 1, 0);
-    k_call(&t[18], 1, 5346, 27);
+    k_call(&t[18], 1, 5349, 27);
     t[19] = k_dup(t[6]);
-    k_call(&t[16], 2, 5346, 18);
+    k_call(&t[16], 2, 5349, 18);
     k_leave(&t[15], 1);
   } else {
-    k_no_arm(t[15], 5338, 17);
+    k_no_arm(t[15], 5341, 17);
   }
-  k_call(&t[13], 1, 5338, 16);
-  k_call(&t[11], 1, 5338, 7);
+  k_call(&t[13], 1, 5341, 16);
+  k_call(&t[11], 1, 5341, 7);
   k_leave(&t[7], 4);
   r = k_move(&t[7]);
 ret: __attribute__((unused));
@@ -28590,17 +28601,17 @@ V kf_run_some(V *a, V *c) {
     t[7] = k_dup(t[3]);
     k_list(&t[7], 1);
     t[8] = k_dup(t[1]);
-    k_call(&t[4], 3, 5352, 30);
+    k_call(&t[4], 3, 5355, 30);
     k_leave(&t[2], 2);
   } else if (k_is_case(t[2], &kc_none)) {
     t[3] = k_dup(k_constructor(&kc_val_variant));
     t[5] = k_dup(k_str(&ks_115));
     k_list(&t[6], 0);
     t[7] = k_int(INT64_C(0));
-    k_call(&t[3], 3, 5353, 24);
+    k_call(&t[3], 3, 5356, 24);
     k_leave(&t[2], 1);
   } else {
-    k_no_arm(t[2], 5351, 3);
+    k_no_arm(t[2], 5354, 3);
   }
   r = k_move(&t[2]);
 ret: __attribute__((unused));
@@ -28617,14 +28628,14 @@ V kf_run_bounds(V *a, V *c) {
   t[6] = k_dup(t[0]);
   t[7] = k_dup(t[1]);
   t[8] = k_int(INT64_C(2));
-  k_call(&t[3], 4, 5359, 32);
+  k_call(&t[3], 4, 5362, 32);
   t[4] = k_dup(t[3]);
   t[5] = k_dup(k_str(&ks_18));
-  k_binary(&t[4], K_NE, 5360, 14);
-  if (k_if(t[4], 5360, 3)) {
+  k_binary(&t[4], K_NE, 5363, 14);
+  if (k_if(t[4], 5363, 3)) {
     t[4] = k_dup(k_constructor(&kc_err));
     t[6] = k_dup(t[3]);
-    k_call(&t[4], 1, 5360, 32);
+    k_call(&t[4], 1, 5363, 32);
     r = k_move(&t[4]);
     goto ret;
     t[4] = k_unit();
@@ -28634,32 +28645,32 @@ V kf_run_bounds(V *a, V *c) {
   k_drop(&t[4]);
   t[4] = k_dup(t[0]);
   t[5] = k_int(INT64_C(0));
-  k_index(&t[4], 5361, 13);
+  k_index(&t[4], 5364, 13);
   if (k_is_variant(t[4], &kc_val_int)) {
     t[5] = k_dup(k_at(t[4], 0));
     t[6] = k_dup(t[0]);
     t[7] = k_int(INT64_C(1));
-    k_index(&t[6], 5362, 32);
+    k_index(&t[6], 5365, 32);
     if (k_is_variant(t[6], &kc_val_int)) {
       t[7] = k_dup(k_at(t[6], 0));
       t[8] = k_dup(k_builtin(&k_min));
       t[10] = k_dup(k_builtin(&k_max));
       t[12] = k_dup(t[5]);
       t[13] = k_int(INT64_C(0));
-      k_call(&t[10], 2, 5364, 26);
+      k_call(&t[10], 2, 5367, 26);
       t[11] = k_dup(t[2]);
-      k_call(&t[8], 2, 5364, 22);
+      k_call(&t[8], 2, 5367, 22);
       t[9] = k_dup(k_constructor(&kc_ok));
       t[11] = k_dup(t[8]);
       t[12] = k_dup(k_builtin(&k_min));
       t[14] = k_dup(k_builtin(&k_max));
       t[16] = k_dup(t[7]);
       t[17] = k_dup(t[8]);
-      k_call(&t[14], 2, 5365, 32);
+      k_call(&t[14], 2, 5368, 32);
       t[15] = k_dup(t[2]);
-      k_call(&t[12], 2, 5365, 28);
+      k_call(&t[12], 2, 5368, 28);
       k_tuple(&t[11], 2);
-      k_call(&t[9], 1, 5365, 18);
+      k_call(&t[9], 1, 5368, 18);
       r = k_move(&t[9]);
       goto ret;
       t[9] = k_unit();
@@ -28669,19 +28680,19 @@ V kf_run_bounds(V *a, V *c) {
       t[7] = k_unit();
       k_leave(&t[6], 1);
     } else {
-      k_no_arm(t[6], 5362, 22);
+      k_no_arm(t[6], 5365, 22);
     }
     k_leave(&t[4], 2);
   } else if (true) {
     t[5] = k_unit();
     k_leave(&t[4], 1);
   } else {
-    k_no_arm(t[4], 5361, 3);
+    k_no_arm(t[4], 5364, 3);
   }
   k_drop(&t[4]);
   t[4] = k_dup(k_constructor(&kc_err));
   t[6] = k_dup(k_str(&ks_504));
-  k_call(&t[4], 1, 5371, 6);
+  k_call(&t[4], 1, 5374, 6);
   k_leave(&t[3], 1);
   r = k_move(&t[3]);
 ret: __attribute__((unused));
@@ -28696,18 +28707,18 @@ V kl_82(V *a, V *c) {
   t[1] = k_dup(k_constructor(&kc_val_tuple));
   t[3] = k_dup(k_constructor(&kc_val_int));
   t[5] = k_dup(t[0]);
-  k_field(&t[5], &kn_0, 5422, 82);
-  k_call(&t[3], 1, 5422, 77);
+  k_field(&t[5], &kn_0, 5425, 82);
+  k_call(&t[3], 1, 5425, 77);
   t[4] = k_dup(t[0]);
-  k_field(&t[4], &kn_1, 5422, 91);
+  k_field(&t[4], &kn_1, 5425, 91);
   k_list(&t[3], 2);
   t[4] = k_dup(c[0]);
   t[5] = k_int(INT64_C(1));
-  k_binary(&t[4], K_SUB, 5422, 99);
+  k_binary(&t[4], K_SUB, 5425, 99);
   t[5] = k_dup(t[0]);
-  k_field(&t[5], &kn_0, 5422, 109);
-  k_binary(&t[4], K_SUB, 5422, 103);
-  k_call(&t[1], 2, 5422, 68);
+  k_field(&t[5], &kn_0, 5425, 109);
+  k_binary(&t[4], K_SUB, 5425, 103);
+  k_call(&t[1], 2, 5425, 68);
   r = k_move(&t[1]);
 ret: __attribute__((unused));
   k_clear(t, 0, 6);
@@ -28721,7 +28732,7 @@ V kl_83(V *a, V *c) {
   t[1] = k_dup(k_fn(&kv_run_equal));
   t[3] = k_dup(t[0]);
   t[4] = k_dup(*k_cell(c[0]));
-  k_call(&t[1], 2, 5434, 52);
+  k_call(&t[1], 2, 5437, 52);
   r = k_move(&t[1]);
 ret: __attribute__((unused));
   k_clear(t, 0, 5);
@@ -28733,41 +28744,41 @@ V kf_run_list_method(V *a, V *c) {
   V t[24] = {{0}}, r;
   k_take(t, a, 6);
   t[6] = k_dup(t[0]);
-  k_field(&t[6], &kn_count, 5376, 20);
+  k_field(&t[6], &kn_count, 5379, 20);
   t[7] = k_dup(t[1]);
   t[8] = k_dup(k_str(&ks_327));
-  k_binary(&t[7], K_EQ, 5377, 11);
-  if (!k_operand(t[7], "||", 5377, 23)) {
+  k_binary(&t[7], K_EQ, 5380, 11);
+  if (!k_operand(t[7], "||", 5380, 23)) {
     t[7] = k_dup(t[1]);
     t[8] = k_dup(k_str(&ks_158));
-    k_binary(&t[7], K_EQ, 5377, 31);
-    k_operand(t[7], "||", 5377, 23);
+    k_binary(&t[7], K_EQ, 5380, 31);
+    k_operand(t[7], "||", 5380, 23);
   }
-  if (!k_operand(t[7], "||", 5377, 40)) {
+  if (!k_operand(t[7], "||", 5380, 40)) {
     t[7] = k_dup(t[1]);
     t[8] = k_dup(k_str(&ks_328));
-    k_binary(&t[7], K_EQ, 5377, 48);
-    k_operand(t[7], "||", 5377, 40);
+    k_binary(&t[7], K_EQ, 5380, 48);
+    k_operand(t[7], "||", 5380, 40);
   }
-  if (k_if(t[7], 5377, 3)) {
+  if (k_if(t[7], 5380, 3)) {
     t[7] = k_dup(k_fn(&kv_run_change_error));
     t[9] = k_dup(t[6]);
     t[10] = k_dup(t[1]);
     t[11] = k_dup(t[2]);
     t[12] = k_dup(t[4]);
-    k_call(&t[7], 4, 5378, 35);
+    k_call(&t[7], 4, 5381, 35);
     t[8] = k_dup(t[7]);
     t[9] = k_dup(k_str(&ks_18));
-    k_binary(&t[8], K_NE, 5379, 16);
-    if (k_if(t[8], 5379, 5)) {
+    k_binary(&t[8], K_NE, 5382, 16);
+    if (k_if(t[8], 5382, 5)) {
       t[8] = k_dup(k_constructor(&kc_some));
       t[10] = k_dup(k_fn(&kv_run_fail));
       t[12] = k_dup(t[7]);
-      k_call(&t[10], 1, 5379, 44);
-      k_member(&t[10], &kn_with, 5379, 53);
+      k_call(&t[10], 1, 5382, 44);
+      k_member(&t[10], &kn_with, 5382, 53);
       t[12] = k_dup(t[6]);
-      k_call_labeled(&t[10], 1, (KName *const[]){&kn_items}, 5379, 58);
-      k_call(&t[8], 1, 5379, 35);
+      k_call_labeled(&t[10], 1, (KName *const[]){&kn_items}, 5382, 58);
+      k_call(&t[8], 1, 5382, 35);
       r = k_move(&t[8]);
       goto ret;
       t[8] = k_unit();
@@ -28778,55 +28789,55 @@ V kf_run_list_method(V *a, V *c) {
     t[8] = k_dup(t[1]);
     if (k_is_string(t[8], &ks_327)) {
       t[9] = k_dup(t[0]);
-      k_member(&t[9], &kn_append, 5381, 24);
+      k_member(&t[9], &kn_append, 5384, 24);
       t[11] = k_dup(t[2]);
       t[12] = k_int(INT64_C(0));
-      k_index(&t[11], 5381, 36);
-      k_call(&t[9], 1, 5381, 31);
+      k_index(&t[11], 5384, 36);
+      k_call(&t[9], 1, 5384, 31);
       k_leave(&t[8], 1);
     } else if (k_is_string(t[8], &ks_158)) {
       t[9] = k_dup(t[2]);
       t[10] = k_int(INT64_C(0));
-      k_index(&t[9], 5382, 26);
+      k_index(&t[9], 5385, 26);
       if (k_is_variant(t[9], &kc_val_int)) {
         t[10] = k_dup(k_at(t[9], 0));
         t[11] = k_dup(t[0]);
-        k_member(&t[11], &kn_set, 5382, 51);
+        k_member(&t[11], &kn_set, 5385, 51);
         t[13] = k_dup(t[10]);
         t[14] = k_dup(t[2]);
         t[15] = k_int(INT64_C(1));
-        k_index(&t[14], 5382, 63);
-        k_call(&t[11], 2, 5382, 55);
+        k_index(&t[14], 5385, 63);
+        k_call(&t[11], 2, 5385, 55);
         k_leave(&t[9], 2);
       } else if (true) {
         t[10] = k_dup(t[0]);
         k_leave(&t[9], 1);
       } else {
-        k_no_arm(t[9], 5382, 16);
+        k_no_arm(t[9], 5385, 16);
       }
       k_leave(&t[8], 1);
     } else if (true) {
       t[9] = k_dup(t[0]);
-      k_member(&t[9], &kn_drop_last, 5383, 17);
-      k_call(&t[9], 0, 5383, 27);
+      k_member(&t[9], &kn_drop_last, 5386, 17);
+      k_call(&t[9], 0, 5386, 27);
       k_leave(&t[8], 1);
     } else {
-      k_no_arm(t[8], 5380, 19);
+      k_no_arm(t[8], 5383, 19);
     }
     t[9] = k_dup(k_constructor(&kc_some));
     t[11] = k_dup(k_fn(&kv_run_count));
     t[13] = k_dup(k_constructor(&kc_val_list));
     t[15] = k_dup(t[8]);
     t[16] = k_dup(t[5]);
-    k_call(&t[13], 2, 5385, 35);
+    k_call(&t[13], 2, 5388, 35);
     t[14] = k_dup(t[6]);
-    k_call(&t[11], 2, 5385, 26);
-    k_member(&t[11], &kn_with, 5385, 56);
+    k_call(&t[11], 2, 5388, 26);
+    k_member(&t[11], &kn_with, 5388, 56);
     t[13] = k_dup(t[1]);
     t[14] = k_dup(k_str(&ks_327));
-    k_binary(&t[13], K_EQ, 5385, 74);
-    k_call_labeled(&t[11], 1, (KName *const[]){&kn_grown}, 5385, 61);
-    k_call(&t[9], 1, 5385, 16);
+    k_binary(&t[13], K_EQ, 5388, 74);
+    k_call_labeled(&t[11], 1, (KName *const[]){&kn_grown}, 5388, 61);
+    k_call(&t[9], 1, 5388, 16);
     r = k_move(&t[9]);
     goto ret;
     t[9] = k_unit();
@@ -28872,15 +28883,15 @@ V kf_run_list_method(V *a, V *c) {
   } else if (true) {
     t[8] = k_int(INT64_C(0));
     t[9] = k_int(INT64_C(1));
-    k_binary(&t[8], K_SUB, 5399, 10);
+    k_binary(&t[8], K_SUB, 5402, 10);
     k_leave(&t[7], 1);
   } else {
-    k_no_arm(t[7], 5387, 15);
+    k_no_arm(t[7], 5390, 15);
   }
   t[8] = k_dup(t[7]);
   t[9] = k_int(INT64_C(0));
-  k_binary(&t[8], K_LT, 5401, 12);
-  if (k_if(t[8], 5401, 3)) {
+  k_binary(&t[8], K_LT, 5404, 12);
+  if (k_if(t[8], 5404, 3)) {
     t[8] = k_dup(k_case(&kc_none));
     r = k_move(&t[8]);
     goto ret;
@@ -28894,16 +28905,16 @@ V kf_run_list_method(V *a, V *c) {
   t[11] = k_dup(t[2]);
   t[12] = k_dup(t[3]);
   t[13] = k_dup(t[7]);
-  k_call(&t[8], 4, 5402, 32);
+  k_call(&t[8], 4, 5405, 32);
   t[9] = k_dup(t[8]);
   t[10] = k_dup(k_str(&ks_18));
-  k_binary(&t[9], K_NE, 5403, 14);
-  if (k_if(t[9], 5403, 3)) {
+  k_binary(&t[9], K_NE, 5406, 14);
+  if (k_if(t[9], 5406, 3)) {
     t[9] = k_dup(k_constructor(&kc_some));
     t[11] = k_dup(k_fn(&kv_run_fail));
     t[13] = k_dup(t[8]);
-    k_call(&t[11], 1, 5403, 42);
-    k_call(&t[9], 1, 5403, 33);
+    k_call(&t[11], 1, 5406, 42);
+    k_call(&t[9], 1, 5406, 33);
     r = k_move(&t[9]);
     goto ret;
     t[9] = k_unit();
@@ -28916,7 +28927,7 @@ V kf_run_list_method(V *a, V *c) {
   if (k_is_string(t[11], &ks_415)) {
     t[12] = k_int(INT64_C(0));
     t[13] = k_dup(t[0]);
-    k_for(t[13], 5407, 7);
+    k_for(t[13], 5410, 7);
     for (int64_t n_172 = 0; k_next(t[13], n_172, &t[14]); n_172++) {
       t[15] = k_new_cell();
       k_set(k_cell(t[15]), k_move(&t[14]));
@@ -28927,17 +28938,17 @@ V kf_run_list_method(V *a, V *c) {
         t[20] = k_dup(k_str(&ks_65));
         t[21] = k_dup(t[12]);
         t[22] = k_dup(t[17]);
-        k_call(&t[18], 3, 5410, 38);
+        k_call(&t[18], 3, 5413, 38);
         t[19] = k_dup(t[18]);
-        k_field(&t[19], &kn_error, 5411, 20);
+        k_field(&t[19], &kn_error, 5414, 20);
         t[20] = k_dup(k_str(&ks_18));
-        k_binary(&t[19], K_NE, 5411, 27);
-        if (k_if(t[19], 5411, 13)) {
+        k_binary(&t[19], K_NE, 5414, 27);
+        if (k_if(t[19], 5414, 13)) {
           t[19] = k_dup(k_constructor(&kc_some));
           t[21] = k_dup(k_fn(&kv_run_fail));
           t[23] = k_dup(k_str(&ks_505));
-          k_call(&t[21], 1, 5411, 55);
-          k_call(&t[19], 1, 5411, 46);
+          k_call(&t[21], 1, 5414, 55);
+          k_call(&t[19], 1, 5414, 46);
           r = k_move(&t[19]);
           goto ret;
           t[19] = k_unit();
@@ -28947,7 +28958,7 @@ V kf_run_list_method(V *a, V *c) {
         k_drop(&t[19]);
         t[19] = k_dup(t[12]);
         t[20] = k_dup(t[17]);
-        k_binary(&t[19], K_ADD, 5412, 27);
+        k_binary(&t[19], K_ADD, 5415, 27);
         k_set(&t[12], k_move(&t[19]));
         t[19] = k_unit();
         k_leave(&t[18], 1);
@@ -28956,14 +28967,14 @@ V kf_run_list_method(V *a, V *c) {
         t[17] = k_dup(k_constructor(&kc_some));
         t[19] = k_dup(k_fn(&kv_run_fail));
         t[21] = k_dup(k_str(&ks_506));
-        k_call(&t[19], 1, 5414, 38);
-        k_call(&t[17], 1, 5414, 29);
+        k_call(&t[19], 1, 5417, 38);
+        k_call(&t[17], 1, 5417, 29);
         r = k_move(&t[17]);
         goto ret;
         t[17] = k_unit();
         k_leave(&t[16], 1);
       } else {
-        k_no_arm(t[16], 5408, 9);
+        k_no_arm(t[16], 5411, 9);
       }
       next_172: __attribute__((unused));
       k_clear(t, 14, 24);
@@ -28974,124 +28985,124 @@ V kf_run_list_method(V *a, V *c) {
     t[13] = k_dup(k_fn(&kv_run_give));
     t[15] = k_dup(k_constructor(&kc_val_int));
     t[17] = k_dup(t[12]);
-    k_call(&t[15], 1, 5417, 23);
-    k_call(&t[13], 1, 5417, 15);
+    k_call(&t[15], 1, 5420, 23);
+    k_call(&t[13], 1, 5420, 15);
     k_leave(&t[12], 1);
     k_leave(&t[11], 1);
   } else if (k_is_string(t[11], &ks_411)) {
     t[12] = k_dup(k_fn(&kv_run_give));
     t[14] = k_dup(k_fn(&kv_run_some));
     t[16] = k_dup(t[0]);
-    k_member(&t[16], &kn_first, 5419, 39);
-    k_call(&t[16], 0, 5419, 45);
+    k_member(&t[16], &kn_first, 5422, 39);
+    k_call(&t[16], 0, 5422, 45);
     t[17] = k_dup(t[5]);
-    k_call(&t[14], 2, 5419, 33);
-    k_call(&t[12], 1, 5419, 24);
+    k_call(&t[14], 2, 5422, 33);
+    k_call(&t[12], 1, 5422, 24);
     k_leave(&t[11], 1);
   } else if (k_is_string(t[11], &ks_412)) {
     t[12] = k_dup(k_fn(&kv_run_give));
     t[14] = k_dup(k_fn(&kv_run_some));
     t[16] = k_dup(t[0]);
-    k_member(&t[16], &kn_last, 5420, 38);
-    k_call(&t[16], 0, 5420, 43);
+    k_member(&t[16], &kn_last, 5423, 38);
+    k_call(&t[16], 0, 5423, 43);
     t[17] = k_dup(t[5]);
-    k_call(&t[14], 2, 5420, 32);
-    k_call(&t[12], 1, 5420, 23);
+    k_call(&t[14], 2, 5423, 32);
+    k_call(&t[12], 1, 5423, 23);
     k_leave(&t[11], 1);
   } else if (k_is_string(t[11], &ks_407)) {
     t[12] = k_dup(k_fn(&kv_run_count));
     t[14] = k_dup(k_constructor(&kc_val_list));
     t[16] = k_dup(t[0]);
-    k_member(&t[16], &kn_enumerated, 5422, 31);
-    k_call(&t[16], 0, 5422, 42);
-    k_member(&t[16], &kn_map, 5422, 44);
+    k_member(&t[16], &kn_enumerated, 5425, 31);
+    k_call(&t[16], 0, 5425, 42);
+    k_member(&t[16], &kn_map, 5425, 44);
     t[18] = k_dup(t[5]);
     k_closure(&t[18], kl_82, 1, 1);
-    k_call(&t[16], 1, 5422, 48);
+    k_call(&t[16], 1, 5425, 48);
     t[17] = k_dup(t[5]);
-    k_call(&t[14], 2, 5422, 25);
+    k_call(&t[14], 2, 5425, 25);
     t[15] = k_dup(t[6]);
-    k_call(&t[12], 2, 5422, 16);
+    k_call(&t[12], 2, 5425, 16);
     k_leave(&t[11], 1);
   } else if (k_is_string(t[11], &ks_392)) {
     t[12] = k_dup(k_fn(&kv_run_count));
     t[14] = k_dup(k_constructor(&kc_val_list));
     t[16] = k_dup(t[0]);
-    k_member(&t[16], &kn_reverse, 5423, 42);
-    k_call(&t[16], 0, 5423, 50);
+    k_member(&t[16], &kn_reverse, 5426, 42);
+    k_call(&t[16], 0, 5426, 50);
     t[17] = k_dup(t[5]);
-    k_call(&t[14], 2, 5423, 36);
+    k_call(&t[14], 2, 5426, 36);
     t[15] = k_dup(t[6]);
-    k_call(&t[12], 2, 5423, 27);
+    k_call(&t[12], 2, 5426, 27);
     k_leave(&t[11], 1);
   } else if (k_is_string(t[11], &ks_394)) {
     t[12] = k_dup(k_fn(&kv_run_sort));
     t[14] = k_dup(t[0]);
     t[15] = k_dup(t[0]);
-    k_call(&t[12], 2, 5424, 29);
+    k_call(&t[12], 2, 5427, 29);
     if (k_is_variant(t[12], &kc_ok)) {
       t[13] = k_dup(k_at(t[12], 0));
       t[14] = k_dup(k_fn(&kv_run_count));
       t[16] = k_dup(k_constructor(&kc_val_list));
       t[18] = k_dup(t[13]);
       t[19] = k_dup(t[5]);
-      k_call(&t[16], 2, 5425, 39);
+      k_call(&t[16], 2, 5428, 39);
       t[17] = k_dup(t[6]);
-      k_call(&t[14], 2, 5425, 30);
+      k_call(&t[14], 2, 5428, 30);
       k_leave(&t[12], 2);
     } else if (k_is_variant(t[12], &kc_err)) {
       t[13] = k_dup(k_at(t[12], 0));
       t[14] = k_dup(k_fn(&kv_run_fail));
       t[16] = k_dup(t[13]);
-      k_call(&t[14], 1, 5426, 28);
-      k_member(&t[14], &kn_with, 5426, 34);
+      k_call(&t[14], 1, 5429, 28);
+      k_member(&t[14], &kn_with, 5429, 34);
       t[16] = k_dup(t[6]);
-      k_call_labeled(&t[14], 1, (KName *const[]){&kn_items}, 5426, 39);
+      k_call_labeled(&t[14], 1, (KName *const[]){&kn_items}, 5429, 39);
       k_leave(&t[12], 2);
     } else {
-      k_no_arm(t[12], 5424, 15);
+      k_no_arm(t[12], 5427, 15);
     }
     k_leave(&t[11], 1);
   } else if (k_is_string(t[11], &ks_390)) {
     t[12] = k_dup(t[2]);
     t[13] = k_int(INT64_C(0));
-    k_index(&t[12], 5428, 23);
+    k_index(&t[12], 5431, 23);
     if (k_is_variant(t[12], &kc_val_int)) {
       t[13] = k_dup(k_at(t[12], 0));
       t[14] = k_dup(k_fn(&kv_run_give));
       t[16] = k_dup(k_fn(&kv_run_some));
       t[18] = k_dup(t[0]);
-      k_member(&t[18], &kn_at, 5429, 44);
+      k_member(&t[18], &kn_at, 5432, 44);
       t[20] = k_dup(t[13]);
-      k_call(&t[18], 1, 5429, 47);
+      k_call(&t[18], 1, 5432, 47);
       t[19] = k_dup(t[5]);
-      k_call(&t[16], 2, 5429, 38);
-      k_call(&t[14], 1, 5429, 29);
+      k_call(&t[16], 2, 5432, 38);
+      k_call(&t[14], 1, 5432, 29);
       k_leave(&t[12], 2);
     } else if (true) {
       t[13] = k_dup(k_fn(&kv_run_fail));
       t[15] = k_dup(k_str(&ks_507));
-      k_call(&t[13], 1, 5430, 20);
+      k_call(&t[13], 1, 5433, 20);
       k_leave(&t[12], 1);
     } else {
-      k_no_arm(t[12], 5428, 13);
+      k_no_arm(t[12], 5431, 13);
     }
     k_leave(&t[11], 1);
   } else if (k_is_string(t[11], &ks_396)) {
     t[12] = k_new_cell();
     t[13] = k_dup(t[2]);
     t[14] = k_int(INT64_C(0));
-    k_index(&t[13], 5433, 24);
+    k_index(&t[13], 5436, 24);
     k_set(k_cell(t[12]), k_move(&t[13]));
     t[13] = k_dup(k_fn(&kv_run_give));
     t[15] = k_dup(k_constructor(&kc_val_bool));
     t[17] = k_dup(t[0]);
-    k_member(&t[17], &kn_any, 5434, 30);
+    k_member(&t[17], &kn_any, 5437, 30);
     t[19] = k_dup(t[12]);
     k_closure(&t[19], kl_83, 1, 1);
-    k_call(&t[17], 1, 5434, 34);
-    k_call(&t[15], 1, 5434, 24);
-    k_call(&t[13], 1, 5434, 15);
+    k_call(&t[17], 1, 5437, 34);
+    k_call(&t[15], 1, 5437, 24);
+    k_call(&t[13], 1, 5437, 15);
     k_leave(&t[12], 1);
     k_leave(&t[11], 1);
   } else if (k_is_string(t[11], &ks_397)) {
@@ -29099,52 +29110,52 @@ V kf_run_list_method(V *a, V *c) {
     t[14] = k_dup(t[0]);
     t[15] = k_dup(t[2]);
     t[16] = k_int(INT64_C(0));
-    k_index(&t[15], 5436, 35);
+    k_index(&t[15], 5439, 35);
     t[16] = k_dup(t[4]);
     t[17] = k_dup(t[5]);
-    k_call(&t[12], 4, 5436, 23);
+    k_call(&t[12], 4, 5439, 23);
     k_leave(&t[11], 1);
   } else if (k_is_string(t[11], &ks_418)) {
     t[12] = k_dup(k_fn(&kv_run_decode));
     t[14] = k_dup(t[0]);
     t[15] = k_dup(t[4]);
     t[16] = k_dup(t[5]);
-    k_call(&t[12], 3, 5437, 32);
+    k_call(&t[12], 3, 5440, 32);
     k_leave(&t[11], 1);
   } else if (true) {
     t[12] = k_dup(k_fn(&kv_run_bounds));
     t[14] = k_dup(t[2]);
     t[15] = k_dup(t[3]);
     t[16] = k_dup(t[6]);
-    k_call(&t[12], 3, 5438, 26);
+    k_call(&t[12], 3, 5441, 26);
     if (k_is_variant(t[12], &kc_ok) && k_is_tuple(k_at(t[12], 0), 2)) {
       t[13] = k_dup(k_at(k_at(t[12], 0), 0));
       t[14] = k_dup(k_at(k_at(t[12], 0), 1));
       t[15] = k_dup(k_fn(&kv_run_give));
       t[17] = k_dup(k_constructor(&kc_val_list));
       t[19] = k_dup(t[0]);
-      k_member(&t[19], &kn_slice, 5439, 49);
+      k_member(&t[19], &kn_slice, 5442, 49);
       t[21] = k_dup(t[13]);
       t[22] = k_dup(t[14]);
-      k_call(&t[19], 2, 5439, 55);
+      k_call(&t[19], 2, 5442, 55);
       t[20] = k_dup(t[5]);
-      k_call(&t[17], 2, 5439, 43);
-      k_call(&t[15], 1, 5439, 34);
+      k_call(&t[17], 2, 5442, 43);
+      k_call(&t[15], 1, 5442, 34);
       k_leave(&t[12], 3);
     } else if (k_is_variant(t[12], &kc_err)) {
       t[13] = k_dup(k_at(t[12], 0));
       t[14] = k_dup(k_fn(&kv_run_fail));
       t[16] = k_dup(t[13]);
-      k_call(&t[14], 1, 5440, 28);
+      k_call(&t[14], 1, 5443, 28);
       k_leave(&t[12], 2);
     } else {
-      k_no_arm(t[12], 5438, 10);
+      k_no_arm(t[12], 5441, 10);
     }
     k_leave(&t[11], 1);
   } else {
-    k_no_arm(t[11], 5404, 8);
+    k_no_arm(t[11], 5407, 8);
   }
-  k_call(&t[9], 1, 5404, 7);
+  k_call(&t[9], 1, 5407, 7);
   k_leave(&t[6], 3);
   r = k_move(&t[6]);
 ret: __attribute__((unused));
@@ -29163,20 +29174,20 @@ V kf_run_join(V *a, V *c) {
     k_list(&t[7], 0);
     t[8] = k_dup(t[6]);
     t[9] = k_dup(t[0]);
-    k_field(&t[9], &kn_count, 5449, 31);
-    k_binary(&t[8], K_MUL, 5449, 24);
+    k_field(&t[9], &kn_count, 5452, 31);
+    k_binary(&t[8], K_MUL, 5452, 24);
     t[9] = k_dup(t[0]);
-    k_for(t[9], 5450, 7);
+    k_for(t[9], 5453, 7);
     for (int64_t n_173 = 0; k_next(t[9], n_173, &t[10]); n_173++) {
       t[11] = k_dup(t[10]);
       if (k_is_variant(t[11], &kc_val_string)) {
         t[12] = k_dup(k_at(t[11], 0));
         t[13] = k_dup(k_at(t[11], 1));
         t[14] = k_dup(t[12]);
-        k_update(&t[7], &kn_append, &t[14], 1, 5453, 33);
+        k_update(&t[7], &kn_append, &t[14], 1, 5456, 33);
         t[14] = k_dup(t[8]);
         t[15] = k_dup(t[13]);
-        k_binary(&t[14], K_ADD, 5454, 27);
+        k_binary(&t[14], K_ADD, 5457, 27);
         k_set(&t[8], k_move(&t[14]));
         t[14] = k_unit();
         k_leave(&t[11], 3);
@@ -29185,15 +29196,15 @@ V kf_run_join(V *a, V *c) {
         t[14] = k_dup(k_str(&ks_508));
         t[15] = k_dup(k_fn(&kv_run_render));
         t[17] = k_dup(t[10]);
-        k_call(&t[15], 1, 5456, 85);
-        k_binary(&t[14], K_ADD, 5456, 73);
-        k_call(&t[12], 1, 5456, 33);
+        k_call(&t[15], 1, 5459, 85);
+        k_binary(&t[14], K_ADD, 5459, 73);
+        k_call(&t[12], 1, 5459, 33);
         r = k_move(&t[12]);
         goto ret;
         t[12] = k_unit();
         k_leave(&t[11], 1);
       } else {
-        k_no_arm(t[11], 5451, 9);
+        k_no_arm(t[11], 5454, 9);
       }
       next_173: __attribute__((unused));
       k_clear(t, 10, 18);
@@ -29203,15 +29214,15 @@ V kf_run_join(V *a, V *c) {
     k_drop(&t[9]);
     t[9] = k_dup(t[8]);
     t[10] = k_dup(t[2]);
-    k_binary(&t[9], K_GT, 5459, 16);
-    if (k_if(t[9], 5459, 7)) {
+    k_binary(&t[9], K_GT, 5462, 16);
+    if (k_if(t[9], 5462, 7)) {
       t[9] = k_dup(k_fn(&kv_run_fail));
       t[11] = k_dup(k_fn(&kv_run_too_many));
       t[13] = k_dup(k_str(&ks_459));
       t[14] = k_dup(t[8]);
       t[15] = k_dup(t[2]);
-      k_call(&t[11], 3, 5459, 54);
-      k_call(&t[9], 1, 5459, 41);
+      k_call(&t[11], 3, 5462, 54);
+      k_call(&t[9], 1, 5462, 41);
       r = k_move(&t[9]);
       goto ret;
       t[9] = k_unit();
@@ -29220,40 +29231,40 @@ V kf_run_join(V *a, V *c) {
     }
     k_drop(&t[9]);
     t[9] = k_dup(t[0]);
-    k_field(&t[9], &kn_count, 5461, 27);
+    k_field(&t[9], &kn_count, 5464, 27);
     t[10] = k_int(INT64_C(0));
-    k_binary(&t[9], K_EQ, 5461, 34);
-    if (k_if(t[9], 5461, 19)) {
+    k_binary(&t[9], K_EQ, 5464, 34);
+    if (k_if(t[9], 5464, 19)) {
       t[9] = k_int(INT64_C(0));
     } else {
       t[9] = k_dup(t[8]);
       t[10] = k_dup(t[6]);
-      k_binary(&t[9], K_SUB, 5461, 58);
+      k_binary(&t[9], K_SUB, 5464, 58);
     }
     t[10] = k_dup(k_fn(&kv_run_give));
     t[12] = k_dup(k_constructor(&kc_val_string));
     t[14] = k_dup(t[7]);
-    k_member(&t[14], &kn_join, 5462, 32);
+    k_member(&t[14], &kn_join, 5465, 32);
     t[16] = k_dup(t[5]);
-    k_call(&t[14], 1, 5462, 37);
+    k_call(&t[14], 1, 5465, 37);
     t[15] = k_dup(t[9]);
     t[16] = k_dup(t[3]);
-    k_call(&t[12], 3, 5462, 26);
-    k_call(&t[10], 1, 5462, 15);
-    k_member(&t[10], &kn_with, 5462, 59);
+    k_call(&t[12], 3, 5465, 26);
+    k_call(&t[10], 1, 5465, 15);
+    k_member(&t[10], &kn_with, 5465, 59);
     t[12] = k_dup(t[8]);
     t[13] = k_int(INT64_C(16384));
-    k_binary(&t[12], K_GE, 5462, 78);
-    k_call_labeled(&t[10], 1, (KName *const[]){&kn_large}, 5462, 64);
+    k_binary(&t[12], K_GE, 5465, 78);
+    k_call_labeled(&t[10], 1, (KName *const[]){&kn_large}, 5465, 64);
     k_leave(&t[7], 3);
     k_leave(&t[4], 3);
   } else if (true) {
     t[5] = k_dup(k_fn(&kv_run_fail));
     t[7] = k_dup(k_str(&ks_509));
-    k_call(&t[5], 1, 5464, 18);
+    k_call(&t[5], 1, 5467, 18);
     k_leave(&t[4], 1);
   } else {
-    k_no_arm(t[4], 5446, 3);
+    k_no_arm(t[4], 5449, 3);
   }
   r = k_move(&t[4]);
 ret: __attribute__((unused));
@@ -29267,7 +29278,7 @@ V kf_run_decode(V *a, V *c) {
   k_take(t, a, 3);
   k_list(&t[3], 0);
   t[4] = k_dup(t[0]);
-  k_for(t[4], 5470, 3);
+  k_for(t[4], 5473, 3);
   for (int64_t n_174 = 0; k_next(t[4], n_174, &t[5]); n_174++) {
     t[6] = k_dup(t[5]);
     if (k_is_variant(t[6], &kc_val_int)) {
@@ -29277,32 +29288,32 @@ V kf_run_decode(V *a, V *c) {
     } else if (true) {
       t[7] = k_int(INT64_C(0));
       t[8] = k_int(INT64_C(1));
-      k_binary(&t[7], K_SUB, 5471, 51);
+      k_binary(&t[7], K_SUB, 5474, 51);
       k_leave(&t[6], 1);
     } else {
-      k_no_arm(t[6], 5471, 16);
+      k_no_arm(t[6], 5474, 16);
     }
     t[7] = k_dup(t[6]);
     t[8] = k_int(INT64_C(0));
-    k_binary(&t[7], K_LT, 5472, 13);
-    if (!k_operand(t[7], "||", 5472, 17)) {
+    k_binary(&t[7], K_LT, 5475, 13);
+    if (!k_operand(t[7], "||", 5475, 17)) {
       t[7] = k_dup(t[6]);
       t[8] = k_int(INT64_C(255));
-      k_binary(&t[7], K_GT, 5472, 25);
-      k_operand(t[7], "||", 5472, 17);
+      k_binary(&t[7], K_GT, 5475, 25);
+      k_operand(t[7], "||", 5475, 17);
     }
-    if (k_if(t[7], 5472, 5)) {
+    if (k_if(t[7], 5475, 5)) {
       t[7] = k_dup(k_fn(&kv_run_fail));
       t[9] = k_dup(k_str(&ks_510));
       t[10] = k_dup(k_fn(&kv_run_render));
       t[12] = k_dup(t[5]);
-      k_call(&t[10], 1, 5473, 99);
-      k_binary(&t[9], K_ADD, 5473, 87);
-      k_call(&t[7], 1, 5473, 22);
-      k_member(&t[7], &kn_with, 5473, 106);
+      k_call(&t[10], 1, 5476, 99);
+      k_binary(&t[9], K_ADD, 5476, 87);
+      k_call(&t[7], 1, 5476, 22);
+      k_member(&t[7], &kn_with, 5476, 106);
       t[9] = k_dup(t[0]);
-      k_field(&t[9], &kn_count, 5473, 124);
-      k_call_labeled(&t[7], 1, (KName *const[]){&kn_items}, 5473, 111);
+      k_field(&t[9], &kn_count, 5476, 124);
+      k_call_labeled(&t[7], 1, (KName *const[]){&kn_items}, 5476, 111);
       r = k_move(&t[7]);
       goto ret;
       t[7] = k_unit();
@@ -29311,7 +29322,7 @@ V kf_run_decode(V *a, V *c) {
     }
     k_drop(&t[7]);
     t[7] = k_dup(t[6]);
-    k_update(&t[3], &kn_append, &t[7], 1, 5475, 25);
+    k_update(&t[3], &kn_append, &t[7], 1, 5478, 25);
     next_174: __attribute__((unused));
     k_clear(t, 5, 13);
   }
@@ -29319,27 +29330,27 @@ V kf_run_decode(V *a, V *c) {
   k_clear(t, 5, 13);
   k_drop(&t[4]);
   t[4] = k_dup(t[3]);
-  k_member(&t[4], &kn_decode_utf8, 5477, 19);
-  k_call(&t[4], 0, 5477, 31);
+  k_member(&t[4], &kn_decode_utf8, 5480, 19);
+  k_call(&t[4], 0, 5480, 31);
   t[5] = k_dup(t[4]);
-  k_member(&t[5], &kn_bytes, 5478, 18);
-  k_call(&t[5], 0, 5478, 24);
-  k_field(&t[5], &kn_count, 5478, 26);
+  k_member(&t[5], &kn_bytes, 5481, 18);
+  k_call(&t[5], 0, 5481, 24);
+  k_field(&t[5], &kn_count, 5481, 26);
   t[6] = k_dup(t[5]);
   t[7] = k_dup(t[1]);
-  k_binary(&t[6], K_GT, 5479, 11);
-  if (k_if(t[6], 5479, 3)) {
+  k_binary(&t[6], K_GT, 5482, 11);
+  if (k_if(t[6], 5482, 3)) {
     t[6] = k_dup(k_fn(&kv_run_fail));
     t[8] = k_dup(k_fn(&kv_run_too_many));
     t[10] = k_dup(k_str(&ks_459));
     t[11] = k_dup(t[5]);
     t[12] = k_dup(t[1]);
-    k_call(&t[8], 3, 5479, 49);
-    k_call(&t[6], 1, 5479, 36);
-    k_member(&t[6], &kn_with, 5479, 78);
+    k_call(&t[8], 3, 5482, 49);
+    k_call(&t[6], 1, 5482, 36);
+    k_member(&t[6], &kn_with, 5482, 78);
     t[8] = k_dup(t[0]);
-    k_field(&t[8], &kn_count, 5479, 96);
-    k_call_labeled(&t[6], 1, (KName *const[]){&kn_items}, 5479, 83);
+    k_field(&t[8], &kn_count, 5482, 96);
+    k_call_labeled(&t[6], 1, (KName *const[]){&kn_items}, 5482, 83);
     r = k_move(&t[6]);
     goto ret;
     t[6] = k_unit();
@@ -29352,15 +29363,15 @@ V kf_run_decode(V *a, V *c) {
   t[10] = k_dup(t[4]);
   t[11] = k_dup(t[5]);
   t[12] = k_dup(t[2]);
-  k_call(&t[8], 3, 5480, 23);
+  k_call(&t[8], 3, 5483, 23);
   t[9] = k_dup(t[0]);
-  k_field(&t[9], &kn_count, 5480, 46);
-  k_call(&t[6], 2, 5480, 12);
-  k_member(&t[6], &kn_with, 5480, 53);
+  k_field(&t[9], &kn_count, 5483, 46);
+  k_call(&t[6], 2, 5483, 12);
+  k_member(&t[6], &kn_with, 5483, 53);
   t[8] = k_dup(t[5]);
   t[9] = k_int(INT64_C(16384));
-  k_binary(&t[8], K_GE, 5480, 71);
-  k_call_labeled(&t[6], 1, (KName *const[]){&kn_large}, 5480, 58);
+  k_binary(&t[8], K_GE, 5483, 71);
+  k_call_labeled(&t[6], 1, (KName *const[]){&kn_large}, 5483, 58);
   k_leave(&t[3], 3);
   r = k_move(&t[3]);
 ret: __attribute__((unused));
@@ -29380,7 +29391,7 @@ V kl_84(V *a, V *c) {
     t[2] = k_bool(false);
     k_leave(&t[1], 1);
   } else {
-    k_no_arm(t[1], 5487, 34);
+    k_no_arm(t[1], 5490, 34);
   }
   r = k_move(&t[1]);
 ret: __attribute__((unused));
@@ -29394,7 +29405,7 @@ V kl_85(V *a, V *c) {
   k_take(t, a, 1);
   t[1] = k_dup(c[0]);
   t[2] = k_dup(t[0]);
-  k_index(&t[1], 5488, 49);
+  k_index(&t[1], 5491, 49);
   if (k_is_variant(t[1], &kc_val_int)) {
     t[2] = k_dup(k_at(t[1], 0));
     t[3] = k_dup(t[2]);
@@ -29403,7 +29414,7 @@ V kl_85(V *a, V *c) {
     t[2] = k_int(INT64_C(0));
     k_leave(&t[1], 1);
   } else {
-    k_no_arm(t[1], 5488, 39);
+    k_no_arm(t[1], 5491, 39);
   }
   r = k_move(&t[1]);
 ret: __attribute__((unused));
@@ -29423,7 +29434,7 @@ V kl_86(V *a, V *c) {
     t[2] = k_bool(false);
     k_leave(&t[1], 1);
   } else {
-    k_no_arm(t[1], 5489, 29);
+    k_no_arm(t[1], 5492, 29);
   }
   r = k_move(&t[1]);
 ret: __attribute__((unused));
@@ -29437,7 +29448,7 @@ V kl_87(V *a, V *c) {
   k_take(t, a, 1);
   t[1] = k_dup(c[0]);
   t[2] = k_dup(t[0]);
-  k_index(&t[1], 5490, 49);
+  k_index(&t[1], 5493, 49);
   if (k_is_variant(t[1], &kc_val_string)) {
     t[2] = k_dup(k_at(t[1], 0));
     t[3] = k_dup(t[2]);
@@ -29446,7 +29457,7 @@ V kl_87(V *a, V *c) {
     t[2] = k_dup(k_str(&ks_18));
     k_leave(&t[1], 1);
   } else {
-    k_no_arm(t[1], 5490, 39);
+    k_no_arm(t[1], 5493, 39);
   }
   r = k_move(&t[1]);
 ret: __attribute__((unused));
@@ -29460,7 +29471,7 @@ V kl_88(V *a, V *c) {
   k_take(t, a, 1);
   t[1] = k_dup(c[0]);
   t[2] = k_dup(t[0]);
-  k_index(&t[1], 5492, 26);
+  k_index(&t[1], 5495, 26);
   r = k_move(&t[1]);
 ret: __attribute__((unused));
   k_clear(t, 0, 3);
@@ -29472,39 +29483,39 @@ V kf_run_sort(V *a, V *c) {
   V t[8] = {{0}}, r;
   k_take(t, a, 2);
   t[2] = k_dup(t[1]);
-  k_member(&t[2], &kn_all, 5487, 22);
+  k_member(&t[2], &kn_all, 5490, 22);
   k_closure(&t[4], kl_84, 1, 0);
-  k_call(&t[2], 1, 5487, 26);
-  if (k_if(t[2], 5487, 15)) {
+  k_call(&t[2], 1, 5490, 26);
+  if (k_if(t[2], 5490, 15)) {
     t[2] = k_dup(k_builtin(&k_range));
     t[4] = k_int(INT64_C(0));
     t[5] = k_dup(t[1]);
-    k_field(&t[5], &kn_count, 5488, 18);
-    k_call(&t[2], 2, 5488, 10);
-    k_member(&t[2], &kn_sort_by, 5488, 25);
+    k_field(&t[5], &kn_count, 5491, 18);
+    k_call(&t[2], 2, 5491, 10);
+    k_member(&t[2], &kn_sort_by, 5491, 25);
     t[4] = k_dup(t[1]);
     k_closure(&t[4], kl_85, 1, 1);
-    k_call(&t[2], 1, 5488, 33);
+    k_call(&t[2], 1, 5491, 33);
   } else {
     t[2] = k_dup(t[1]);
-    k_member(&t[2], &kn_all, 5489, 17);
+    k_member(&t[2], &kn_all, 5492, 17);
     k_closure(&t[4], kl_86, 1, 0);
-    k_call(&t[2], 1, 5489, 21);
-    if (k_if(t[2], 5489, 10)) {
+    k_call(&t[2], 1, 5492, 21);
+    if (k_if(t[2], 5492, 10)) {
       t[2] = k_dup(k_builtin(&k_range));
       t[4] = k_int(INT64_C(0));
       t[5] = k_dup(t[1]);
-      k_field(&t[5], &kn_count, 5490, 18);
-      k_call(&t[2], 2, 5490, 10);
-      k_member(&t[2], &kn_sort_by, 5490, 25);
+      k_field(&t[5], &kn_count, 5493, 18);
+      k_call(&t[2], 2, 5493, 10);
+      k_member(&t[2], &kn_sort_by, 5493, 25);
       t[4] = k_dup(t[1]);
       k_closure(&t[4], kl_87, 1, 1);
-      k_call(&t[2], 1, 5490, 33);
+      k_call(&t[2], 1, 5493, 33);
     } else {
       t[2] = k_dup(k_fn(&kv_run_order));
       t[4] = k_dup(t[1]);
-      k_call(&t[2], 1, 5491, 21);
-      if (k_try(&t[2], 5491, 27)) {
+      k_call(&t[2], 1, 5494, 21);
+      if (k_try(&t[2], 5494, 27)) {
         r = k_move(&t[2]);
         goto ret;
       }
@@ -29512,11 +29523,11 @@ V kf_run_sort(V *a, V *c) {
   }
   t[3] = k_dup(k_constructor(&kc_ok));
   t[5] = k_dup(t[2]);
-  k_member(&t[5], &kn_map, 5492, 11);
+  k_member(&t[5], &kn_map, 5495, 11);
   t[7] = k_dup(t[0]);
   k_closure(&t[7], kl_88, 1, 1);
-  k_call(&t[5], 1, 5492, 15);
-  k_call(&t[3], 1, 5492, 5);
+  k_call(&t[5], 1, 5495, 15);
+  k_call(&t[3], 1, 5495, 5);
   k_leave(&t[2], 1);
   r = k_move(&t[2]);
 ret: __attribute__((unused));
@@ -29529,30 +29540,30 @@ V kf_run_order(V *a, V *c) {
   V t[24] = {{0}}, r;
   k_take(t, a, 1);
   t[1] = k_dup(t[0]);
-  k_field(&t[1], &kn_count, 5499, 15);
+  k_field(&t[1], &kn_count, 5502, 15);
   t[2] = k_dup(k_builtin(&k_range));
   t[4] = k_int(INT64_C(0));
   t[5] = k_dup(t[1]);
-  k_call(&t[2], 2, 5500, 20);
+  k_call(&t[2], 2, 5503, 20);
   t[3] = k_dup(t[1]);
   t[4] = k_int(INT64_C(0));
   t[5] = k_int(INT64_C(64));
-  const int64_t cap_175 = k_cap(&t[5], 5504, 3);
+  const int64_t cap_175 = k_cap(&t[5], 5507, 3);
   for (int64_t n_175 = 0;; n_175++) {
     t[5] = k_dup(t[3]);
     t[6] = k_int(INT64_C(64));
-    k_binary(&t[5], K_GE, 5504, 18);
-    if (!k_while(t[5], n_175, cap_175, 5504, 3)) break;
+    k_binary(&t[5], K_GE, 5507, 18);
+    if (!k_while(t[5], n_175, cap_175, 5507, 3)) break;
     t[5] = k_dup(k_builtin(&k_max));
     t[7] = k_dup(t[4]);
     t[8] = k_dup(t[3]);
     t[9] = k_int(INT64_C(2));
-    k_binary(&t[8], K_REM, 5505, 31);
-    k_call(&t[5], 2, 5505, 15);
+    k_binary(&t[8], K_REM, 5508, 31);
+    k_call(&t[5], 2, 5508, 15);
     k_set(&t[4], k_move(&t[5]));
     t[5] = k_dup(t[3]);
     t[6] = k_int(INT64_C(2));
-    k_binary(&t[5], K_DIV, 5506, 25);
+    k_binary(&t[5], K_DIV, 5509, 25);
     k_set(&t[3], k_move(&t[5]));
     next_175: __attribute__((unused));
     k_clear(t, 5, 10);
@@ -29561,84 +29572,84 @@ V kf_run_order(V *a, V *c) {
   k_clear(t, 5, 10);
   t[5] = k_dup(t[3]);
   t[6] = k_dup(t[4]);
-  k_binary(&t[5], K_ADD, 5508, 23);
+  k_binary(&t[5], K_ADD, 5511, 23);
   k_set(&t[3], k_move(&t[5]));
   k_list(&t[5], 0);
   t[6] = k_int(INT64_C(0));
   t[7] = k_dup(t[1]);
-  const int64_t cap_176 = k_cap(&t[7], 5512, 3);
+  const int64_t cap_176 = k_cap(&t[7], 5515, 3);
   for (int64_t n_176 = 0;; n_176++) {
     t[7] = k_dup(t[6]);
     t[8] = k_dup(t[1]);
-    k_binary(&t[7], K_LT, 5512, 15);
-    if (!k_while(t[7], n_176, cap_176, 5512, 3)) break;
+    k_binary(&t[7], K_LT, 5515, 15);
+    if (!k_while(t[7], n_176, cap_176, 5515, 3)) break;
     t[7] = k_dup(t[6]);
     t[8] = k_int(INT64_C(1));
-    k_binary(&t[7], K_ADD, 5513, 21);
+    k_binary(&t[7], K_ADD, 5516, 21);
     t[8] = k_dup(t[7]);
     t[9] = k_dup(t[1]);
-    k_binary(&t[8], K_LT, 5515, 12);
-    if (k_operand(t[8], "&&", 5515, 16)) {
+    k_binary(&t[8], K_LT, 5518, 12);
+    if (k_operand(t[8], "&&", 5518, 16)) {
       t[8] = k_dup(t[1]);
       t[9] = k_dup(t[3]);
-      k_binary(&t[8], K_GT, 5515, 21);
-      k_operand(t[8], "&&", 5515, 16);
+      k_binary(&t[8], K_GT, 5518, 21);
+      k_operand(t[8], "&&", 5518, 16);
     }
-    if (k_if(t[8], 5515, 5)) {
+    if (k_if(t[8], 5518, 5)) {
       t[8] = k_dup(k_fn(&kv_run_before));
       t[10] = k_dup(t[0]);
       t[11] = k_dup(t[2]);
       t[12] = k_dup(t[7]);
-      k_index(&t[11], 5516, 41);
+      k_index(&t[11], 5519, 41);
       t[12] = k_dup(t[2]);
       t[13] = k_dup(t[7]);
       t[14] = k_int(INT64_C(1));
-      k_binary(&t[13], K_SUB, 5516, 58);
-      k_index(&t[12], 5516, 53);
-      k_call(&t[8], 3, 5516, 29);
-      if (k_try(&t[8], 5516, 63)) {
+      k_binary(&t[13], K_SUB, 5519, 58);
+      k_index(&t[12], 5519, 53);
+      k_call(&t[8], 3, 5519, 29);
+      if (k_try(&t[8], 5519, 63)) {
         r = k_move(&t[8]);
         goto ret;
       }
       t[9] = k_dup(t[7]);
       t[10] = k_int(INT64_C(1));
-      k_binary(&t[9], K_ADD, 5517, 17);
+      k_binary(&t[9], K_ADD, 5520, 17);
       k_set(&t[7], k_move(&t[9]));
       t[9] = k_bool(true);
       t[10] = k_dup(t[1]);
-      const int64_t cap_177 = k_cap(&t[10], 5519, 7);
+      const int64_t cap_177 = k_cap(&t[10], 5522, 7);
       for (int64_t n_177 = 0;; n_177++) {
         t[10] = k_dup(t[7]);
         t[11] = k_dup(t[1]);
-        k_binary(&t[10], K_LT, 5519, 17);
-        if (k_operand(t[10], "&&", 5519, 21)) {
+        k_binary(&t[10], K_LT, 5522, 17);
+        if (k_operand(t[10], "&&", 5522, 21)) {
           t[10] = k_dup(t[9]);
-          k_operand(t[10], "&&", 5519, 21);
+          k_operand(t[10], "&&", 5522, 21);
         }
-        if (!k_while(t[10], n_177, cap_177, 5519, 7)) break;
+        if (!k_while(t[10], n_177, cap_177, 5522, 7)) break;
         t[10] = k_dup(k_fn(&kv_run_before));
         t[12] = k_dup(t[0]);
         t[13] = k_dup(t[2]);
         t[14] = k_dup(t[7]);
-        k_index(&t[13], 5520, 38);
+        k_index(&t[13], 5523, 38);
         t[14] = k_dup(t[2]);
         t[15] = k_dup(t[7]);
         t[16] = k_int(INT64_C(1));
-        k_binary(&t[15], K_SUB, 5520, 55);
-        k_index(&t[14], 5520, 50);
-        k_call(&t[10], 3, 5520, 26);
-        if (k_try(&t[10], 5520, 60)) {
+        k_binary(&t[15], K_SUB, 5523, 55);
+        k_index(&t[14], 5523, 50);
+        k_call(&t[10], 3, 5523, 26);
+        if (k_try(&t[10], 5523, 60)) {
           r = k_move(&t[10]);
           goto ret;
         }
         t[11] = k_dup(t[8]);
-        k_binary(&t[10], K_EQ, 5520, 62);
+        k_binary(&t[10], K_EQ, 5523, 62);
         k_set(&t[9], k_move(&t[10]));
         t[10] = k_dup(t[9]);
-        if (k_if(t[10], 5521, 9)) {
+        if (k_if(t[10], 5524, 9)) {
           t[10] = k_dup(t[7]);
           t[11] = k_int(INT64_C(1));
-          k_binary(&t[10], K_ADD, 5521, 29);
+          k_binary(&t[10], K_ADD, 5524, 29);
           k_set(&t[7], k_move(&t[10]));
           t[10] = k_unit();
         } else {
@@ -29650,40 +29661,40 @@ V kf_run_order(V *a, V *c) {
       done_177: __attribute__((unused));
       k_clear(t, 10, 17);
       t[10] = k_dup(t[8]);
-      if (k_if(t[10], 5523, 7)) {
+      if (k_if(t[10], 5526, 7)) {
         t[10] = k_dup(k_builtin(&k_range));
         t[12] = k_int(INT64_C(0));
         t[13] = k_dup(t[7]);
         t[14] = k_dup(t[6]);
-        k_binary(&t[13], K_SUB, 5524, 32);
+        k_binary(&t[13], K_SUB, 5527, 32);
         t[14] = k_int(INT64_C(2));
-        k_binary(&t[13], K_DIV, 5524, 41);
-        k_call(&t[10], 2, 5524, 23);
-        k_for(t[10], 5524, 9);
+        k_binary(&t[13], K_DIV, 5527, 41);
+        k_call(&t[10], 2, 5527, 23);
+        k_for(t[10], 5527, 9);
         for (int64_t n_178 = 0; k_next(t[10], n_178, &t[11]); n_178++) {
           t[12] = k_dup(t[2]);
           t[13] = k_dup(t[6]);
           t[14] = k_dup(t[11]);
-          k_binary(&t[13], K_ADD, 5525, 37);
-          k_index(&t[12], 5525, 30);
+          k_binary(&t[13], K_ADD, 5528, 37);
+          k_index(&t[12], 5528, 30);
           t[13] = k_dup(t[6]);
           t[14] = k_dup(t[11]);
-          k_binary(&t[13], K_ADD, 5526, 23);
+          k_binary(&t[13], K_ADD, 5529, 23);
           t[14] = k_dup(t[2]);
           t[15] = k_dup(t[7]);
           t[16] = k_int(INT64_C(1));
-          k_binary(&t[15], K_SUB, 5526, 40);
+          k_binary(&t[15], K_SUB, 5529, 40);
           t[16] = k_dup(t[11]);
-          k_binary(&t[15], K_SUB, 5526, 44);
-          k_index(&t[14], 5526, 35);
-          k_set_index(&t[2], &t[13], 1, 5526, 11);
+          k_binary(&t[15], K_SUB, 5529, 44);
+          k_index(&t[14], 5529, 35);
+          k_set_index(&t[2], &t[13], 1, 5529, 11);
           t[13] = k_dup(t[7]);
           t[14] = k_int(INT64_C(1));
-          k_binary(&t[13], K_SUB, 5527, 21);
+          k_binary(&t[13], K_SUB, 5530, 21);
           t[14] = k_dup(t[11]);
-          k_binary(&t[13], K_SUB, 5527, 25);
+          k_binary(&t[13], K_SUB, 5530, 25);
           t[14] = k_dup(t[12]);
-          k_set_index(&t[2], &t[13], 1, 5527, 11);
+          k_set_index(&t[2], &t[13], 1, 5530, 11);
           next_178: __attribute__((unused));
           k_clear(t, 11, 17);
         }
@@ -29701,72 +29712,72 @@ V kf_run_order(V *a, V *c) {
     k_drop(&t[8]);
     t[8] = k_dup(t[7]);
     t[9] = k_dup(t[1]);
-    k_binary(&t[8], K_LT, 5531, 12);
-    if (k_operand(t[8], "&&", 5531, 16)) {
+    k_binary(&t[8], K_LT, 5534, 12);
+    if (k_operand(t[8], "&&", 5534, 16)) {
       t[8] = k_dup(t[7]);
       t[9] = k_dup(t[6]);
-      k_binary(&t[8], K_SUB, 5531, 23);
+      k_binary(&t[8], K_SUB, 5534, 23);
       t[9] = k_dup(t[3]);
-      k_binary(&t[8], K_LT, 5531, 31);
-      k_operand(t[8], "&&", 5531, 16);
+      k_binary(&t[8], K_LT, 5534, 31);
+      k_operand(t[8], "&&", 5534, 16);
     }
-    if (k_if(t[8], 5531, 5)) {
+    if (k_if(t[8], 5534, 5)) {
       t[8] = k_dup(k_builtin(&k_min));
       t[10] = k_dup(t[6]);
       t[11] = k_dup(t[3]);
-      k_binary(&t[10], K_ADD, 5532, 28);
+      k_binary(&t[10], K_ADD, 5535, 28);
       t[11] = k_dup(t[1]);
-      k_call(&t[8], 2, 5532, 21);
+      k_call(&t[8], 2, 5535, 21);
       t[9] = k_dup(k_builtin(&k_range));
       t[11] = k_dup(t[7]);
       t[12] = k_dup(t[8]);
-      k_call(&t[9], 2, 5533, 26);
-      k_for(t[9], 5533, 7);
+      k_call(&t[9], 2, 5536, 26);
+      k_for(t[9], 5536, 7);
       for (int64_t n_179 = 0; k_next(t[9], n_179, &t[10]); n_179++) {
         t[11] = k_dup(t[10]);
         t[12] = k_dup(t[1]);
-        const int64_t cap_180 = k_cap(&t[12], 5535, 9);
+        const int64_t cap_180 = k_cap(&t[12], 5538, 9);
         for (int64_t n_180 = 0;; n_180++) {
           t[12] = k_dup(t[11]);
           t[13] = k_dup(t[6]);
-          k_binary(&t[12], K_GT, 5535, 17);
-          if (k_operand(t[12], "&&", 5535, 25)) {
+          k_binary(&t[12], K_GT, 5538, 17);
+          if (k_operand(t[12], "&&", 5538, 25)) {
             t[12] = k_dup(k_fn(&kv_run_before));
             t[14] = k_dup(t[0]);
             t[15] = k_dup(t[2]);
             t[16] = k_dup(t[11]);
-            k_index(&t[15], 5535, 50);
+            k_index(&t[15], 5538, 50);
             t[16] = k_dup(t[2]);
             t[17] = k_dup(t[11]);
             t[18] = k_int(INT64_C(1));
-            k_binary(&t[17], K_SUB, 5535, 63);
-            k_index(&t[16], 5535, 60);
-            k_call(&t[12], 3, 5535, 38);
-            if (k_try(&t[12], 5535, 68)) {
+            k_binary(&t[17], K_SUB, 5538, 63);
+            k_index(&t[16], 5538, 60);
+            k_call(&t[12], 3, 5538, 38);
+            if (k_try(&t[12], 5538, 68)) {
               r = k_move(&t[12]);
               goto ret;
             }
-            k_operand(t[12], "&&", 5535, 25);
+            k_operand(t[12], "&&", 5538, 25);
           }
-          if (!k_while(t[12], n_180, cap_180, 5535, 9)) break;
+          if (!k_while(t[12], n_180, cap_180, 5538, 9)) break;
           t[12] = k_dup(t[2]);
           t[13] = k_dup(t[11]);
-          k_index(&t[12], 5536, 30);
+          k_index(&t[12], 5539, 30);
           t[13] = k_dup(t[11]);
           t[14] = k_dup(t[2]);
           t[15] = k_dup(t[11]);
           t[16] = k_int(INT64_C(1));
-          k_binary(&t[15], K_SUB, 5537, 30);
-          k_index(&t[14], 5537, 27);
-          k_set_index(&t[2], &t[13], 1, 5537, 11);
+          k_binary(&t[15], K_SUB, 5540, 30);
+          k_index(&t[14], 5540, 27);
+          k_set_index(&t[2], &t[13], 1, 5540, 11);
           t[13] = k_dup(t[11]);
           t[14] = k_int(INT64_C(1));
-          k_binary(&t[13], K_SUB, 5538, 19);
+          k_binary(&t[13], K_SUB, 5541, 19);
           t[14] = k_dup(t[12]);
-          k_set_index(&t[2], &t[13], 1, 5538, 11);
+          k_set_index(&t[2], &t[13], 1, 5541, 11);
           t[13] = k_dup(t[11]);
           t[14] = k_int(INT64_C(1));
-          k_binary(&t[13], K_SUB, 5539, 17);
+          k_binary(&t[13], K_SUB, 5542, 17);
           k_set(&t[11], k_move(&t[13]));
           next_180: __attribute__((unused));
           k_clear(t, 12, 19);
@@ -29790,50 +29801,50 @@ V kf_run_order(V *a, V *c) {
     t[8] = k_dup(t[6]);
     t[9] = k_dup(t[7]);
     k_tuple(&t[8], 2);
-    k_update(&t[5], &kn_append, &t[8], 1, 5544, 23);
+    k_update(&t[5], &kn_append, &t[8], 1, 5547, 23);
     t[8] = k_dup(t[7]);
     k_set(&t[6], k_move(&t[8]));
     t[8] = k_dup(t[1]);
-    const int64_t cap_181 = k_cap(&t[8], 5547, 5);
+    const int64_t cap_181 = k_cap(&t[8], 5550, 5);
     for (int64_t n_181 = 0;; n_181++) {
       t[8] = k_dup(t[5]);
-      k_field(&t[8], &kn_count, 5547, 15);
+      k_field(&t[8], &kn_count, 5550, 15);
       t[9] = k_int(INT64_C(1));
-      k_binary(&t[8], K_GT, 5547, 22);
-      if (!k_while(t[8], n_181, cap_181, 5547, 5)) break;
+      k_binary(&t[8], K_GT, 5550, 22);
+      if (!k_while(t[8], n_181, cap_181, 5550, 5)) break;
       t[8] = k_dup(t[5]);
-      k_field(&t[8], &kn_count, 5548, 20);
+      k_field(&t[8], &kn_count, 5551, 20);
       t[9] = k_int(INT64_C(1));
-      k_binary(&t[8], K_SUB, 5548, 27);
+      k_binary(&t[8], K_SUB, 5551, 27);
       t[9] = k_dup(t[7]);
       t[10] = k_dup(t[1]);
-      k_binary(&t[9], K_LT, 5549, 14);
-      if (k_if(t[9], 5549, 7)) {
+      k_binary(&t[9], K_LT, 5552, 14);
+      if (k_if(t[9], 5552, 7)) {
         t[9] = k_dup(t[8]);
         t[10] = k_int(INT64_C(3));
-        k_binary(&t[9], K_GE, 5550, 23);
-        if (k_if(t[9], 5550, 17)) {
+        k_binary(&t[9], K_GE, 5553, 23);
+        if (k_if(t[9], 5553, 17)) {
           t[9] = k_dup(k_fn(&kv_run_size));
           t[11] = k_dup(t[5]);
           t[12] = k_dup(t[8]);
           t[13] = k_int(INT64_C(3));
-          k_binary(&t[12], K_SUB, 5550, 47);
-          k_index(&t[11], 5550, 43);
-          k_call(&t[9], 1, 5550, 38);
+          k_binary(&t[12], K_SUB, 5553, 47);
+          k_index(&t[11], 5553, 43);
+          k_call(&t[9], 1, 5553, 38);
         } else {
           t[9] = k_int(INT64_C(0));
         }
         t[10] = k_dup(t[8]);
         t[11] = k_int(INT64_C(2));
-        k_binary(&t[10], K_GE, 5551, 23);
-        if (k_if(t[10], 5551, 17)) {
+        k_binary(&t[10], K_GE, 5554, 23);
+        if (k_if(t[10], 5554, 17)) {
           t[10] = k_dup(k_fn(&kv_run_size));
           t[12] = k_dup(t[5]);
           t[13] = k_dup(t[8]);
           t[14] = k_int(INT64_C(2));
-          k_binary(&t[13], K_SUB, 5551, 47);
-          k_index(&t[12], 5551, 43);
-          k_call(&t[10], 1, 5551, 38);
+          k_binary(&t[13], K_SUB, 5554, 47);
+          k_index(&t[12], 5554, 43);
+          k_call(&t[10], 1, 5554, 38);
         } else {
           t[10] = k_int(INT64_C(0));
         }
@@ -29841,47 +29852,47 @@ V kf_run_order(V *a, V *c) {
         t[13] = k_dup(t[5]);
         t[14] = k_dup(t[8]);
         t[15] = k_int(INT64_C(1));
-        k_binary(&t[14], K_SUB, 5552, 34);
-        k_index(&t[13], 5552, 30);
-        k_call(&t[11], 1, 5552, 25);
+        k_binary(&t[14], K_SUB, 5555, 34);
+        k_index(&t[13], 5555, 30);
+        k_call(&t[11], 1, 5555, 25);
         t[12] = k_dup(k_fn(&kv_run_size));
         t[14] = k_dup(t[5]);
         t[15] = k_dup(t[8]);
-        k_index(&t[14], 5553, 30);
-        k_call(&t[12], 1, 5553, 25);
+        k_index(&t[14], 5556, 30);
+        k_call(&t[12], 1, 5556, 25);
         t[13] = k_dup(t[8]);
         t[14] = k_int(INT64_C(3));
-        k_binary(&t[13], K_GE, 5554, 15);
-        if (k_operand(t[13], "&&", 5554, 20)) {
+        k_binary(&t[13], K_GE, 5557, 15);
+        if (k_operand(t[13], "&&", 5557, 20)) {
           t[13] = k_dup(t[9]);
           t[14] = k_dup(t[10]);
           t[15] = k_dup(t[11]);
-          k_binary(&t[14], K_ADD, 5554, 30);
-          k_binary(&t[13], K_LE, 5554, 25);
-          k_operand(t[13], "&&", 5554, 20);
+          k_binary(&t[14], K_ADD, 5557, 30);
+          k_binary(&t[13], K_LE, 5557, 25);
+          k_operand(t[13], "&&", 5557, 20);
         }
-        if (!k_operand(t[13], "||", 5554, 34)) {
+        if (!k_operand(t[13], "||", 5557, 34)) {
           t[13] = k_dup(t[8]);
           t[14] = k_int(INT64_C(2));
-          k_binary(&t[13], K_GE, 5554, 40);
-          if (k_operand(t[13], "&&", 5554, 45)) {
+          k_binary(&t[13], K_GE, 5557, 40);
+          if (k_operand(t[13], "&&", 5557, 45)) {
             t[13] = k_dup(t[10]);
             t[14] = k_dup(t[11]);
             t[15] = k_dup(t[12]);
-            k_binary(&t[14], K_ADD, 5554, 55);
-            k_binary(&t[13], K_LE, 5554, 50);
-            k_operand(t[13], "&&", 5554, 45);
+            k_binary(&t[14], K_ADD, 5557, 55);
+            k_binary(&t[13], K_LE, 5557, 50);
+            k_operand(t[13], "&&", 5557, 45);
           }
-          k_operand(t[13], "||", 5554, 34);
+          k_operand(t[13], "||", 5557, 34);
         }
-        if (k_if(t[13], 5554, 9)) {
+        if (k_if(t[13], 5557, 9)) {
           t[13] = k_dup(t[10]);
           t[14] = k_dup(t[12]);
-          k_binary(&t[13], K_LT, 5555, 16);
-          if (k_if(t[13], 5555, 11)) {
+          k_binary(&t[13], K_LT, 5558, 16);
+          if (k_if(t[13], 5558, 11)) {
             t[13] = k_dup(t[8]);
             t[14] = k_int(INT64_C(1));
-            k_binary(&t[13], K_SUB, 5555, 30);
+            k_binary(&t[13], K_SUB, 5558, 30);
             k_set(&t[8], k_move(&t[13]));
             t[13] = k_unit();
           } else {
@@ -29890,8 +29901,8 @@ V kf_run_order(V *a, V *c) {
         } else {
           t[13] = k_dup(t[11]);
           t[14] = k_dup(t[12]);
-          k_binary(&t[13], K_GT, 5556, 21);
-          if (k_if(t[13], 5556, 16)) {
+          k_binary(&t[13], K_GT, 5559, 21);
+          if (k_if(t[13], 5559, 16)) {
             goto done_181;
             t[13] = k_unit();
           } else {
@@ -29906,86 +29917,86 @@ V kf_run_order(V *a, V *c) {
       t[9] = k_dup(t[5]);
       t[10] = k_dup(t[8]);
       t[11] = k_int(INT64_C(1));
-      k_binary(&t[10], K_SUB, 5558, 35);
-      k_index(&t[9], 5558, 31);
-      if (!(k_is_tuple(t[9], 2))) k_no_match(t[9], "let", 5558, 7);
+      k_binary(&t[10], K_SUB, 5561, 35);
+      k_index(&t[9], 5561, 31);
+      if (!(k_is_tuple(t[9], 2))) k_no_match(t[9], "let", 5561, 7);
       t[10] = k_dup(k_at(t[9], 0));
       t[11] = k_dup(k_at(t[9], 1));
       k_drop(&t[9]);
       t[12] = k_dup(t[5]);
       t[13] = k_dup(t[8]);
-      k_index(&t[12], 5559, 22);
-      k_field(&t[12], &kn_1, 5559, 26);
+      k_index(&t[12], 5562, 22);
+      k_field(&t[12], &kn_1, 5562, 26);
       t[13] = k_dup(t[11]);
       t[14] = k_dup(t[10]);
-      k_binary(&t[13], K_SUB, 5560, 17);
+      k_binary(&t[13], K_SUB, 5563, 17);
       t[14] = k_dup(t[12]);
       t[15] = k_dup(t[11]);
-      k_binary(&t[14], K_SUB, 5560, 30);
-      k_binary(&t[13], K_LT, 5560, 23);
-      if (k_if(t[13], 5560, 7)) {
+      k_binary(&t[14], K_SUB, 5563, 30);
+      k_binary(&t[13], K_LT, 5563, 23);
+      if (k_if(t[13], 5563, 7)) {
         t[13] = k_dup(t[2]);
-        k_member(&t[13], &kn_slice, 5561, 26);
+        k_member(&t[13], &kn_slice, 5564, 26);
         t[15] = k_dup(t[10]);
         t[16] = k_dup(t[11]);
-        k_call(&t[13], 2, 5561, 32);
+        k_call(&t[13], 2, 5564, 32);
         t[14] = k_int(INT64_C(0));
         t[15] = k_dup(t[11]);
         t[16] = k_dup(t[10]);
         t[17] = k_dup(t[1]);
-        const int64_t cap_182 = k_cap(&t[17], 5565, 9);
+        const int64_t cap_182 = k_cap(&t[17], 5568, 9);
         for (int64_t n_182 = 0;; n_182++) {
           t[17] = k_dup(t[14]);
           t[18] = k_dup(t[13]);
-          k_field(&t[18], &kn_count, 5565, 24);
-          k_binary(&t[17], K_LT, 5565, 17);
-          if (!k_while(t[17], n_182, cap_182, 5565, 9)) break;
+          k_field(&t[18], &kn_count, 5568, 24);
+          k_binary(&t[17], K_LT, 5568, 17);
+          if (!k_while(t[17], n_182, cap_182, 5568, 9)) break;
           t[17] = k_dup(t[15]);
           t[18] = k_dup(t[12]);
-          k_binary(&t[17], K_LT, 5566, 16);
-          if (k_operand(t[17], "&&", 5566, 23)) {
+          k_binary(&t[17], K_LT, 5569, 16);
+          if (k_operand(t[17], "&&", 5569, 23)) {
             t[17] = k_dup(k_fn(&kv_run_before));
             t[19] = k_dup(t[0]);
             t[20] = k_dup(t[2]);
             t[21] = k_dup(t[15]);
-            k_index(&t[20], 5566, 48);
+            k_index(&t[20], 5569, 48);
             t[21] = k_dup(t[13]);
             t[22] = k_dup(t[14]);
-            k_index(&t[21], 5566, 58);
-            k_call(&t[17], 3, 5566, 36);
-            if (k_try(&t[17], 5566, 62)) {
+            k_index(&t[21], 5569, 58);
+            k_call(&t[17], 3, 5569, 36);
+            if (k_try(&t[17], 5569, 62)) {
               r = k_move(&t[17]);
               goto ret;
             }
-            k_operand(t[17], "&&", 5566, 23);
+            k_operand(t[17], "&&", 5569, 23);
           }
-          if (k_if(t[17], 5566, 11)) {
+          if (k_if(t[17], 5569, 11)) {
             t[17] = k_dup(t[16]);
             t[18] = k_dup(t[2]);
             t[19] = k_dup(t[15]);
-            k_index(&t[18], 5567, 30);
-            k_set_index(&t[2], &t[17], 1, 5567, 13);
+            k_index(&t[18], 5570, 30);
+            k_set_index(&t[2], &t[17], 1, 5570, 13);
             t[17] = k_dup(t[15]);
             t[18] = k_int(INT64_C(1));
-            k_binary(&t[17], K_ADD, 5568, 19);
+            k_binary(&t[17], K_ADD, 5571, 19);
             k_set(&t[15], k_move(&t[17]));
             t[17] = k_unit();
           } else {
             t[17] = k_dup(t[16]);
             t[18] = k_dup(t[13]);
             t[19] = k_dup(t[14]);
-            k_index(&t[18], 5570, 30);
-            k_set_index(&t[2], &t[17], 1, 5570, 13);
+            k_index(&t[18], 5573, 30);
+            k_set_index(&t[2], &t[17], 1, 5573, 13);
             t[17] = k_dup(t[14]);
             t[18] = k_int(INT64_C(1));
-            k_binary(&t[17], K_ADD, 5571, 19);
+            k_binary(&t[17], K_ADD, 5574, 19);
             k_set(&t[14], k_move(&t[17]));
             t[17] = k_unit();
           }
           k_drop(&t[17]);
           t[17] = k_dup(t[16]);
           t[18] = k_int(INT64_C(1));
-          k_binary(&t[17], K_ADD, 5573, 19);
+          k_binary(&t[17], K_ADD, 5576, 19);
           k_set(&t[16], k_move(&t[17]));
           next_182: __attribute__((unused));
           k_clear(t, 17, 23);
@@ -29996,69 +30007,69 @@ V kf_run_order(V *a, V *c) {
         k_leave(&t[13], 4);
       } else {
         t[13] = k_dup(t[2]);
-        k_member(&t[13], &kn_slice, 5576, 26);
+        k_member(&t[13], &kn_slice, 5579, 26);
         t[15] = k_dup(t[11]);
         t[16] = k_dup(t[12]);
-        k_call(&t[13], 2, 5576, 32);
+        k_call(&t[13], 2, 5579, 32);
         t[14] = k_dup(t[13]);
-        k_field(&t[14], &kn_count, 5577, 22);
+        k_field(&t[14], &kn_count, 5580, 22);
         t[15] = k_dup(t[11]);
         t[16] = k_dup(t[12]);
         t[17] = k_dup(t[1]);
-        const int64_t cap_183 = k_cap(&t[17], 5580, 9);
+        const int64_t cap_183 = k_cap(&t[17], 5583, 9);
         for (int64_t n_183 = 0;; n_183++) {
           t[17] = k_dup(t[14]);
           t[18] = k_int(INT64_C(0));
-          k_binary(&t[17], K_GT, 5580, 17);
-          if (!k_while(t[17], n_183, cap_183, 5580, 9)) break;
+          k_binary(&t[17], K_GT, 5583, 17);
+          if (!k_while(t[17], n_183, cap_183, 5583, 9)) break;
           t[17] = k_dup(t[16]);
           t[18] = k_int(INT64_C(1));
-          k_binary(&t[17], K_SUB, 5581, 19);
+          k_binary(&t[17], K_SUB, 5584, 19);
           k_set(&t[16], k_move(&t[17]));
           t[17] = k_dup(t[15]);
           t[18] = k_dup(t[10]);
-          k_binary(&t[17], K_GT, 5582, 16);
-          if (k_operand(t[17], "&&", 5582, 22)) {
+          k_binary(&t[17], K_GT, 5585, 16);
+          if (k_operand(t[17], "&&", 5585, 22)) {
             t[17] = k_dup(k_fn(&kv_run_before));
             t[19] = k_dup(t[0]);
             t[20] = k_dup(t[13]);
             t[21] = k_dup(t[14]);
             t[22] = k_int(INT64_C(1));
-            k_binary(&t[21], K_SUB, 5582, 50);
-            k_index(&t[20], 5582, 47);
+            k_binary(&t[21], K_SUB, 5585, 50);
+            k_index(&t[20], 5585, 47);
             t[21] = k_dup(t[2]);
             t[22] = k_dup(t[15]);
             t[23] = k_int(INT64_C(1));
-            k_binary(&t[22], K_SUB, 5582, 64);
-            k_index(&t[21], 5582, 61);
-            k_call(&t[17], 3, 5582, 35);
-            if (k_try(&t[17], 5582, 69)) {
+            k_binary(&t[22], K_SUB, 5585, 64);
+            k_index(&t[21], 5585, 61);
+            k_call(&t[17], 3, 5585, 35);
+            if (k_try(&t[17], 5585, 69)) {
               r = k_move(&t[17]);
               goto ret;
             }
-            k_operand(t[17], "&&", 5582, 22);
+            k_operand(t[17], "&&", 5585, 22);
           }
-          if (k_if(t[17], 5582, 11)) {
+          if (k_if(t[17], 5585, 11)) {
             t[17] = k_dup(t[15]);
             t[18] = k_int(INT64_C(1));
-            k_binary(&t[17], K_SUB, 5583, 19);
+            k_binary(&t[17], K_SUB, 5586, 19);
             k_set(&t[15], k_move(&t[17]));
             t[17] = k_dup(t[16]);
             t[18] = k_dup(t[2]);
             t[19] = k_dup(t[15]);
-            k_index(&t[18], 5584, 30);
-            k_set_index(&t[2], &t[17], 1, 5584, 13);
+            k_index(&t[18], 5587, 30);
+            k_set_index(&t[2], &t[17], 1, 5587, 13);
             t[17] = k_unit();
           } else {
             t[17] = k_dup(t[14]);
             t[18] = k_int(INT64_C(1));
-            k_binary(&t[17], K_SUB, 5586, 19);
+            k_binary(&t[17], K_SUB, 5589, 19);
             k_set(&t[14], k_move(&t[17]));
             t[17] = k_dup(t[16]);
             t[18] = k_dup(t[13]);
             t[19] = k_dup(t[14]);
-            k_index(&t[18], 5587, 30);
-            k_set_index(&t[2], &t[17], 1, 5587, 13);
+            k_index(&t[18], 5590, 30);
+            k_set_index(&t[2], &t[17], 1, 5590, 13);
             t[17] = k_unit();
           }
           next_183: __attribute__((unused));
@@ -30072,34 +30083,34 @@ V kf_run_order(V *a, V *c) {
       k_drop(&t[13]);
       t[13] = k_dup(t[8]);
       t[14] = k_int(INT64_C(1));
-      k_binary(&t[13], K_SUB, 5591, 15);
+      k_binary(&t[13], K_SUB, 5594, 15);
       t[14] = k_dup(t[10]);
       t[15] = k_dup(t[12]);
       k_tuple(&t[14], 2);
-      k_set_index(&t[5], &t[13], 1, 5591, 7);
+      k_set_index(&t[5], &t[13], 1, 5594, 7);
       t[13] = k_dup(k_builtin(&k_range));
       t[15] = k_dup(t[8]);
       t[16] = k_dup(t[5]);
-      k_field(&t[16], &kn_count, 5592, 30);
+      k_field(&t[16], &kn_count, 5595, 30);
       t[17] = k_int(INT64_C(1));
-      k_binary(&t[16], K_SUB, 5592, 37);
-      k_call(&t[13], 2, 5592, 21);
-      k_for(t[13], 5592, 7);
+      k_binary(&t[16], K_SUB, 5595, 37);
+      k_call(&t[13], 2, 5595, 21);
+      k_for(t[13], 5595, 7);
       for (int64_t n_184 = 0; k_next(t[13], n_184, &t[14]); n_184++) {
         t[15] = k_dup(t[14]);
         t[16] = k_dup(t[5]);
         t[17] = k_dup(t[14]);
         t[18] = k_int(INT64_C(1));
-        k_binary(&t[17], K_ADD, 5592, 61);
-        k_index(&t[16], 5592, 58);
-        k_set_index(&t[5], &t[15], 1, 5592, 44);
+        k_binary(&t[17], K_ADD, 5595, 61);
+        k_index(&t[16], 5595, 58);
+        k_set_index(&t[5], &t[15], 1, 5595, 44);
         next_184: __attribute__((unused));
         k_clear(t, 14, 19);
       }
       done_184: __attribute__((unused));
       k_clear(t, 14, 19);
       k_drop(&t[13]);
-      k_update(&t[5], &kn_drop_last, &t[13], 0, 5593, 28);
+      k_update(&t[5], &kn_drop_last, &t[13], 0, 5596, 28);
       next_181: __attribute__((unused));
       k_clear(t, 8, 24);
     }
@@ -30112,7 +30123,7 @@ V kf_run_order(V *a, V *c) {
   k_clear(t, 7, 24);
   t[7] = k_dup(k_constructor(&kc_ok));
   t[9] = k_dup(t[2]);
-  k_call(&t[7], 1, 5596, 5);
+  k_call(&t[7], 1, 5599, 5);
   k_leave(&t[1], 6);
   r = k_move(&t[1]);
 ret: __attribute__((unused));
@@ -30125,10 +30136,10 @@ V kf_run_size(V *a, V *c) {
   V t[3] = {{0}}, r;
   k_take(t, a, 1);
   t[1] = k_dup(t[0]);
-  k_field(&t[1], &kn_1, 5599, 48);
+  k_field(&t[1], &kn_1, 5602, 48);
   t[2] = k_dup(t[0]);
-  k_field(&t[2], &kn_0, 5599, 59);
-  k_binary(&t[1], K_SUB, 5599, 51);
+  k_field(&t[2], &kn_0, 5602, 59);
+  k_binary(&t[1], K_SUB, 5602, 51);
   r = k_move(&t[1]);
 ret: __attribute__((unused));
   k_clear(t, 0, 3);
@@ -30142,34 +30153,34 @@ V kf_run_before(V *a, V *c) {
   t[3] = k_dup(k_fn(&kv_run_compare));
   t[5] = k_dup(t[0]);
   t[6] = k_dup(t[1]);
-  k_index(&t[5], 5603, 31);
+  k_index(&t[5], 5606, 31);
   t[6] = k_dup(t[0]);
   t[7] = k_dup(t[2]);
-  k_index(&t[6], 5603, 40);
-  k_call(&t[3], 2, 5603, 26);
+  k_index(&t[6], 5606, 40);
+  k_call(&t[3], 2, 5606, 26);
   t[4] = k_dup(t[3]);
   t[5] = k_int(INT64_C(2));
-  k_binary(&t[4], K_EQ, 5604, 12);
-  if (k_if(t[4], 5604, 3)) {
+  k_binary(&t[4], K_EQ, 5607, 12);
+  if (k_if(t[4], 5607, 3)) {
     t[4] = k_dup(k_constructor(&kc_err));
     t[6] = k_dup(k_str(&ks_511));
     t[7] = k_dup(k_fn(&kv_run_render));
     t[9] = k_dup(t[0]);
     t[10] = k_dup(t[1]);
-    k_index(&t[9], 5604, 62);
-    k_call(&t[7], 1, 5604, 57);
-    k_binary(&t[6], K_ADD, 5604, 45);
+    k_index(&t[9], 5607, 62);
+    k_call(&t[7], 1, 5607, 57);
+    k_binary(&t[6], K_ADD, 5607, 45);
     t[7] = k_dup(k_str(&ks_463));
-    k_binary(&t[6], K_ADD, 5604, 67);
+    k_binary(&t[6], K_ADD, 5607, 67);
     t[7] = k_dup(k_fn(&kv_run_render));
     t[9] = k_dup(t[0]);
     t[10] = k_dup(t[2]);
-    k_index(&t[9], 5604, 94);
-    k_call(&t[7], 1, 5604, 89);
-    k_binary(&t[6], K_ADD, 5604, 77);
+    k_index(&t[9], 5607, 94);
+    k_call(&t[7], 1, 5607, 89);
+    k_binary(&t[6], K_ADD, 5607, 77);
     t[7] = k_dup(k_str(&ks_512));
-    k_binary(&t[6], K_ADD, 5604, 99);
-    k_call(&t[4], 1, 5604, 29);
+    k_binary(&t[6], K_ADD, 5607, 99);
+    k_call(&t[4], 1, 5607, 29);
     r = k_move(&t[4]);
     goto ret;
     t[4] = k_unit();
@@ -30180,17 +30191,17 @@ V kf_run_before(V *a, V *c) {
   t[4] = k_dup(k_constructor(&kc_ok));
   t[6] = k_dup(t[3]);
   t[7] = k_int(INT64_C(0));
-  k_binary(&t[6], K_EQ, 5605, 15);
-  if (k_if(t[6], 5605, 6)) {
+  k_binary(&t[6], K_EQ, 5608, 15);
+  if (k_if(t[6], 5608, 6)) {
     t[6] = k_dup(t[1]);
     t[7] = k_dup(t[2]);
-    k_binary(&t[6], K_LT, 5605, 24);
+    k_binary(&t[6], K_LT, 5608, 24);
   } else {
     t[6] = k_dup(t[3]);
     t[7] = k_int(INT64_C(0));
-    k_binary(&t[6], K_LT, 5605, 43);
+    k_binary(&t[6], K_LT, 5608, 43);
   }
-  k_call(&t[4], 1, 5605, 5);
+  k_call(&t[4], 1, 5608, 5);
   k_leave(&t[3], 1);
   r = k_move(&t[3]);
 ret: __attribute__((unused));
@@ -30208,10 +30219,10 @@ V kf_run_compare(V *a, V *c) {
   t[5] = k_dup(t[0]);
   t[6] = k_dup(t[1]);
   t[7] = k_int(INT64_C(9223372036854775807));
-  const int64_t cap_185 = k_cap(&t[7], 5618, 3);
+  const int64_t cap_185 = k_cap(&t[7], 5621, 3);
   for (int64_t n_185 = 0;; n_185++) {
     t[7] = k_bool(true);
-    if (!k_while(t[7], n_185, cap_185, 5618, 3)) break;
+    if (!k_while(t[7], n_185, cap_185, 5621, 3)) break;
     t[7] = k_int(INT64_C(0));
     k_list(&t[8], 0);
     k_list(&t[9], 0);
@@ -30224,16 +30235,16 @@ V kf_run_compare(V *a, V *c) {
         t[14] = k_dup(k_at(t[13], 0));
         t[15] = k_dup(t[12]);
         t[16] = k_dup(t[14]);
-        k_binary(&t[15], K_LT, 5624, 64);
-        if (k_if(t[15], 5624, 59)) {
+        k_binary(&t[15], K_LT, 5627, 64);
+        if (k_if(t[15], 5627, 59)) {
           t[15] = k_int(INT64_C(0));
           t[16] = k_int(INT64_C(1));
-          k_binary(&t[15], K_SUB, 5624, 70);
+          k_binary(&t[15], K_SUB, 5627, 70);
         } else {
           t[15] = k_dup(t[12]);
           t[16] = k_dup(t[14]);
-          k_binary(&t[15], K_GT, 5624, 85);
-          if (k_if(t[15], 5624, 80)) {
+          k_binary(&t[15], K_GT, 5627, 85);
+          if (k_if(t[15], 5627, 80)) {
             t[15] = k_int(INT64_C(1));
           } else {
             t[15] = k_int(INT64_C(0));
@@ -30244,7 +30255,7 @@ V kf_run_compare(V *a, V *c) {
         t[14] = k_int(INT64_C(2));
         k_leave(&t[13], 1);
       } else {
-        k_no_arm(t[13], 5624, 31);
+        k_no_arm(t[13], 5627, 31);
       }
       k_set(&t[7], k_move(&t[13]));
       t[13] = k_unit();
@@ -30256,16 +30267,16 @@ V kf_run_compare(V *a, V *c) {
         t[14] = k_dup(k_at(t[13], 0));
         t[15] = k_dup(t[12]);
         t[16] = k_dup(t[14]);
-        k_binary(&t[15], K_LT, 5626, 59);
-        if (k_if(t[15], 5626, 54)) {
+        k_binary(&t[15], K_LT, 5629, 59);
+        if (k_if(t[15], 5629, 54)) {
           t[15] = k_int(INT64_C(0));
           t[16] = k_int(INT64_C(1));
-          k_binary(&t[15], K_SUB, 5626, 65);
+          k_binary(&t[15], K_SUB, 5629, 65);
         } else {
           t[15] = k_dup(t[12]);
           t[16] = k_dup(t[14]);
-          k_binary(&t[15], K_GT, 5626, 80);
-          if (k_if(t[15], 5626, 75)) {
+          k_binary(&t[15], K_GT, 5629, 80);
+          if (k_if(t[15], 5629, 75)) {
             t[15] = k_int(INT64_C(1));
           } else {
             t[15] = k_int(INT64_C(0));
@@ -30276,7 +30287,7 @@ V kf_run_compare(V *a, V *c) {
         t[14] = k_int(INT64_C(2));
         k_leave(&t[13], 1);
       } else {
-        k_no_arm(t[13], 5626, 17);
+        k_no_arm(t[13], 5629, 17);
       }
       k_set(&t[7], k_move(&t[13]));
       t[13] = k_unit();
@@ -30288,17 +30299,17 @@ V kf_run_compare(V *a, V *c) {
         t[14] = k_dup(k_at(t[13], 0));
         t[15] = k_dup(t[12]);
         t[16] = k_dup(t[14]);
-        k_binary(&t[15], K_EQ, 5628, 66);
-        if (k_if(t[15], 5628, 61)) {
+        k_binary(&t[15], K_EQ, 5631, 66);
+        if (k_if(t[15], 5631, 61)) {
           t[15] = k_int(INT64_C(0));
         } else {
           t[15] = k_dup(t[12]);
-          if (k_if(t[15], 5628, 82)) {
+          if (k_if(t[15], 5631, 82)) {
             t[15] = k_int(INT64_C(1));
           } else {
             t[15] = k_int(INT64_C(0));
             t[16] = k_int(INT64_C(1));
-            k_binary(&t[15], K_SUB, 5628, 100);
+            k_binary(&t[15], K_SUB, 5631, 100);
           }
         }
         k_leave(&t[13], 2);
@@ -30306,7 +30317,7 @@ V kf_run_compare(V *a, V *c) {
         t[14] = k_int(INT64_C(2));
         k_leave(&t[13], 1);
       } else {
-        k_no_arm(t[13], 5628, 32);
+        k_no_arm(t[13], 5631, 32);
       }
       k_set(&t[7], k_move(&t[13]));
       t[13] = k_unit();
@@ -30330,7 +30341,7 @@ V kf_run_compare(V *a, V *c) {
         t[14] = k_unit();
         k_leave(&t[13], 1);
       } else {
-        k_no_arm(t[13], 5630, 9);
+        k_no_arm(t[13], 5633, 9);
       }
       k_leave(&t[11], 2);
     } else if (k_is_variant(t[11], &kc_val_tuple)) {
@@ -30352,7 +30363,7 @@ V kf_run_compare(V *a, V *c) {
         t[14] = k_unit();
         k_leave(&t[13], 1);
       } else {
-        k_no_arm(t[13], 5640, 9);
+        k_no_arm(t[13], 5643, 9);
       }
       k_leave(&t[11], 2);
     } else if (true) {
@@ -30361,13 +30372,13 @@ V kf_run_compare(V *a, V *c) {
       t[12] = k_unit();
       k_leave(&t[11], 1);
     } else {
-      k_no_arm(t[11], 5623, 5);
+      k_no_arm(t[11], 5626, 5);
     }
     k_drop(&t[11]);
     t[11] = k_dup(t[7]);
     t[12] = k_int(INT64_C(0));
-    k_binary(&t[11], K_NE, 5651, 14);
-    if (k_if(t[11], 5651, 5)) {
+    k_binary(&t[11], K_NE, 5654, 14);
+    if (k_if(t[11], 5654, 5)) {
       t[11] = k_dup(t[7]);
       r = k_move(&t[11]);
       goto ret;
@@ -30377,13 +30388,13 @@ V kf_run_compare(V *a, V *c) {
     }
     k_drop(&t[11]);
     t[11] = k_dup(t[10]);
-    if (k_if(t[11], 5652, 5)) {
+    if (k_if(t[11], 5655, 5)) {
       t[11] = k_dup(t[8]);
-      k_update(&t[2], &kn_append, &t[11], 1, 5653, 27);
+      k_update(&t[2], &kn_append, &t[11], 1, 5656, 27);
       t[11] = k_dup(t[9]);
-      k_update(&t[3], &kn_append, &t[11], 1, 5654, 29);
+      k_update(&t[3], &kn_append, &t[11], 1, 5657, 29);
       t[11] = k_int(INT64_C(0));
-      k_update(&t[4], &kn_append, &t[11], 1, 5655, 23);
+      k_update(&t[4], &kn_append, &t[11], 1, 5658, 23);
       t[11] = k_unit();
     } else {
       t[11] = k_unit();
@@ -30391,18 +30402,18 @@ V kf_run_compare(V *a, V *c) {
     k_drop(&t[11]);
     t[11] = k_bool(true);
     t[12] = k_dup(t[4]);
-    k_field(&t[12], &kn_count, 5658, 24);
+    k_field(&t[12], &kn_count, 5661, 24);
     t[13] = k_int(INT64_C(1));
-    k_binary(&t[12], K_ADD, 5658, 31);
-    const int64_t cap_186 = k_cap(&t[12], 5658, 5);
+    k_binary(&t[12], K_ADD, 5661, 31);
+    const int64_t cap_186 = k_cap(&t[12], 5661, 5);
     for (int64_t n_186 = 0;; n_186++) {
       t[12] = k_dup(t[11]);
-      if (!k_while(t[12], n_186, cap_186, 5658, 5)) break;
+      if (!k_while(t[12], n_186, cap_186, 5661, 5)) break;
       t[12] = k_dup(t[4]);
-      k_field(&t[12], &kn_count, 5659, 13);
+      k_field(&t[12], &kn_count, 5662, 13);
       t[13] = k_int(INT64_C(0));
-      k_binary(&t[12], K_EQ, 5659, 20);
-      if (k_if(t[12], 5659, 7)) {
+      k_binary(&t[12], K_EQ, 5662, 20);
+      if (k_if(t[12], 5662, 7)) {
         t[12] = k_int(INT64_C(0));
         r = k_move(&t[12]);
         goto ret;
@@ -30412,62 +30423,62 @@ V kf_run_compare(V *a, V *c) {
       }
       k_drop(&t[12]);
       t[12] = k_dup(t[4]);
-      k_field(&t[12], &kn_count, 5660, 20);
+      k_field(&t[12], &kn_count, 5663, 20);
       t[13] = k_int(INT64_C(1));
-      k_binary(&t[12], K_SUB, 5660, 27);
+      k_binary(&t[12], K_SUB, 5663, 27);
       t[13] = k_dup(t[4]);
       t[14] = k_dup(t[12]);
-      k_index(&t[13], 5661, 18);
+      k_index(&t[13], 5664, 18);
       t[14] = k_dup(t[2]);
       t[15] = k_dup(t[12]);
-      k_index(&t[14], 5662, 20);
-      k_field(&t[14], &kn_count, 5662, 25);
+      k_index(&t[14], 5665, 20);
+      k_field(&t[14], &kn_count, 5665, 25);
       t[15] = k_dup(t[3]);
       t[16] = k_dup(t[12]);
-      k_index(&t[15], 5663, 21);
-      k_field(&t[15], &kn_count, 5663, 26);
+      k_index(&t[15], 5666, 21);
+      k_field(&t[15], &kn_count, 5666, 26);
       t[16] = k_dup(t[13]);
       t[17] = k_dup(t[14]);
-      k_binary(&t[16], K_LT, 5664, 12);
-      if (k_operand(t[16], "&&", 5664, 16)) {
+      k_binary(&t[16], K_LT, 5667, 12);
+      if (k_operand(t[16], "&&", 5667, 16)) {
         t[16] = k_dup(t[13]);
         t[17] = k_dup(t[15]);
-        k_binary(&t[16], K_LT, 5664, 21);
-        k_operand(t[16], "&&", 5664, 16);
+        k_binary(&t[16], K_LT, 5667, 21);
+        k_operand(t[16], "&&", 5667, 16);
       }
-      if (k_if(t[16], 5664, 7)) {
+      if (k_if(t[16], 5667, 7)) {
         t[16] = k_dup(t[2]);
         t[17] = k_dup(t[12]);
-        k_index(&t[16], 5665, 21);
+        k_index(&t[16], 5668, 21);
         t[17] = k_dup(t[13]);
-        k_index(&t[16], 5665, 26);
+        k_index(&t[16], 5668, 26);
         k_set(&t[5], k_move(&t[16]));
         t[16] = k_dup(t[3]);
         t[17] = k_dup(t[12]);
-        k_index(&t[16], 5666, 23);
+        k_index(&t[16], 5669, 23);
         t[17] = k_dup(t[13]);
-        k_index(&t[16], 5666, 28);
+        k_index(&t[16], 5669, 28);
         k_set(&t[6], k_move(&t[16]));
         t[16] = k_dup(t[12]);
         t[17] = k_dup(t[13]);
         t[18] = k_int(INT64_C(1));
-        k_binary(&t[17], K_ADD, 5667, 22);
-        k_set_index(&t[4], &t[16], 1, 5667, 9);
+        k_binary(&t[17], K_ADD, 5670, 22);
+        k_set_index(&t[4], &t[16], 1, 5670, 9);
         t[16] = k_bool(false);
         k_set(&t[11], k_move(&t[16]));
         t[16] = k_unit();
       } else {
         t[16] = k_dup(t[14]);
         t[17] = k_dup(t[15]);
-        k_binary(&t[16], K_NE, 5670, 14);
-        if (k_if(t[16], 5670, 9)) {
+        k_binary(&t[16], K_NE, 5673, 14);
+        if (k_if(t[16], 5673, 9)) {
           t[16] = k_dup(t[14]);
           t[17] = k_dup(t[15]);
-          k_binary(&t[16], K_LT, 5670, 33);
-          if (k_if(t[16], 5670, 28)) {
+          k_binary(&t[16], K_LT, 5673, 33);
+          if (k_if(t[16], 5673, 28)) {
             t[16] = k_int(INT64_C(0));
             t[17] = k_int(INT64_C(1));
-            k_binary(&t[16], K_SUB, 5670, 39);
+            k_binary(&t[16], K_SUB, 5673, 39);
           } else {
             t[16] = k_int(INT64_C(1));
           }
@@ -30478,9 +30489,9 @@ V kf_run_compare(V *a, V *c) {
           t[16] = k_unit();
         }
         k_drop(&t[16]);
-        k_update(&t[2], &kn_drop_last, &t[16], 0, 5671, 32);
-        k_update(&t[3], &kn_drop_last, &t[16], 0, 5672, 34);
-        k_update(&t[4], &kn_drop_last, &t[16], 0, 5673, 28);
+        k_update(&t[2], &kn_drop_last, &t[16], 0, 5674, 32);
+        k_update(&t[3], &kn_drop_last, &t[16], 0, 5675, 34);
+        k_update(&t[4], &kn_drop_last, &t[16], 0, 5676, 28);
         t[16] = k_unit();
       }
       next_186: __attribute__((unused));
@@ -30506,7 +30517,7 @@ V kl_89(V *a, V *c) {
   V t[2] = {{0}}, r;
   k_take(t, a, 1);
   t[1] = k_dup(t[0]);
-  k_field(&t[1], &kn_1, 5734, 51);
+  k_field(&t[1], &kn_1, 5737, 51);
   r = k_move(&t[1]);
 ret: __attribute__((unused));
   k_clear(t, 0, 2);
@@ -30518,9 +30529,9 @@ V kl_90(V *a, V *c) {
   V t[4] = {{0}}, r;
   k_take(t, a, 1);
   t[1] = k_dup(c[0]);
-  k_member(&t[1], &kn_get, 5736, 43);
+  k_member(&t[1], &kn_get, 5739, 43);
   t[3] = k_dup(t[0]);
-  k_call(&t[1], 1, 5736, 47);
+  k_call(&t[1], 1, 5739, 47);
   if (k_is_variant(t[1], &kc_some) && k_is_tuple(k_at(t[1], 0), 2)) {
     t[2] = k_dup(k_at(k_at(t[1], 0), 1));
     t[3] = k_dup(t[2]);
@@ -30529,7 +30540,7 @@ V kl_90(V *a, V *c) {
     t[2] = k_dup(k_case(&kc_val_empty));
     k_leave(&t[1], 1);
   } else {
-    k_no_arm(t[1], 5736, 35);
+    k_no_arm(t[1], 5739, 35);
   }
   r = k_move(&t[1]);
 ret: __attribute__((unused));
@@ -30542,9 +30553,9 @@ V kl_91(V *a, V *c) {
   V t[4] = {{0}}, r;
   k_take(t, a, 1);
   t[1] = k_dup(c[0]);
-  k_member(&t[1], &kn_has, 5741, 104);
+  k_member(&t[1], &kn_has, 5744, 104);
   t[3] = k_dup(t[0]);
-  k_call(&t[1], 1, 5741, 108);
+  k_call(&t[1], 1, 5744, 108);
   r = k_move(&t[1]);
 ret: __attribute__((unused));
   k_clear(t, 0, 4);
@@ -30560,27 +30571,27 @@ V kf_run_equal(V *a, V *c) {
   t[3] = k_dup(t[1]);
   k_list(&t[3], 1);
   t[4] = k_int(INT64_C(9223372036854775807));
-  const int64_t cap_187 = k_cap(&t[4], 5687, 3);
+  const int64_t cap_187 = k_cap(&t[4], 5690, 3);
   for (int64_t n_187 = 0;; n_187++) {
     t[4] = k_dup(t[2]);
-    k_field(&t[4], &kn_count, 5687, 14);
+    k_field(&t[4], &kn_count, 5690, 14);
     t[5] = k_int(INT64_C(0));
-    k_binary(&t[4], K_GT, 5687, 21);
-    if (!k_while(t[4], n_187, cap_187, 5687, 3)) break;
+    k_binary(&t[4], K_GT, 5690, 21);
+    if (!k_while(t[4], n_187, cap_187, 5690, 3)) break;
     t[4] = k_dup(t[2]);
     t[5] = k_dup(t[2]);
-    k_field(&t[5], &kn_count, 5688, 27);
+    k_field(&t[5], &kn_count, 5691, 27);
     t[6] = k_int(INT64_C(1));
-    k_binary(&t[5], K_SUB, 5688, 34);
-    k_index(&t[4], 5688, 21);
+    k_binary(&t[5], K_SUB, 5691, 34);
+    k_index(&t[4], 5691, 21);
     t[5] = k_dup(t[3]);
     t[6] = k_dup(t[3]);
-    k_field(&t[6], &kn_count, 5689, 30);
+    k_field(&t[6], &kn_count, 5692, 30);
     t[7] = k_int(INT64_C(1));
-    k_binary(&t[6], K_SUB, 5689, 37);
-    k_index(&t[5], 5689, 23);
-    k_update(&t[2], &kn_drop_last, &t[6], 0, 5690, 28);
-    k_update(&t[3], &kn_drop_last, &t[6], 0, 5691, 30);
+    k_binary(&t[6], K_SUB, 5692, 37);
+    k_index(&t[5], 5692, 23);
+    k_update(&t[2], &kn_drop_last, &t[6], 0, 5693, 28);
+    k_update(&t[3], &kn_drop_last, &t[6], 0, 5694, 30);
     k_list(&t[6], 0);
     k_list(&t[7], 0);
     t[8] = k_dup(t[4]);
@@ -30591,13 +30602,13 @@ V kf_run_equal(V *a, V *c) {
         t[11] = k_dup(k_at(t[10], 0));
         t[12] = k_dup(t[9]);
         t[13] = k_dup(t[11]);
-        k_binary(&t[12], K_EQ, 5695, 51);
+        k_binary(&t[12], K_EQ, 5698, 51);
         k_leave(&t[10], 2);
       } else if (true) {
         t[11] = k_bool(false);
         k_leave(&t[10], 1);
       } else {
-        k_no_arm(t[10], 5695, 21);
+        k_no_arm(t[10], 5698, 21);
       }
       k_leave(&t[8], 2);
     } else if (k_is_variant(t[8], &kc_val_string)) {
@@ -30607,13 +30618,13 @@ V kf_run_equal(V *a, V *c) {
         t[11] = k_dup(k_at(t[10], 0));
         t[12] = k_dup(t[9]);
         t[13] = k_dup(t[11]);
-        k_binary(&t[12], K_EQ, 5696, 69);
+        k_binary(&t[12], K_EQ, 5699, 69);
         k_leave(&t[10], 2);
       } else if (true) {
         t[11] = k_bool(false);
         k_leave(&t[10], 1);
       } else {
-        k_no_arm(t[10], 5696, 30);
+        k_no_arm(t[10], 5699, 30);
       }
       k_leave(&t[8], 2);
     } else if (k_is_variant(t[8], &kc_val_bool)) {
@@ -30623,13 +30634,13 @@ V kf_run_equal(V *a, V *c) {
         t[11] = k_dup(k_at(t[10], 0));
         t[12] = k_dup(t[9]);
         t[13] = k_dup(t[11]);
-        k_binary(&t[12], K_EQ, 5697, 53);
+        k_binary(&t[12], K_EQ, 5700, 53);
         k_leave(&t[10], 2);
       } else if (true) {
         t[11] = k_bool(false);
         k_leave(&t[10], 1);
       } else {
-        k_no_arm(t[10], 5697, 22);
+        k_no_arm(t[10], 5700, 22);
       }
       k_leave(&t[8], 2);
     } else if (k_is_case(t[8], &kc_val_unit)) {
@@ -30641,7 +30652,7 @@ V kf_run_equal(V *a, V *c) {
         t[10] = k_bool(false);
         k_leave(&t[9], 1);
       } else {
-        k_no_arm(t[9], 5698, 19);
+        k_no_arm(t[9], 5701, 19);
       }
       k_leave(&t[8], 1);
     } else if (k_is_variant(t[8], &kc_val_list)) {
@@ -30659,7 +30670,7 @@ V kf_run_equal(V *a, V *c) {
         t[11] = k_bool(false);
         k_leave(&t[10], 1);
       } else {
-        k_no_arm(t[10], 5699, 26);
+        k_no_arm(t[10], 5702, 26);
       }
       k_leave(&t[8], 2);
     } else if (k_is_variant(t[8], &kc_val_tuple)) {
@@ -30677,7 +30688,7 @@ V kf_run_equal(V *a, V *c) {
         t[11] = k_bool(false);
         k_leave(&t[10], 1);
       } else {
-        k_no_arm(t[10], 5707, 27);
+        k_no_arm(t[10], 5710, 27);
       }
       k_leave(&t[8], 2);
     } else if (k_is_variant(t[8], &kc_val_variant)) {
@@ -30693,13 +30704,13 @@ V kf_run_equal(V *a, V *c) {
         k_set(&t[7], k_move(&t[14]));
         t[14] = k_dup(t[9]);
         t[15] = k_dup(t[12]);
-        k_binary(&t[14], K_EQ, 5719, 13);
+        k_binary(&t[14], K_EQ, 5722, 13);
         k_leave(&t[11], 3);
       } else if (true) {
         t[12] = k_bool(false);
         k_leave(&t[11], 1);
       } else {
-        k_no_arm(t[11], 5715, 32);
+        k_no_arm(t[11], 5718, 32);
       }
       k_leave(&t[8], 3);
     } else if (k_is_variant(t[8], &kc_val_record)) {
@@ -30717,19 +30728,19 @@ V kf_run_equal(V *a, V *c) {
         k_set(&t[7], k_move(&t[16]));
         t[16] = k_dup(t[9]);
         t[17] = k_dup(t[13]);
-        k_binary(&t[16], K_EQ, 5727, 13);
-        if (k_operand(t[16], "&&", 5727, 18)) {
+        k_binary(&t[16], K_EQ, 5730, 13);
+        if (k_operand(t[16], "&&", 5730, 18)) {
           t[16] = k_dup(t[10]);
           t[17] = k_dup(t[14]);
-          k_binary(&t[16], K_EQ, 5727, 28);
-          k_operand(t[16], "&&", 5727, 18);
+          k_binary(&t[16], K_EQ, 5730, 28);
+          k_operand(t[16], "&&", 5730, 18);
         }
         k_leave(&t[12], 4);
       } else if (true) {
         t[13] = k_bool(false);
         k_leave(&t[12], 1);
       } else {
-        k_no_arm(t[12], 5723, 39);
+        k_no_arm(t[12], 5726, 39);
       }
       k_leave(&t[8], 4);
     } else if (k_is_variant(t[8], &kc_val_dict)) {
@@ -30738,33 +30749,33 @@ V kf_run_equal(V *a, V *c) {
       if (k_is_variant(t[10], &kc_val_dict)) {
         t[11] = k_dup(k_at(t[10], 0));
         t[12] = k_dup(t[9]);
-        k_member(&t[12], &kn_keys, 5733, 24);
-        k_call(&t[12], 0, 5733, 29);
+        k_member(&t[12], &kn_keys, 5736, 24);
+        k_call(&t[12], 0, 5736, 29);
         t[13] = k_dup(t[9]);
-        k_member(&t[13], &kn_values, 5734, 21);
-        k_call(&t[13], 0, 5734, 28);
-        k_member(&t[13], &kn_map, 5734, 30);
+        k_member(&t[13], &kn_values, 5737, 21);
+        k_call(&t[13], 0, 5737, 28);
+        k_member(&t[13], &kn_map, 5737, 30);
         k_closure(&t[15], kl_89, 1, 0);
-        k_call(&t[13], 1, 5734, 34);
+        k_call(&t[13], 1, 5737, 34);
         k_set(&t[6], k_move(&t[13]));
         t[13] = k_dup(t[12]);
-        k_member(&t[13], &kn_map, 5736, 23);
+        k_member(&t[13], &kn_map, 5739, 23);
         t[15] = k_dup(t[11]);
         k_closure(&t[15], kl_90, 1, 1);
-        k_call(&t[13], 1, 5736, 27);
+        k_call(&t[13], 1, 5739, 27);
         k_set(&t[7], k_move(&t[13]));
         t[13] = k_dup(t[9]);
-        k_field(&t[13], &kn_count, 5737, 13);
+        k_field(&t[13], &kn_count, 5740, 13);
         t[14] = k_dup(t[11]);
-        k_field(&t[14], &kn_count, 5737, 25);
-        k_binary(&t[13], K_EQ, 5737, 20);
+        k_field(&t[14], &kn_count, 5740, 25);
+        k_binary(&t[13], K_EQ, 5740, 20);
         k_leave(&t[12], 1);
         k_leave(&t[10], 2);
       } else if (true) {
         t[11] = k_bool(false);
         k_leave(&t[10], 1);
       } else {
-        k_no_arm(t[10], 5731, 26);
+        k_no_arm(t[10], 5734, 26);
       }
       k_leave(&t[8], 2);
     } else if (k_is_variant(t[8], &kc_val_set)) {
@@ -30773,26 +30784,26 @@ V kf_run_equal(V *a, V *c) {
       if (k_is_variant(t[10], &kc_val_set)) {
         t[11] = k_dup(k_at(t[10], 0));
         t[12] = k_dup(t[9]);
-        k_field(&t[12], &kn_count, 5741, 59);
+        k_field(&t[12], &kn_count, 5744, 59);
         t[13] = k_dup(t[11]);
-        k_field(&t[13], &kn_count, 5741, 71);
-        k_binary(&t[12], K_EQ, 5741, 66);
-        if (k_operand(t[12], "&&", 5741, 78)) {
+        k_field(&t[13], &kn_count, 5744, 71);
+        k_binary(&t[12], K_EQ, 5744, 66);
+        if (k_operand(t[12], "&&", 5744, 78)) {
           t[12] = k_dup(t[9]);
-          k_member(&t[12], &kn_keys, 5741, 83);
-          k_call(&t[12], 0, 5741, 88);
-          k_member(&t[12], &kn_all, 5741, 90);
+          k_member(&t[12], &kn_keys, 5744, 83);
+          k_call(&t[12], 0, 5744, 88);
+          k_member(&t[12], &kn_all, 5744, 90);
           t[14] = k_dup(t[11]);
           k_closure(&t[14], kl_91, 1, 1);
-          k_call(&t[12], 1, 5741, 94);
-          k_operand(t[12], "&&", 5741, 78);
+          k_call(&t[12], 1, 5744, 94);
+          k_operand(t[12], "&&", 5744, 78);
         }
         k_leave(&t[10], 2);
       } else if (true) {
         t[11] = k_bool(false);
         k_leave(&t[10], 1);
       } else {
-        k_no_arm(t[10], 5741, 25);
+        k_no_arm(t[10], 5744, 25);
       }
       k_leave(&t[8], 2);
     } else if (k_is_variant(t[8], &kc_val_next)) {
@@ -30812,7 +30823,7 @@ V kf_run_equal(V *a, V *c) {
         t[11] = k_bool(false);
         k_leave(&t[10], 1);
       } else {
-        k_no_arm(t[10], 5742, 25);
+        k_no_arm(t[10], 5745, 25);
       }
       k_leave(&t[8], 2);
     } else if (k_is_variant(t[8], &kc_val_constructor)) {
@@ -30822,32 +30833,32 @@ V kf_run_equal(V *a, V *c) {
         t[11] = k_dup(k_at(t[10], 0));
         t[12] = k_dup(t[9]);
         t[13] = k_dup(t[11]);
-        k_binary(&t[12], K_EQ, 5750, 73);
+        k_binary(&t[12], K_EQ, 5753, 73);
         k_leave(&t[10], 2);
       } else if (true) {
         t[11] = k_bool(false);
         k_leave(&t[10], 1);
       } else {
-        k_no_arm(t[10], 5750, 32);
+        k_no_arm(t[10], 5753, 32);
       }
       k_leave(&t[8], 2);
     } else if (true) {
       t[9] = k_bool(false);
       k_leave(&t[8], 1);
     } else {
-      k_no_arm(t[8], 5694, 16);
+      k_no_arm(t[8], 5697, 16);
     }
     t[9] = k_dup(t[8]);
-    k_not(&t[9], 5753, 8);
-    if (!k_operand(t[9], "||", 5753, 14)) {
+    k_not(&t[9], 5756, 8);
+    if (!k_operand(t[9], "||", 5756, 14)) {
       t[9] = k_dup(t[6]);
-      k_field(&t[9], &kn_count, 5753, 22);
+      k_field(&t[9], &kn_count, 5756, 22);
       t[10] = k_dup(t[7]);
-      k_field(&t[10], &kn_count, 5753, 37);
-      k_binary(&t[9], K_NE, 5753, 29);
-      k_operand(t[9], "||", 5753, 14);
+      k_field(&t[10], &kn_count, 5756, 37);
+      k_binary(&t[9], K_NE, 5756, 29);
+      k_operand(t[9], "||", 5756, 14);
     }
-    if (k_if(t[9], 5753, 5)) {
+    if (k_if(t[9], 5756, 5)) {
       t[9] = k_bool(false);
       r = k_move(&t[9]);
       goto ret;
@@ -30859,28 +30870,28 @@ V kf_run_equal(V *a, V *c) {
     t[9] = k_dup(k_builtin(&k_range));
     t[11] = k_int(INT64_C(0));
     t[12] = k_dup(t[6]);
-    k_field(&t[12], &kn_count, 5754, 28);
-    k_call(&t[9], 2, 5754, 19);
-    k_for(t[9], 5754, 5);
+    k_field(&t[12], &kn_count, 5757, 28);
+    k_call(&t[9], 2, 5757, 19);
+    k_for(t[9], 5757, 5);
     for (int64_t n_188 = 0; k_next(t[9], n_188, &t[10]); n_188++) {
       t[11] = k_dup(t[6]);
       t[12] = k_dup(t[6]);
-      k_field(&t[12], &kn_count, 5755, 39);
+      k_field(&t[12], &kn_count, 5758, 39);
       t[13] = k_int(INT64_C(1));
-      k_binary(&t[12], K_SUB, 5755, 46);
+      k_binary(&t[12], K_SUB, 5758, 46);
       t[13] = k_dup(t[10]);
-      k_binary(&t[12], K_SUB, 5755, 50);
-      k_index(&t[11], 5755, 33);
-      k_update(&t[2], &kn_append, &t[11], 1, 5755, 27);
+      k_binary(&t[12], K_SUB, 5758, 50);
+      k_index(&t[11], 5758, 33);
+      k_update(&t[2], &kn_append, &t[11], 1, 5758, 27);
       t[11] = k_dup(t[7]);
       t[12] = k_dup(t[6]);
-      k_field(&t[12], &kn_count, 5756, 41);
+      k_field(&t[12], &kn_count, 5759, 41);
       t[13] = k_int(INT64_C(1));
-      k_binary(&t[12], K_SUB, 5756, 48);
+      k_binary(&t[12], K_SUB, 5759, 48);
       t[13] = k_dup(t[10]);
-      k_binary(&t[12], K_SUB, 5756, 52);
-      k_index(&t[11], 5756, 35);
-      k_update(&t[3], &kn_append, &t[11], 1, 5756, 29);
+      k_binary(&t[12], K_SUB, 5759, 52);
+      k_index(&t[11], 5759, 35);
+      k_update(&t[3], &kn_append, &t[11], 1, 5759, 29);
       next_188: __attribute__((unused));
       k_clear(t, 10, 14);
     }
@@ -30907,28 +30918,28 @@ V kf_run_render(V *a, V *c) {
   k_list(&t[1], 0);
   t[2] = k_dup(k_constructor(&kc_do_render));
   t[4] = k_dup(t[0]);
-  k_call(&t[2], 1, 5769, 27);
+  k_call(&t[2], 1, 5772, 27);
   k_list(&t[2], 1);
   t[3] = k_int(INT64_C(9223372036854775807));
-  const int64_t cap_189 = k_cap(&t[3], 5771, 3);
+  const int64_t cap_189 = k_cap(&t[3], 5774, 3);
   for (int64_t n_189 = 0;; n_189++) {
     t[3] = k_dup(t[2]);
-    k_field(&t[3], &kn_count, 5771, 16);
+    k_field(&t[3], &kn_count, 5774, 16);
     t[4] = k_int(INT64_C(0));
-    k_binary(&t[3], K_GT, 5771, 23);
-    if (!k_while(t[3], n_189, cap_189, 5771, 3)) break;
+    k_binary(&t[3], K_GT, 5774, 23);
+    if (!k_while(t[3], n_189, cap_189, 5774, 3)) break;
     t[3] = k_dup(t[2]);
     t[4] = k_dup(t[2]);
-    k_field(&t[4], &kn_count, 5772, 32);
+    k_field(&t[4], &kn_count, 5775, 32);
     t[5] = k_int(INT64_C(1));
-    k_binary(&t[4], K_SUB, 5772, 39);
-    k_index(&t[3], 5772, 24);
-    k_update(&t[2], &kn_drop_last, &t[4], 0, 5773, 32);
+    k_binary(&t[4], K_SUB, 5775, 39);
+    k_index(&t[3], 5775, 24);
+    k_update(&t[2], &kn_drop_last, &t[4], 0, 5776, 32);
     t[4] = k_dup(t[3]);
     if (k_is_variant(t[4], &kc_do_text)) {
       t[5] = k_dup(k_at(t[4], 0));
       t[6] = k_dup(t[5]);
-      k_update(&t[1], &kn_append, &t[6], 1, 5775, 42);
+      k_update(&t[1], &kn_append, &t[6], 1, 5778, 42);
       t[6] = k_unit();
       k_leave(&t[4], 2);
     } else if (k_is_variant(t[4], &kc_do_pretty)) {
@@ -30941,37 +30952,37 @@ V kf_run_render(V *a, V *c) {
       t[8] = k_dup(t[5]);
       if (k_is_case(t[8], &kc_val_unit)) {
         t[9] = k_dup(k_str(&ks_188));
-        k_update(&t[1], &kn_append, &t[9], 1, 5781, 41);
+        k_update(&t[1], &kn_append, &t[9], 1, 5784, 41);
         t[9] = k_unit();
         k_leave(&t[8], 1);
       } else if (k_is_variant(t[8], &kc_val_int)) {
         t[9] = k_dup(k_at(t[8], 0));
         t[10] = k_dup(t[9]);
-        k_member(&t[10], &kn_to_string, 5782, 45);
-        k_call(&t[10], 0, 5782, 55);
-        k_update(&t[1], &kn_append, &t[10], 1, 5782, 43);
+        k_member(&t[10], &kn_to_string, 5785, 45);
+        k_call(&t[10], 0, 5785, 55);
+        k_update(&t[1], &kn_append, &t[10], 1, 5785, 43);
         t[10] = k_unit();
         k_leave(&t[8], 2);
       } else if (k_is_variant(t[8], &kc_val_bool)) {
         t[9] = k_dup(k_at(t[8], 0));
         t[10] = k_dup(k_fn(&kv_parse_bool));
         t[12] = k_dup(t[9]);
-        k_call(&t[10], 1, 5783, 55);
-        k_update(&t[1], &kn_append, &t[10], 1, 5783, 44);
+        k_call(&t[10], 1, 5786, 55);
+        k_update(&t[1], &kn_append, &t[10], 1, 5786, 44);
         t[10] = k_unit();
         k_leave(&t[8], 2);
       } else if (k_is_variant(t[8], &kc_val_string)) {
         t[9] = k_dup(k_at(t[8], 0));
         t[10] = k_dup(k_fn(&kv_run_quote));
         t[12] = k_dup(t[9]);
-        k_call(&t[10], 1, 5784, 65);
-        k_update(&t[1], &kn_append, &t[10], 1, 5784, 55);
+        k_call(&t[10], 1, 5787, 65);
+        k_update(&t[1], &kn_append, &t[10], 1, 5787, 55);
         t[10] = k_unit();
         k_leave(&t[8], 2);
       } else if (k_is_variant(t[8], &kc_val_list)) {
         t[9] = k_dup(k_at(t[8], 0));
         t[10] = k_dup(k_str(&ks_77));
-        k_update(&t[1], &kn_append, &t[10], 1, 5786, 29);
+        k_update(&t[1], &kn_append, &t[10], 1, 5789, 29);
         t[10] = k_dup(t[9]);
         k_set(&t[6], k_move(&t[10]));
         t[10] = k_dup(k_str(&ks_78));
@@ -30981,7 +30992,7 @@ V kf_run_render(V *a, V *c) {
       } else if (k_is_variant(t[8], &kc_val_tuple)) {
         t[9] = k_dup(k_at(t[8], 0));
         t[10] = k_dup(k_str(&ks_53));
-        k_update(&t[1], &kn_append, &t[10], 1, 5791, 29);
+        k_update(&t[1], &kn_append, &t[10], 1, 5794, 29);
         t[10] = k_dup(t[9]);
         k_set(&t[6], k_move(&t[10]));
         t[10] = k_dup(k_str(&ks_54));
@@ -30992,14 +31003,14 @@ V kf_run_render(V *a, V *c) {
         t[9] = k_dup(k_at(t[8], 0));
         t[10] = k_dup(k_at(t[8], 1));
         t[11] = k_dup(t[9]);
-        k_update(&t[1], &kn_append, &t[11], 1, 5796, 29);
+        k_update(&t[1], &kn_append, &t[11], 1, 5799, 29);
         t[11] = k_dup(t[10]);
-        k_field(&t[11], &kn_count, 5797, 20);
+        k_field(&t[11], &kn_count, 5800, 20);
         t[12] = k_int(INT64_C(0));
-        k_binary(&t[11], K_GT, 5797, 27);
-        if (k_if(t[11], 5797, 13)) {
+        k_binary(&t[11], K_GT, 5800, 27);
+        if (k_if(t[11], 5800, 13)) {
           t[11] = k_dup(k_str(&ks_53));
-          k_update(&t[1], &kn_append, &t[11], 1, 5798, 31);
+          k_update(&t[1], &kn_append, &t[11], 1, 5801, 31);
           t[11] = k_dup(t[10]);
           k_set(&t[6], k_move(&t[11]));
           t[11] = k_dup(k_str(&ks_54));
@@ -31012,20 +31023,20 @@ V kf_run_render(V *a, V *c) {
       } else if (k_is_variant(t[8], &kc_val_constructor)) {
         t[9] = k_dup(k_at(t[8], 0));
         t[10] = k_dup(t[9]);
-        k_update(&t[1], &kn_append, &t[10], 1, 5803, 57);
+        k_update(&t[1], &kn_append, &t[10], 1, 5806, 57);
         t[10] = k_unit();
         k_leave(&t[8], 2);
       } else if (k_is_variant(t[8], &kc_val_closure)) {
         t[9] = k_dup(k_str(&ks_513));
-        k_update(&t[1], &kn_append, &t[9], 1, 5804, 47);
+        k_update(&t[1], &kn_append, &t[9], 1, 5807, 47);
         t[9] = k_unit();
         k_leave(&t[8], 1);
       } else if (k_is_variant(t[8], &kc_val_next)) {
         t[9] = k_dup(k_at(t[8], 0));
         t[10] = k_dup(k_constructor(&kc_do_render));
         t[12] = k_dup(t[9]);
-        k_call(&t[10], 1, 5805, 69);
-        k_update(&t[2], &kn_append, &t[10], 1, 5805, 59);
+        k_call(&t[10], 1, 5808, 69);
+        k_update(&t[2], &kn_append, &t[10], 1, 5808, 59);
         t[10] = k_unit();
         k_leave(&t[8], 2);
       } else if (k_is_variant(t[8], &kc_val_record)) {
@@ -31034,25 +31045,25 @@ V kf_run_render(V *a, V *c) {
         t[11] = k_dup(k_at(t[8], 2));
         t[12] = k_dup(t[9]);
         t[13] = k_dup(t[11]);
-        k_field(&t[13], &kn_count, 5807, 44);
+        k_field(&t[13], &kn_count, 5810, 44);
         t[14] = k_int(INT64_C(0));
-        k_binary(&t[13], K_GT, 5807, 51);
-        if (k_if(t[13], 5807, 37)) {
+        k_binary(&t[13], K_GT, 5810, 51);
+        if (k_if(t[13], 5810, 37)) {
           t[13] = k_dup(k_str(&ks_514));
         } else {
           t[13] = k_dup(k_str(&ks_515));
         }
-        k_binary(&t[12], K_ADD, 5807, 35);
-        k_update(&t[1], &kn_append, &t[12], 1, 5807, 29);
+        k_binary(&t[12], K_ADD, 5810, 35);
+        k_update(&t[1], &kn_append, &t[12], 1, 5810, 29);
         t[12] = k_dup(t[11]);
-        k_field(&t[12], &kn_count, 5808, 20);
+        k_field(&t[12], &kn_count, 5811, 20);
         t[13] = k_int(INT64_C(0));
-        k_binary(&t[12], K_GT, 5808, 27);
-        if (k_if(t[12], 5808, 13)) {
+        k_binary(&t[12], K_GT, 5811, 27);
+        if (k_if(t[12], 5811, 13)) {
           t[12] = k_dup(k_constructor(&kc_do_text));
           t[14] = k_dup(k_str(&ks_379));
-          k_call(&t[12], 1, 5808, 65);
-          k_update(&t[2], &kn_append, &t[12], 1, 5808, 57);
+          k_call(&t[12], 1, 5811, 65);
+          k_update(&t[2], &kn_append, &t[12], 1, 5811, 57);
           t[12] = k_unit();
         } else {
           t[12] = k_unit();
@@ -31061,39 +31072,39 @@ V kf_run_render(V *a, V *c) {
         t[12] = k_dup(k_builtin(&k_range));
         t[14] = k_int(INT64_C(0));
         t[15] = k_dup(t[11]);
-        k_field(&t[15], &kn_count, 5809, 38);
-        k_call(&t[12], 2, 5809, 30);
-        k_for(t[12], 5809, 13);
+        k_field(&t[15], &kn_count, 5812, 38);
+        k_call(&t[12], 2, 5812, 30);
+        k_for(t[12], 5812, 13);
         for (int64_t n_190 = 0; k_next(t[12], n_190, &t[13]); n_190++) {
           t[14] = k_dup(t[11]);
-          k_field(&t[14], &kn_count, 5810, 27);
+          k_field(&t[14], &kn_count, 5813, 27);
           t[15] = k_int(INT64_C(1));
-          k_binary(&t[14], K_SUB, 5810, 34);
+          k_binary(&t[14], K_SUB, 5813, 34);
           t[15] = k_dup(t[13]);
-          k_binary(&t[14], K_SUB, 5810, 38);
+          k_binary(&t[14], K_SUB, 5813, 38);
           t[15] = k_dup(k_constructor(&kc_do_render));
           t[17] = k_dup(t[11]);
           t[18] = k_dup(t[14]);
-          k_index(&t[17], 5811, 54);
-          k_call(&t[15], 1, 5811, 49);
-          k_update(&t[2], &kn_append, &t[15], 1, 5811, 39);
+          k_index(&t[17], 5814, 54);
+          k_call(&t[15], 1, 5814, 49);
+          k_update(&t[2], &kn_append, &t[15], 1, 5814, 39);
           t[15] = k_dup(k_constructor(&kc_do_text));
           t[17] = k_dup(t[14]);
           t[18] = k_int(INT64_C(0));
-          k_binary(&t[17], K_GT, 5812, 54);
-          if (k_if(t[17], 5812, 49)) {
+          k_binary(&t[17], K_GT, 5815, 54);
+          if (k_if(t[17], 5815, 49)) {
             t[17] = k_dup(k_str(&ks_184));
           } else {
             t[17] = k_dup(k_str(&ks_18));
           }
           t[18] = k_dup(t[10]);
           t[19] = k_dup(t[14]);
-          k_index(&t[18], 5812, 88);
-          k_binary(&t[17], K_ADD, 5812, 80);
+          k_index(&t[18], 5815, 88);
+          k_binary(&t[17], K_ADD, 5815, 80);
           t[18] = k_dup(k_str(&ks_516));
-          k_binary(&t[17], K_ADD, 5812, 92);
-          k_call(&t[15], 1, 5812, 47);
-          k_update(&t[2], &kn_append, &t[15], 1, 5812, 39);
+          k_binary(&t[17], K_ADD, 5815, 92);
+          k_call(&t[15], 1, 5815, 47);
+          k_update(&t[2], &kn_append, &t[15], 1, 5815, 39);
           next_190: __attribute__((unused));
           k_clear(t, 13, 20);
         }
@@ -31105,38 +31116,38 @@ V kf_run_render(V *a, V *c) {
       } else if (k_is_variant(t[8], &kc_val_dict)) {
         t[9] = k_dup(k_at(t[8], 0));
         t[10] = k_dup(k_str(&ks_517));
-        k_update(&t[1], &kn_append, &t[10], 1, 5816, 29);
+        k_update(&t[1], &kn_append, &t[10], 1, 5819, 29);
         t[10] = k_dup(t[9]);
-        k_member(&t[10], &kn_values, 5817, 39);
-        k_call(&t[10], 0, 5817, 46);
-        k_member(&t[10], &kn_reverse, 5817, 48);
-        k_call(&t[10], 0, 5817, 56);
-        k_for(t[10], 5817, 13);
+        k_member(&t[10], &kn_values, 5820, 39);
+        k_call(&t[10], 0, 5820, 46);
+        k_member(&t[10], &kn_reverse, 5820, 48);
+        k_call(&t[10], 0, 5820, 56);
+        k_for(t[10], 5820, 13);
         for (int64_t n_191 = 0; k_next(t[10], n_191, &t[11]); n_191++) {
-          if (!(k_is_tuple(t[11], 2))) k_no_match(t[11], "for", 5817, 13);
+          if (!(k_is_tuple(t[11], 2))) k_no_match(t[11], "for", 5820, 13);
           t[12] = k_dup(k_at(t[11], 0));
           t[13] = k_dup(k_at(t[11], 1));
           k_drop(&t[11]);
           t[14] = k_dup(k_constructor(&kc_do_text));
           t[16] = k_dup(k_str(&ks_54));
-          k_call(&t[14], 1, 5818, 47);
-          k_update(&t[2], &kn_append, &t[14], 1, 5818, 39);
+          k_call(&t[14], 1, 5821, 47);
+          k_update(&t[2], &kn_append, &t[14], 1, 5821, 39);
           t[14] = k_dup(k_constructor(&kc_do_render));
           t[16] = k_dup(t[13]);
-          k_call(&t[14], 1, 5819, 49);
-          k_update(&t[2], &kn_append, &t[14], 1, 5819, 39);
+          k_call(&t[14], 1, 5822, 49);
+          k_update(&t[2], &kn_append, &t[14], 1, 5822, 39);
           t[14] = k_dup(k_constructor(&kc_do_text));
           t[16] = k_dup(k_str(&ks_184));
-          k_call(&t[14], 1, 5820, 47);
-          k_update(&t[2], &kn_append, &t[14], 1, 5820, 39);
+          k_call(&t[14], 1, 5823, 47);
+          k_update(&t[2], &kn_append, &t[14], 1, 5823, 39);
           t[14] = k_dup(k_constructor(&kc_do_render));
           t[16] = k_dup(t[12]);
-          k_call(&t[14], 1, 5821, 49);
-          k_update(&t[2], &kn_append, &t[14], 1, 5821, 39);
+          k_call(&t[14], 1, 5824, 49);
+          k_update(&t[2], &kn_append, &t[14], 1, 5824, 39);
           t[14] = k_dup(k_constructor(&kc_do_text));
           t[16] = k_dup(k_str(&ks_518));
-          k_call(&t[14], 1, 5822, 47);
-          k_update(&t[2], &kn_append, &t[14], 1, 5822, 39);
+          k_call(&t[14], 1, 5825, 47);
+          k_update(&t[2], &kn_append, &t[14], 1, 5825, 39);
           next_191: __attribute__((unused));
           k_clear(t, 11, 17);
         }
@@ -31148,29 +31159,29 @@ V kf_run_render(V *a, V *c) {
       } else if (k_is_variant(t[8], &kc_val_set)) {
         t[9] = k_dup(k_at(t[8], 0));
         t[10] = k_dup(k_str(&ks_519));
-        k_update(&t[1], &kn_append, &t[10], 1, 5826, 29);
+        k_update(&t[1], &kn_append, &t[10], 1, 5829, 29);
         t[10] = k_dup(t[9]);
-        k_member(&t[10], &kn_values, 5827, 36);
-        k_call(&t[10], 0, 5827, 43);
-        k_member(&t[10], &kn_reverse, 5827, 45);
-        k_call(&t[10], 0, 5827, 53);
-        k_for(t[10], 5827, 13);
+        k_member(&t[10], &kn_values, 5830, 36);
+        k_call(&t[10], 0, 5830, 43);
+        k_member(&t[10], &kn_reverse, 5830, 45);
+        k_call(&t[10], 0, 5830, 53);
+        k_for(t[10], 5830, 13);
         for (int64_t n_192 = 0; k_next(t[10], n_192, &t[11]); n_192++) {
-          if (!(k_is_tuple(t[11], 2))) k_no_match(t[11], "for", 5827, 13);
+          if (!(k_is_tuple(t[11], 2))) k_no_match(t[11], "for", 5830, 13);
           t[12] = k_dup(k_at(t[11], 0));
           k_drop(&t[11]);
           t[13] = k_dup(k_constructor(&kc_do_text));
           t[15] = k_dup(k_str(&ks_54));
-          k_call(&t[13], 1, 5828, 47);
-          k_update(&t[2], &kn_append, &t[13], 1, 5828, 39);
+          k_call(&t[13], 1, 5831, 47);
+          k_update(&t[2], &kn_append, &t[13], 1, 5831, 39);
           t[13] = k_dup(k_constructor(&kc_do_render));
           t[15] = k_dup(t[12]);
-          k_call(&t[13], 1, 5829, 49);
-          k_update(&t[2], &kn_append, &t[13], 1, 5829, 39);
+          k_call(&t[13], 1, 5832, 49);
+          k_update(&t[2], &kn_append, &t[13], 1, 5832, 39);
           t[13] = k_dup(k_constructor(&kc_do_text));
           t[15] = k_dup(k_str(&ks_520));
-          k_call(&t[13], 1, 5830, 47);
-          k_update(&t[2], &kn_append, &t[13], 1, 5830, 39);
+          k_call(&t[13], 1, 5833, 47);
+          k_update(&t[2], &kn_append, &t[13], 1, 5833, 39);
           next_192: __attribute__((unused));
           k_clear(t, 11, 16);
         }
@@ -31183,20 +31194,20 @@ V kf_run_render(V *a, V *c) {
         t[9] = k_dup(k_at(t[8], 0));
         t[10] = k_dup(k_str(&ks_55));
         t[11] = k_dup(t[9]);
-        k_binary(&t[10], K_ADD, 5833, 55);
+        k_binary(&t[10], K_ADD, 5836, 55);
         t[11] = k_dup(k_str(&ks_56));
-        k_binary(&t[10], K_ADD, 5833, 62);
-        k_update(&t[1], &kn_append, &t[10], 1, 5833, 50);
+        k_binary(&t[10], K_ADD, 5836, 62);
+        k_update(&t[1], &kn_append, &t[10], 1, 5836, 50);
         t[10] = k_unit();
         k_leave(&t[8], 2);
       } else if (k_is_variant(t[8], &kc_val_method)) {
         t[9] = k_dup(k_at(t[8], 1));
         t[10] = k_dup(k_str(&ks_521));
         t[11] = k_dup(t[9]);
-        k_binary(&t[10], K_ADD, 5834, 67);
+        k_binary(&t[10], K_ADD, 5837, 67);
         t[11] = k_dup(k_str(&ks_56));
-        k_binary(&t[10], K_ADD, 5834, 74);
-        k_update(&t[1], &kn_append, &t[10], 1, 5834, 55);
+        k_binary(&t[10], K_ADD, 5837, 74);
+        k_update(&t[1], &kn_append, &t[10], 1, 5837, 55);
         t[10] = k_unit();
         k_leave(&t[8], 2);
       } else if (k_is_variant(t[8], &kc_val_cell)) {
@@ -31206,17 +31217,17 @@ V kf_run_render(V *a, V *c) {
         t[9] = k_unit();
         k_leave(&t[8], 1);
       } else {
-        k_no_arm(t[8], 5780, 9);
+        k_no_arm(t[8], 5783, 9);
       }
       k_drop(&t[8]);
       t[8] = k_dup(t[7]);
       t[9] = k_dup(k_str(&ks_18));
-      k_binary(&t[8], K_NE, 5838, 18);
-      if (k_if(t[8], 5838, 9)) {
+      k_binary(&t[8], K_NE, 5841, 18);
+      if (k_if(t[8], 5841, 9)) {
         t[8] = k_dup(k_constructor(&kc_do_text));
         t[10] = k_dup(t[7]);
-        k_call(&t[8], 1, 5838, 58);
-        k_update(&t[2], &kn_append, &t[8], 1, 5838, 50);
+        k_call(&t[8], 1, 5841, 58);
+        k_update(&t[2], &kn_append, &t[8], 1, 5841, 50);
         t[8] = k_unit();
       } else {
         t[8] = k_unit();
@@ -31225,32 +31236,32 @@ V kf_run_render(V *a, V *c) {
       t[8] = k_dup(k_builtin(&k_range));
       t[10] = k_int(INT64_C(0));
       t[11] = k_dup(t[6]);
-      k_field(&t[11], &kn_count, 5839, 35);
-      k_call(&t[8], 2, 5839, 26);
-      k_for(t[8], 5839, 9);
+      k_field(&t[11], &kn_count, 5842, 35);
+      k_call(&t[8], 2, 5842, 26);
+      k_for(t[8], 5842, 9);
       for (int64_t n_193 = 0; k_next(t[8], n_193, &t[9]); n_193++) {
         t[10] = k_dup(k_constructor(&kc_do_render));
         t[12] = k_dup(t[6]);
         t[13] = k_dup(t[6]);
-        k_field(&t[13], &kn_count, 5840, 57);
+        k_field(&t[13], &kn_count, 5843, 57);
         t[14] = k_int(INT64_C(1));
-        k_binary(&t[13], K_SUB, 5840, 64);
+        k_binary(&t[13], K_SUB, 5843, 64);
         t[14] = k_dup(t[9]);
-        k_binary(&t[13], K_SUB, 5840, 68);
-        k_index(&t[12], 5840, 51);
-        k_call(&t[10], 1, 5840, 45);
-        k_update(&t[2], &kn_append, &t[10], 1, 5840, 35);
+        k_binary(&t[13], K_SUB, 5843, 68);
+        k_index(&t[12], 5843, 51);
+        k_call(&t[10], 1, 5843, 45);
+        k_update(&t[2], &kn_append, &t[10], 1, 5843, 35);
         t[10] = k_dup(t[9]);
         t[11] = k_dup(t[6]);
-        k_field(&t[11], &kn_count, 5841, 26);
+        k_field(&t[11], &kn_count, 5844, 26);
         t[12] = k_int(INT64_C(1));
-        k_binary(&t[11], K_SUB, 5841, 33);
-        k_binary(&t[10], K_LT, 5841, 19);
-        if (k_if(t[10], 5841, 11)) {
+        k_binary(&t[11], K_SUB, 5844, 33);
+        k_binary(&t[10], K_LT, 5844, 19);
+        if (k_if(t[10], 5844, 11)) {
           t[10] = k_dup(k_constructor(&kc_do_text));
           t[12] = k_dup(k_str(&ks_184));
-          k_call(&t[10], 1, 5841, 71);
-          k_update(&t[2], &kn_append, &t[10], 1, 5841, 63);
+          k_call(&t[10], 1, 5844, 71);
+          k_update(&t[2], &kn_append, &t[10], 1, 5844, 63);
           t[10] = k_unit();
         } else {
           t[10] = k_unit();
@@ -31265,7 +31276,7 @@ V kf_run_render(V *a, V *c) {
       k_leave(&t[6], 2);
       k_leave(&t[4], 2);
     } else {
-      k_no_arm(t[4], 5774, 5);
+      k_no_arm(t[4], 5777, 5);
     }
     next_189: __attribute__((unused));
     k_clear(t, 3, 20);
@@ -31273,9 +31284,9 @@ V kf_run_render(V *a, V *c) {
   done_189: __attribute__((unused));
   k_clear(t, 3, 20);
   t[3] = k_dup(t[1]);
-  k_member(&t[3], &kn_join, 5846, 6);
+  k_member(&t[3], &kn_join, 5849, 6);
   t[5] = k_dup(k_str(&ks_18));
-  k_call(&t[3], 1, 5846, 11);
+  k_call(&t[3], 1, 5849, 11);
   k_leave(&t[1], 2);
   r = k_move(&t[1]);
 ret: __attribute__((unused));
@@ -31289,24 +31300,24 @@ V kl_92(V *a, V *c) {
   k_take(t, a, 1);
   t[1] = k_dup(t[0]);
   t[2] = k_int(INT64_C(34));
-  k_binary(&t[1], K_EQ, 5853, 24);
-  if (!k_operand(t[1], "||", 5853, 30)) {
+  k_binary(&t[1], K_EQ, 5856, 24);
+  if (!k_operand(t[1], "||", 5856, 30)) {
     t[1] = k_dup(t[0]);
     t[2] = k_int(INT64_C(92));
-    k_binary(&t[1], K_EQ, 5853, 35);
-    k_operand(t[1], "||", 5853, 30);
+    k_binary(&t[1], K_EQ, 5856, 35);
+    k_operand(t[1], "||", 5856, 30);
   }
-  if (!k_operand(t[1], "||", 5853, 41)) {
+  if (!k_operand(t[1], "||", 5856, 41)) {
     t[1] = k_dup(t[0]);
     t[2] = k_int(INT64_C(10));
-    k_binary(&t[1], K_EQ, 5853, 46);
-    k_operand(t[1], "||", 5853, 41);
+    k_binary(&t[1], K_EQ, 5856, 46);
+    k_operand(t[1], "||", 5856, 41);
   }
-  if (!k_operand(t[1], "||", 5853, 52)) {
+  if (!k_operand(t[1], "||", 5856, 52)) {
     t[1] = k_dup(t[0]);
     t[2] = k_int(INT64_C(9));
-    k_binary(&t[1], K_EQ, 5853, 57);
-    k_operand(t[1], "||", 5853, 52);
+    k_binary(&t[1], K_EQ, 5856, 57);
+    k_operand(t[1], "||", 5856, 52);
   }
   r = k_move(&t[1]);
 ret: __attribute__((unused));
@@ -31319,19 +31330,19 @@ V kf_run_quote(V *a, V *c) {
   V t[10] = {{0}}, r;
   k_take(t, a, 1);
   t[1] = k_dup(t[0]);
-  k_member(&t[1], &kn_bytes, 5852, 19);
-  k_call(&t[1], 0, 5852, 25);
+  k_member(&t[1], &kn_bytes, 5855, 19);
+  k_call(&t[1], 0, 5855, 25);
   t[2] = k_dup(t[1]);
-  k_member(&t[2], &kn_any, 5853, 12);
+  k_member(&t[2], &kn_any, 5856, 12);
   k_closure(&t[4], kl_92, 1, 0);
-  k_call(&t[2], 1, 5853, 16);
-  k_not(&t[2], 5853, 6);
-  if (k_if(t[2], 5853, 3)) {
+  k_call(&t[2], 1, 5856, 16);
+  k_not(&t[2], 5856, 6);
+  if (k_if(t[2], 5856, 3)) {
     t[2] = k_dup(k_str(&ks_30));
     t[3] = k_dup(t[0]);
-    k_binary(&t[2], K_ADD, 5853, 77);
+    k_binary(&t[2], K_ADD, 5856, 77);
     t[3] = k_dup(k_str(&ks_30));
-    k_binary(&t[2], K_ADD, 5853, 84);
+    k_binary(&t[2], K_ADD, 5856, 84);
     r = k_move(&t[2]);
     goto ret;
     t[2] = k_unit();
@@ -31343,38 +31354,38 @@ V kf_run_quote(V *a, V *c) {
   k_list(&t[2], 1);
   t[3] = k_int(INT64_C(0));
   t[4] = k_dup(t[1]);
-  k_for(t[4], 5856, 3);
+  k_for(t[4], 5859, 3);
   for (int64_t n_194 = 0; k_next(t[4], n_194, &t[5]); n_194++) {
     t[6] = k_new_cell();
     k_set(k_cell(t[6]), k_move(&t[5]));
     t[7] = k_dup(*k_cell(t[6]));
     t[8] = k_int(INT64_C(34));
-    k_binary(&t[7], K_EQ, 5857, 23);
-    if (!k_operand(t[7], "||", 5857, 29)) {
+    k_binary(&t[7], K_EQ, 5860, 23);
+    if (!k_operand(t[7], "||", 5860, 29)) {
       t[7] = k_dup(*k_cell(t[6]));
       t[8] = k_int(INT64_C(92));
-      k_binary(&t[7], K_EQ, 5857, 34);
-      k_operand(t[7], "||", 5857, 29);
+      k_binary(&t[7], K_EQ, 5860, 34);
+      k_operand(t[7], "||", 5860, 29);
     }
-    if (k_if(t[7], 5857, 18)) {
+    if (k_if(t[7], 5860, 18)) {
       t[7] = k_dup(*k_cell(t[6]));
     } else {
       t[7] = k_dup(*k_cell(t[6]));
       t[8] = k_int(INT64_C(10));
-      k_binary(&t[7], K_EQ, 5857, 56);
-      if (k_operand(t[7], "&&", 5857, 62)) {
+      k_binary(&t[7], K_EQ, 5860, 56);
+      if (k_operand(t[7], "&&", 5860, 62)) {
         t[7] = k_dup(t[3]);
         t[8] = k_int(INT64_C(13));
-        k_binary(&t[7], K_NE, 5857, 72);
-        k_operand(t[7], "&&", 5857, 62);
+        k_binary(&t[7], K_NE, 5860, 72);
+        k_operand(t[7], "&&", 5860, 62);
       }
-      if (k_if(t[7], 5857, 51)) {
+      if (k_if(t[7], 5860, 51)) {
         t[7] = k_int(INT64_C(110));
       } else {
         t[7] = k_dup(*k_cell(t[6]));
         t[8] = k_int(INT64_C(9));
-        k_binary(&t[7], K_EQ, 5857, 96);
-        if (k_if(t[7], 5857, 91)) {
+        k_binary(&t[7], K_EQ, 5860, 96);
+        if (k_if(t[7], 5860, 91)) {
           t[7] = k_int(INT64_C(116));
         } else {
           t[7] = k_int(INT64_C(0));
@@ -31383,10 +31394,10 @@ V kf_run_quote(V *a, V *c) {
     }
     t[8] = k_dup(t[7]);
     t[9] = k_int(INT64_C(0));
-    k_binary(&t[8], K_GT, 5858, 15);
-    if (k_if(t[8], 5858, 5)) {
+    k_binary(&t[8], K_GT, 5861, 15);
+    if (k_if(t[8], 5861, 5)) {
       t[8] = k_int(INT64_C(92));
-      k_update(&t[2], &kn_append, &t[8], 1, 5858, 37);
+      k_update(&t[2], &kn_append, &t[8], 1, 5861, 37);
       t[8] = k_unit();
     } else {
       t[8] = k_unit();
@@ -31394,13 +31405,13 @@ V kf_run_quote(V *a, V *c) {
     k_drop(&t[8]);
     t[8] = k_dup(t[7]);
     t[9] = k_int(INT64_C(0));
-    k_binary(&t[8], K_GT, 5859, 32);
-    if (k_if(t[8], 5859, 22)) {
+    k_binary(&t[8], K_GT, 5862, 32);
+    if (k_if(t[8], 5862, 22)) {
       t[8] = k_dup(t[7]);
     } else {
       t[8] = k_dup(*k_cell(t[6]));
     }
-    k_update(&t[2], &kn_append, &t[8], 1, 5859, 21);
+    k_update(&t[2], &kn_append, &t[8], 1, 5862, 21);
     t[8] = k_dup(*k_cell(t[6]));
     k_set(&t[3], k_move(&t[8]));
     next_194: __attribute__((unused));
@@ -31410,11 +31421,11 @@ V kf_run_quote(V *a, V *c) {
   k_clear(t, 5, 10);
   k_drop(&t[4]);
   t[4] = k_dup(t[2]);
-  k_member(&t[4], &kn_append, 5862, 6);
+  k_member(&t[4], &kn_append, 5865, 6);
   t[6] = k_int(INT64_C(34));
-  k_call(&t[4], 1, 5862, 13);
-  k_member(&t[4], &kn_decode_utf8, 5862, 17);
-  k_call(&t[4], 0, 5862, 29);
+  k_call(&t[4], 1, 5865, 13);
+  k_member(&t[4], &kn_decode_utf8, 5865, 17);
+  k_call(&t[4], 0, 5865, 29);
   k_leave(&t[1], 3);
   r = k_move(&t[1]);
 ret: __attribute__((unused));
@@ -31431,28 +31442,28 @@ V kf_run_pretty(V *a, V *c) {
   t[7] = k_dup(t[0]);
   t[8] = k_dup(t[1]);
   t[9] = k_dup(t[2]);
-  k_call(&t[5], 3, 5869, 27);
+  k_call(&t[5], 3, 5872, 27);
   k_list(&t[5], 1);
   t[6] = k_int(INT64_C(9223372036854775807));
-  const int64_t cap_195 = k_cap(&t[6], 5871, 3);
+  const int64_t cap_195 = k_cap(&t[6], 5874, 3);
   for (int64_t n_195 = 0;; n_195++) {
     t[6] = k_dup(t[5]);
-    k_field(&t[6], &kn_count, 5871, 16);
+    k_field(&t[6], &kn_count, 5874, 16);
     t[7] = k_int(INT64_C(0));
-    k_binary(&t[6], K_GT, 5871, 23);
-    if (!k_while(t[6], n_195, cap_195, 5871, 3)) break;
+    k_binary(&t[6], K_GT, 5874, 23);
+    if (!k_while(t[6], n_195, cap_195, 5874, 3)) break;
     t[6] = k_dup(t[5]);
     t[7] = k_dup(t[5]);
-    k_field(&t[7], &kn_count, 5872, 32);
+    k_field(&t[7], &kn_count, 5875, 32);
     t[8] = k_int(INT64_C(1));
-    k_binary(&t[7], K_SUB, 5872, 39);
-    k_index(&t[6], 5872, 24);
-    k_update(&t[5], &kn_drop_last, &t[7], 0, 5873, 32);
+    k_binary(&t[7], K_SUB, 5875, 39);
+    k_index(&t[6], 5875, 24);
+    k_update(&t[5], &kn_drop_last, &t[7], 0, 5876, 32);
     t[7] = k_dup(t[6]);
     if (k_is_variant(t[7], &kc_do_text)) {
       t[8] = k_dup(k_at(t[7], 0));
       t[9] = k_dup(t[8]);
-      k_update(&t[4], &kn_append, &t[9], 1, 5875, 42);
+      k_update(&t[4], &kn_append, &t[9], 1, 5878, 42);
       t[9] = k_unit();
       k_leave(&t[7], 2);
     } else if (k_is_variant(t[7], &kc_do_render)) {
@@ -31464,17 +31475,17 @@ V kf_run_pretty(V *a, V *c) {
       t[10] = k_dup(k_at(t[7], 2));
       t[11] = k_dup(k_fn(&kv_run_render));
       t[13] = k_dup(t[8]);
-      k_call(&t[11], 1, 5878, 30);
+      k_call(&t[11], 1, 5881, 30);
       t[12] = k_dup(t[9]);
       t[13] = k_dup(k_str(&ks_248));
-      k_binary(&t[12], K_ADD, 5879, 28);
+      k_binary(&t[12], K_ADD, 5882, 28);
       t[13] = k_dup(t[10]);
       t[14] = k_dup(t[11]);
-      k_field(&t[14], &kn_count, 5880, 37);
-      k_binary(&t[13], K_ADD, 5880, 31);
+      k_field(&t[14], &kn_count, 5883, 37);
+      k_binary(&t[13], K_ADD, 5883, 31);
       t[14] = k_dup(t[3]);
-      k_binary(&t[13], K_LE, 5880, 44);
-      if (k_if(t[13], 5880, 22)) {
+      k_binary(&t[13], K_LE, 5883, 44);
+      if (k_if(t[13], 5883, 22)) {
         k_list(&t[13], 0);
       } else {
         t[13] = k_dup(t[8]);
@@ -31482,23 +31493,23 @@ V kf_run_pretty(V *a, V *c) {
           t[14] = k_dup(k_at(t[13], 0));
           k_list(&t[15], 0);
           t[16] = k_dup(t[14]);
-          k_for(t[16], 5884, 15);
+          k_for(t[16], 5887, 15);
           for (int64_t n_196 = 0; k_next(t[16], n_196, &t[17]); n_196++) {
             t[18] = k_dup(k_constructor(&kc_do_text));
             t[20] = k_dup(t[12]);
-            k_call(&t[18], 1, 5885, 45);
-            k_update(&t[15], &kn_append, &t[18], 1, 5885, 37);
+            k_call(&t[18], 1, 5888, 45);
+            k_update(&t[15], &kn_append, &t[18], 1, 5888, 37);
             t[18] = k_dup(k_constructor(&kc_do_pretty));
             t[20] = k_dup(t[17]);
             t[21] = k_dup(t[12]);
             t[22] = k_dup(t[12]);
-            k_field(&t[22], &kn_count, 5886, 66);
-            k_call(&t[18], 3, 5886, 47);
-            k_update(&t[15], &kn_append, &t[18], 1, 5886, 37);
+            k_field(&t[22], &kn_count, 5889, 66);
+            k_call(&t[18], 3, 5889, 47);
+            k_update(&t[15], &kn_append, &t[18], 1, 5889, 37);
             t[18] = k_dup(k_constructor(&kc_do_text));
             t[20] = k_dup(k_str(&ks_200));
-            k_call(&t[18], 1, 5887, 45);
-            k_update(&t[15], &kn_append, &t[18], 1, 5887, 37);
+            k_call(&t[18], 1, 5890, 45);
+            k_update(&t[15], &kn_append, &t[18], 1, 5890, 37);
             next_196: __attribute__((unused));
             k_clear(t, 17, 23);
           }
@@ -31506,25 +31517,25 @@ V kf_run_pretty(V *a, V *c) {
           k_clear(t, 17, 23);
           k_drop(&t[16]);
           t[16] = k_dup(t[14]);
-          k_field(&t[16], &kn_count, 5889, 23);
+          k_field(&t[16], &kn_count, 5892, 23);
           t[17] = k_int(INT64_C(0));
-          k_binary(&t[16], K_EQ, 5889, 30);
-          if (k_if(t[16], 5889, 15)) {
+          k_binary(&t[16], K_EQ, 5892, 30);
+          if (k_if(t[16], 5892, 15)) {
             k_list(&t[16], 0);
           } else {
             t[16] = k_dup(k_constructor(&kc_do_text));
             t[18] = k_dup(k_str(&ks_199));
-            k_call(&t[16], 1, 5889, 57);
+            k_call(&t[16], 1, 5892, 57);
             k_list(&t[16], 1);
             t[17] = k_dup(t[15]);
-            k_binary(&t[16], K_ADD, 5889, 66);
+            k_binary(&t[16], K_ADD, 5892, 66);
             t[17] = k_dup(k_constructor(&kc_do_text));
             t[19] = k_dup(t[9]);
             t[20] = k_dup(k_str(&ks_78));
-            k_binary(&t[19], K_ADD, 5889, 92);
-            k_call(&t[17], 1, 5889, 84);
+            k_binary(&t[19], K_ADD, 5892, 92);
+            k_call(&t[17], 1, 5892, 84);
             k_list(&t[17], 1);
-            k_binary(&t[16], K_ADD, 5889, 74);
+            k_binary(&t[16], K_ADD, 5892, 74);
           }
           k_leave(&t[15], 1);
           k_leave(&t[13], 2);
@@ -31534,36 +31545,36 @@ V kf_run_pretty(V *a, V *c) {
           t[16] = k_dup(k_at(t[13], 2));
           k_list(&t[17], 0);
           t[18] = k_dup(t[16]);
-          k_member(&t[18], &kn_enumerated, 5893, 36);
-          k_call(&t[18], 0, 5893, 47);
-          k_for(t[18], 5893, 15);
+          k_member(&t[18], &kn_enumerated, 5896, 36);
+          k_call(&t[18], 0, 5896, 47);
+          k_for(t[18], 5896, 15);
           for (int64_t n_197 = 0; k_next(t[18], n_197, &t[19]); n_197++) {
-            if (!(k_is_tuple(t[19], 2))) k_no_match(t[19], "for", 5893, 15);
+            if (!(k_is_tuple(t[19], 2))) k_no_match(t[19], "for", 5896, 15);
             t[20] = k_dup(k_at(t[19], 0));
             t[21] = k_dup(k_at(t[19], 1));
             k_drop(&t[19]);
             t[22] = k_dup(t[12]);
             t[23] = k_dup(t[15]);
             t[24] = k_dup(t[20]);
-            k_index(&t[23], 5894, 43);
-            k_binary(&t[22], K_ADD, 5894, 35);
+            k_index(&t[23], 5897, 43);
+            k_binary(&t[22], K_ADD, 5897, 35);
             t[23] = k_dup(k_str(&ks_516));
-            k_binary(&t[22], K_ADD, 5894, 47);
+            k_binary(&t[22], K_ADD, 5897, 47);
             t[23] = k_dup(k_constructor(&kc_do_text));
             t[25] = k_dup(t[22]);
-            k_call(&t[23], 1, 5895, 45);
-            k_update(&t[17], &kn_append, &t[23], 1, 5895, 37);
+            k_call(&t[23], 1, 5898, 45);
+            k_update(&t[17], &kn_append, &t[23], 1, 5898, 37);
             t[23] = k_dup(k_constructor(&kc_do_pretty));
             t[25] = k_dup(t[21]);
             t[26] = k_dup(t[12]);
             t[27] = k_dup(t[22]);
-            k_field(&t[27], &kn_count, 5896, 66);
-            k_call(&t[23], 3, 5896, 47);
-            k_update(&t[17], &kn_append, &t[23], 1, 5896, 37);
+            k_field(&t[27], &kn_count, 5899, 66);
+            k_call(&t[23], 3, 5899, 47);
+            k_update(&t[17], &kn_append, &t[23], 1, 5899, 37);
             t[23] = k_dup(k_constructor(&kc_do_text));
             t[25] = k_dup(k_str(&ks_200));
-            k_call(&t[23], 1, 5897, 45);
-            k_update(&t[17], &kn_append, &t[23], 1, 5897, 37);
+            k_call(&t[23], 1, 5900, 45);
+            k_update(&t[17], &kn_append, &t[23], 1, 5900, 37);
             next_197: __attribute__((unused));
             k_clear(t, 19, 28);
           }
@@ -31571,27 +31582,27 @@ V kf_run_pretty(V *a, V *c) {
           k_clear(t, 19, 28);
           k_drop(&t[18]);
           t[18] = k_dup(t[16]);
-          k_field(&t[18], &kn_count, 5899, 22);
+          k_field(&t[18], &kn_count, 5902, 22);
           t[19] = k_int(INT64_C(0));
-          k_binary(&t[18], K_EQ, 5899, 29);
-          if (k_if(t[18], 5899, 15)) {
+          k_binary(&t[18], K_EQ, 5902, 29);
+          if (k_if(t[18], 5902, 15)) {
             k_list(&t[18], 0);
           } else {
             t[18] = k_dup(k_constructor(&kc_do_text));
             t[20] = k_dup(t[14]);
             t[21] = k_dup(k_str(&ks_522));
-            k_binary(&t[20], K_ADD, 5899, 62);
-            k_call(&t[18], 1, 5899, 56);
+            k_binary(&t[20], K_ADD, 5902, 62);
+            k_call(&t[18], 1, 5902, 56);
             k_list(&t[18], 1);
             t[19] = k_dup(t[17]);
-            k_binary(&t[18], K_ADD, 5899, 73);
+            k_binary(&t[18], K_ADD, 5902, 73);
             t[19] = k_dup(k_constructor(&kc_do_text));
             t[21] = k_dup(t[9]);
             t[22] = k_dup(k_str(&ks_59));
-            k_binary(&t[21], K_ADD, 5899, 99);
-            k_call(&t[19], 1, 5899, 91);
+            k_binary(&t[21], K_ADD, 5902, 99);
+            k_call(&t[19], 1, 5902, 91);
             k_list(&t[19], 1);
-            k_binary(&t[18], K_ADD, 5899, 81);
+            k_binary(&t[18], K_ADD, 5902, 81);
           }
           k_leave(&t[17], 1);
           k_leave(&t[13], 4);
@@ -31599,32 +31610,32 @@ V kf_run_pretty(V *a, V *c) {
           t[14] = k_dup(k_at(t[13], 0));
           t[15] = k_dup(k_at(t[13], 1));
           t[16] = k_dup(t[15]);
-          k_field(&t[16], &kn_count, 5902, 22);
+          k_field(&t[16], &kn_count, 5905, 22);
           t[17] = k_int(INT64_C(1));
-          k_binary(&t[16], K_NE, 5902, 29);
-          if (k_if(t[16], 5902, 15)) {
+          k_binary(&t[16], K_NE, 5905, 29);
+          if (k_if(t[16], 5905, 15)) {
             k_list(&t[16], 0);
           } else {
             t[16] = k_dup(k_constructor(&kc_do_text));
             t[18] = k_dup(t[14]);
             t[19] = k_dup(k_str(&ks_53));
-            k_binary(&t[18], K_ADD, 5903, 31);
-            k_call(&t[16], 1, 5903, 25);
+            k_binary(&t[18], K_ADD, 5906, 31);
+            k_call(&t[16], 1, 5906, 25);
             t[17] = k_dup(k_constructor(&kc_do_pretty));
             t[19] = k_dup(t[15]);
             t[20] = k_int(INT64_C(0));
-            k_index(&t[19], 5903, 53);
+            k_index(&t[19], 5906, 53);
             t[20] = k_dup(t[9]);
             t[21] = k_dup(t[10]);
             t[22] = k_dup(t[14]);
-            k_field(&t[22], &kn_count, 5903, 78);
-            k_binary(&t[21], K_ADD, 5903, 72);
+            k_field(&t[22], &kn_count, 5906, 78);
+            k_binary(&t[21], K_ADD, 5906, 72);
             t[22] = k_int(INT64_C(1));
-            k_binary(&t[21], K_ADD, 5903, 85);
-            k_call(&t[17], 3, 5903, 48);
+            k_binary(&t[21], K_ADD, 5906, 85);
+            k_call(&t[17], 3, 5906, 48);
             t[18] = k_dup(k_constructor(&kc_do_text));
             t[20] = k_dup(k_str(&ks_54));
-            k_call(&t[18], 1, 5903, 98);
+            k_call(&t[18], 1, 5906, 98);
             k_list(&t[16], 3);
           }
           k_leave(&t[13], 3);
@@ -31632,28 +31643,28 @@ V kf_run_pretty(V *a, V *c) {
           k_list(&t[14], 0);
           k_leave(&t[13], 1);
         } else {
-          k_no_arm(t[13], 5881, 11);
+          k_no_arm(t[13], 5884, 11);
         }
       }
       t[14] = k_dup(t[13]);
-      k_field(&t[14], &kn_count, 5908, 18);
+      k_field(&t[14], &kn_count, 5911, 18);
       t[15] = k_int(INT64_C(0));
-      k_binary(&t[14], K_EQ, 5908, 25);
-      if (k_if(t[14], 5908, 9)) {
+      k_binary(&t[14], K_EQ, 5911, 25);
+      if (k_if(t[14], 5911, 9)) {
         t[14] = k_dup(t[11]);
-        k_update(&t[4], &kn_append, &t[14], 1, 5908, 48);
+        k_update(&t[4], &kn_append, &t[14], 1, 5911, 48);
         t[14] = k_unit();
       } else {
         t[14] = k_unit();
       }
       k_drop(&t[14]);
       t[14] = k_dup(t[13]);
-      k_member(&t[14], &kn_reverse, 5909, 27);
-      k_call(&t[14], 0, 5909, 35);
-      k_for(t[14], 5909, 9);
+      k_member(&t[14], &kn_reverse, 5912, 27);
+      k_call(&t[14], 0, 5912, 35);
+      k_for(t[14], 5912, 9);
       for (int64_t n_198 = 0; k_next(t[14], n_198, &t[15]); n_198++) {
         t[16] = k_dup(t[15]);
-        k_update(&t[5], &kn_append, &t[16], 1, 5909, 64);
+        k_update(&t[5], &kn_append, &t[16], 1, 5912, 64);
         next_198: __attribute__((unused));
         k_clear(t, 15, 17);
       }
@@ -31664,7 +31675,7 @@ V kf_run_pretty(V *a, V *c) {
       k_leave(&t[11], 3);
       k_leave(&t[7], 4);
     } else {
-      k_no_arm(t[7], 5874, 5);
+      k_no_arm(t[7], 5877, 5);
     }
     next_195: __attribute__((unused));
     k_clear(t, 6, 28);
@@ -31672,9 +31683,9 @@ V kf_run_pretty(V *a, V *c) {
   done_195: __attribute__((unused));
   k_clear(t, 6, 28);
   t[6] = k_dup(t[4]);
-  k_member(&t[6], &kn_join, 5913, 6);
+  k_member(&t[6], &kn_join, 5916, 6);
   t[8] = k_dup(k_str(&ks_18));
-  k_call(&t[6], 1, 5913, 11);
+  k_call(&t[6], 1, 5916, 11);
   k_leave(&t[4], 2);
   r = k_move(&t[4]);
 ret: __attribute__((unused));
@@ -31687,51 +31698,51 @@ V kf_run_lines(V *a, V *c) {
   V t[12] = {{0}}, r;
   k_take(t, a, 1);
   t[1] = k_dup(t[0]);
-  k_member(&t[1], &kn_bytes, 5919, 19);
-  k_call(&t[1], 0, 5919, 25);
+  k_member(&t[1], &kn_bytes, 5922, 19);
+  k_call(&t[1], 0, 5922, 25);
   k_list(&t[2], 0);
   t[3] = k_int(INT64_C(0));
   t[4] = k_dup(t[1]);
-  k_member(&t[4], &kn_enumerated, 5922, 22);
-  k_call(&t[4], 0, 5922, 33);
-  k_for(t[4], 5922, 3);
+  k_member(&t[4], &kn_enumerated, 5925, 22);
+  k_call(&t[4], 0, 5925, 33);
+  k_for(t[4], 5925, 3);
   for (int64_t n_199 = 0; k_next(t[4], n_199, &t[5]); n_199++) {
-    if (!(k_is_tuple(t[5], 2))) k_no_match(t[5], "for", 5922, 3);
+    if (!(k_is_tuple(t[5], 2))) k_no_match(t[5], "for", 5925, 3);
     t[6] = k_dup(k_at(t[5], 0));
     t[7] = k_dup(k_at(t[5], 1));
     k_drop(&t[5]);
     t[8] = k_dup(t[7]);
     t[9] = k_int(INT64_C(10));
-    k_binary(&t[8], K_EQ, 5923, 10);
-    if (k_operand(t[8], "&&", 5923, 16)) {
+    k_binary(&t[8], K_EQ, 5926, 10);
+    if (k_operand(t[8], "&&", 5926, 16)) {
       t[8] = k_dup(t[6]);
       t[9] = k_int(INT64_C(0));
-      k_binary(&t[8], K_EQ, 5923, 22);
-      if (!k_operand(t[8], "||", 5923, 27)) {
+      k_binary(&t[8], K_EQ, 5926, 22);
+      if (!k_operand(t[8], "||", 5926, 27)) {
         t[8] = k_dup(t[1]);
         t[9] = k_dup(t[6]);
         t[10] = k_int(INT64_C(1));
-        k_binary(&t[9], K_SUB, 5923, 38);
-        k_index(&t[8], 5923, 35);
+        k_binary(&t[9], K_SUB, 5926, 38);
+        k_index(&t[8], 5926, 35);
         t[9] = k_int(INT64_C(13));
-        k_binary(&t[8], K_NE, 5923, 43);
-        k_operand(t[8], "||", 5923, 27);
+        k_binary(&t[8], K_NE, 5926, 43);
+        k_operand(t[8], "||", 5926, 27);
       }
-      k_operand(t[8], "&&", 5923, 16);
+      k_operand(t[8], "&&", 5926, 16);
     }
-    if (k_if(t[8], 5923, 5)) {
+    if (k_if(t[8], 5926, 5)) {
       t[8] = k_dup(t[6]);
       t[9] = k_dup(t[3]);
-      k_binary(&t[8], K_GT, 5924, 12);
-      if (k_if(t[8], 5924, 7)) {
+      k_binary(&t[8], K_GT, 5927, 12);
+      if (k_if(t[8], 5927, 7)) {
         t[8] = k_dup(t[1]);
-        k_member(&t[8], &kn_slice, 5924, 48);
+        k_member(&t[8], &kn_slice, 5927, 48);
         t[10] = k_dup(t[3]);
         t[11] = k_dup(t[6]);
-        k_call(&t[8], 2, 5924, 54);
-        k_member(&t[8], &kn_decode_utf8, 5924, 64);
-        k_call(&t[8], 0, 5924, 76);
-        k_update(&t[2], &kn_append, &t[8], 1, 5924, 42);
+        k_call(&t[8], 2, 5927, 54);
+        k_member(&t[8], &kn_decode_utf8, 5927, 64);
+        k_call(&t[8], 0, 5927, 76);
+        k_update(&t[2], &kn_append, &t[8], 1, 5927, 42);
         t[8] = k_unit();
       } else {
         t[8] = k_unit();
@@ -31739,7 +31750,7 @@ V kf_run_lines(V *a, V *c) {
       k_drop(&t[8]);
       t[8] = k_dup(t[6]);
       t[9] = k_int(INT64_C(1));
-      k_binary(&t[8], K_ADD, 5925, 17);
+      k_binary(&t[8], K_ADD, 5928, 17);
       k_set(&t[3], k_move(&t[8]));
       t[8] = k_unit();
     } else {
@@ -31752,21 +31763,21 @@ V kf_run_lines(V *a, V *c) {
   k_clear(t, 5, 12);
   k_drop(&t[4]);
   t[4] = k_dup(t[1]);
-  k_field(&t[4], &kn_count, 5928, 11);
+  k_field(&t[4], &kn_count, 5931, 11);
   t[5] = k_dup(t[3]);
-  k_binary(&t[4], K_GT, 5928, 18);
-  if (k_if(t[4], 5928, 3)) {
+  k_binary(&t[4], K_GT, 5931, 18);
+  if (k_if(t[4], 5931, 3)) {
     t[4] = k_dup(t[2]);
-    k_member(&t[4], &kn_append, 5928, 33);
+    k_member(&t[4], &kn_append, 5931, 33);
     t[6] = k_dup(t[1]);
-    k_member(&t[6], &kn_slice, 5928, 46);
+    k_member(&t[6], &kn_slice, 5931, 46);
     t[8] = k_dup(t[3]);
     t[9] = k_dup(t[1]);
-    k_field(&t[9], &kn_count, 5928, 65);
-    k_call(&t[6], 2, 5928, 52);
-    k_member(&t[6], &kn_decode_utf8, 5928, 72);
-    k_call(&t[6], 0, 5928, 84);
-    k_call(&t[4], 1, 5928, 40);
+    k_field(&t[9], &kn_count, 5931, 65);
+    k_call(&t[6], 2, 5931, 52);
+    k_member(&t[6], &kn_decode_utf8, 5931, 72);
+    k_call(&t[6], 0, 5931, 84);
+    k_call(&t[4], 1, 5931, 40);
   } else {
     t[4] = k_dup(t[2]);
   }
@@ -31794,40 +31805,40 @@ V kf_run_diff(V *a, V *c) {
   k_take(t, a, 2);
   t[2] = k_dup(k_fn(&kv_run_lines));
   t[4] = k_dup(t[0]);
-  k_call(&t[2], 1, 5933, 20);
+  k_call(&t[2], 1, 5936, 20);
   t[3] = k_dup(k_fn(&kv_run_lines));
   t[5] = k_dup(t[1]);
-  k_call(&t[3], 1, 5934, 20);
+  k_call(&t[3], 1, 5937, 20);
   t[4] = k_int(INT64_C(0));
   t[5] = k_dup(t[2]);
-  k_field(&t[5], &kn_count, 5936, 70);
-  const int64_t cap_200 = k_cap(&t[5], 5936, 3);
+  k_field(&t[5], &kn_count, 5939, 70);
+  const int64_t cap_200 = k_cap(&t[5], 5939, 3);
   for (int64_t n_200 = 0;; n_200++) {
     t[5] = k_dup(t[4]);
     t[6] = k_dup(t[2]);
-    k_field(&t[6], &kn_count, 5936, 17);
-    k_binary(&t[5], K_LT, 5936, 14);
-    if (k_operand(t[5], "&&", 5936, 24)) {
+    k_field(&t[6], &kn_count, 5939, 17);
+    k_binary(&t[5], K_LT, 5939, 14);
+    if (k_operand(t[5], "&&", 5939, 24)) {
       t[5] = k_dup(t[4]);
       t[6] = k_dup(t[3]);
-      k_field(&t[6], &kn_count, 5936, 35);
-      k_binary(&t[5], K_LT, 5936, 32);
-      k_operand(t[5], "&&", 5936, 24);
+      k_field(&t[6], &kn_count, 5939, 35);
+      k_binary(&t[5], K_LT, 5939, 32);
+      k_operand(t[5], "&&", 5939, 24);
     }
-    if (k_operand(t[5], "&&", 5936, 42)) {
+    if (k_operand(t[5], "&&", 5939, 42)) {
       t[5] = k_dup(t[2]);
       t[6] = k_dup(t[4]);
-      k_index(&t[5], 5936, 46);
+      k_index(&t[5], 5939, 46);
       t[6] = k_dup(t[3]);
       t[7] = k_dup(t[4]);
-      k_index(&t[6], 5936, 57);
-      k_binary(&t[5], K_EQ, 5936, 53);
-      k_operand(t[5], "&&", 5936, 42);
+      k_index(&t[6], 5939, 57);
+      k_binary(&t[5], K_EQ, 5939, 53);
+      k_operand(t[5], "&&", 5939, 42);
     }
-    if (!k_while(t[5], n_200, cap_200, 5936, 3)) break;
+    if (!k_while(t[5], n_200, cap_200, 5939, 3)) break;
     t[5] = k_dup(t[4]);
     t[6] = k_int(INT64_C(1));
-    k_binary(&t[5], K_ADD, 5936, 91);
+    k_binary(&t[5], K_ADD, 5939, 91);
     k_set(&t[4], k_move(&t[5]));
     next_200: __attribute__((unused));
     k_clear(t, 5, 8);
@@ -31835,37 +31846,37 @@ V kf_run_diff(V *a, V *c) {
   done_200: __attribute__((unused));
   k_clear(t, 5, 8);
   t[5] = k_dup(t[2]);
-  k_field(&t[5], &kn_count, 5937, 12);
+  k_field(&t[5], &kn_count, 5940, 12);
   t[6] = k_dup(t[4]);
-  k_binary(&t[5], K_SUB, 5937, 19);
+  k_binary(&t[5], K_SUB, 5940, 19);
   t[6] = k_dup(t[3]);
-  k_field(&t[6], &kn_count, 5938, 12);
+  k_field(&t[6], &kn_count, 5941, 12);
   t[7] = k_dup(t[4]);
-  k_binary(&t[6], K_SUB, 5938, 19);
+  k_binary(&t[6], K_SUB, 5941, 19);
   k_list(&t[7], 0);
   t[8] = k_dup(k_builtin(&k_range));
   t[10] = k_int(INT64_C(0));
   t[11] = k_dup(t[6]);
   t[12] = k_int(INT64_C(1));
-  k_binary(&t[11], K_ADD, 5942, 26);
-  k_call(&t[8], 2, 5942, 20);
-  k_member(&t[8], &kn_map, 5942, 30);
+  k_binary(&t[11], K_ADD, 5945, 26);
+  k_call(&t[8], 2, 5945, 20);
+  k_member(&t[8], &kn_map, 5945, 30);
   k_closure(&t[10], kl_93, 1, 0);
-  k_call(&t[8], 1, 5942, 34);
+  k_call(&t[8], 1, 5945, 34);
   t[9] = k_dup(k_builtin(&k_range));
   t[11] = k_int(INT64_C(0));
   t[12] = k_dup(t[5]);
-  k_call(&t[9], 2, 5943, 20);
-  k_for(t[9], 5943, 3);
+  k_call(&t[9], 2, 5946, 20);
+  k_for(t[9], 5946, 3);
   for (int64_t n_201 = 0; k_next(t[9], n_201, &t[10]); n_201++) {
     t[11] = k_dup(t[2]);
     t[12] = k_dup(t[2]);
-    k_field(&t[12], &kn_count, 5944, 19);
+    k_field(&t[12], &kn_count, 5947, 19);
     t[13] = k_int(INT64_C(1));
-    k_binary(&t[12], K_SUB, 5944, 26);
+    k_binary(&t[12], K_SUB, 5947, 26);
     t[13] = k_dup(t[10]);
-    k_binary(&t[12], K_SUB, 5944, 30);
-    k_index(&t[11], 5944, 17);
+    k_binary(&t[12], K_SUB, 5947, 30);
+    k_index(&t[11], 5947, 17);
     t[12] = k_int(INT64_C(0));
     k_list(&t[12], 1);
     k_list(&t[13], 0);
@@ -31873,69 +31884,69 @@ V kf_run_diff(V *a, V *c) {
     t[15] = k_dup(k_builtin(&k_range));
     t[17] = k_int(INT64_C(0));
     t[18] = k_dup(t[6]);
-    k_call(&t[15], 2, 5949, 19);
-    k_for(t[15], 5949, 5);
+    k_call(&t[15], 2, 5952, 19);
+    k_for(t[15], 5952, 5);
     for (int64_t n_202 = 0; k_next(t[15], n_202, &t[16]); n_202++) {
       t[17] = k_dup(t[8]);
       t[18] = k_dup(t[16]);
       t[19] = k_int(INT64_C(1));
-      k_binary(&t[18], K_ADD, 5950, 26);
-      k_index(&t[17], 5950, 23);
+      k_binary(&t[18], K_ADD, 5953, 26);
+      k_index(&t[17], 5953, 23);
       t[18] = k_dup(t[12]);
       t[19] = k_dup(t[16]);
-      k_index(&t[18], 5951, 23);
+      k_index(&t[18], 5954, 23);
       t[19] = k_dup(t[11]);
       t[20] = k_dup(t[3]);
       t[21] = k_dup(t[3]);
-      k_field(&t[21], &kn_count, 5952, 40);
+      k_field(&t[21], &kn_count, 5955, 40);
       t[22] = k_int(INT64_C(1));
-      k_binary(&t[21], K_SUB, 5952, 47);
+      k_binary(&t[21], K_SUB, 5955, 47);
       t[22] = k_dup(t[16]);
-      k_binary(&t[21], K_SUB, 5952, 51);
-      k_index(&t[20], 5952, 38);
-      k_binary(&t[19], K_EQ, 5952, 34);
-      if (k_if(t[19], 5952, 26)) {
+      k_binary(&t[21], K_SUB, 5955, 51);
+      k_index(&t[20], 5955, 38);
+      k_binary(&t[19], K_EQ, 5955, 34);
+      if (k_if(t[19], 5955, 26)) {
         t[19] = k_dup(t[8]);
         t[20] = k_dup(t[16]);
-        k_index(&t[19], 5952, 63);
+        k_index(&t[19], 5955, 63);
         t[20] = k_int(INT64_C(1));
-        k_binary(&t[19], K_ADD, 5952, 67);
+        k_binary(&t[19], K_ADD, 5955, 67);
       } else {
         t[19] = k_dup(k_builtin(&k_max));
         t[21] = k_dup(t[17]);
         t[22] = k_dup(t[18]);
-        k_call(&t[19], 2, 5952, 83);
+        k_call(&t[19], 2, 5955, 83);
       }
-      k_update(&t[12], &kn_append, &t[19], 1, 5952, 25);
+      k_update(&t[12], &kn_append, &t[19], 1, 5955, 25);
       t[19] = k_dup(t[14]);
       t[20] = k_int(INT64_C(2));
-      k_binary(&t[19], K_MUL, 5953, 19);
+      k_binary(&t[19], K_MUL, 5956, 19);
       t[20] = k_dup(t[17]);
       t[21] = k_dup(t[18]);
-      k_binary(&t[20], K_GE, 5953, 33);
-      if (k_if(t[20], 5953, 25)) {
+      k_binary(&t[20], K_GE, 5956, 33);
+      if (k_if(t[20], 5956, 25)) {
         t[20] = k_int(INT64_C(1));
       } else {
         t[20] = k_int(INT64_C(0));
       }
-      k_binary(&t[19], K_ADD, 5953, 23);
+      k_binary(&t[19], K_ADD, 5956, 23);
       k_set(&t[14], k_move(&t[19]));
       t[19] = k_dup(t[16]);
       t[20] = k_int(INT64_C(60));
-      k_binary(&t[19], K_REM, 5954, 12);
+      k_binary(&t[19], K_REM, 5957, 12);
       t[20] = k_int(INT64_C(59));
-      k_binary(&t[19], K_EQ, 5954, 17);
-      if (!k_operand(t[19], "||", 5954, 23)) {
+      k_binary(&t[19], K_EQ, 5957, 17);
+      if (!k_operand(t[19], "||", 5957, 23)) {
         t[19] = k_dup(t[16]);
         t[20] = k_dup(t[6]);
         t[21] = k_int(INT64_C(1));
-        k_binary(&t[20], K_SUB, 5954, 33);
-        k_binary(&t[19], K_EQ, 5954, 28);
-        k_operand(t[19], "||", 5954, 23);
+        k_binary(&t[20], K_SUB, 5957, 33);
+        k_binary(&t[19], K_EQ, 5957, 28);
+        k_operand(t[19], "||", 5957, 23);
       }
-      if (k_if(t[19], 5954, 7)) {
+      if (k_if(t[19], 5957, 7)) {
         t[19] = k_dup(t[14]);
-        k_update(&t[13], &kn_append, &t[19], 1, 5955, 29);
+        k_update(&t[13], &kn_append, &t[19], 1, 5958, 29);
         t[19] = k_int(INT64_C(0));
         k_set(&t[14], k_move(&t[19]));
         t[19] = k_unit();
@@ -31949,7 +31960,7 @@ V kf_run_diff(V *a, V *c) {
     k_clear(t, 16, 23);
     k_drop(&t[15]);
     t[15] = k_dup(t[13]);
-    k_update(&t[7], &kn_append, &t[15], 1, 5959, 25);
+    k_update(&t[7], &kn_append, &t[15], 1, 5962, 25);
     t[15] = k_dup(t[12]);
     k_set(&t[8], k_move(&t[15]));
     next_201: __attribute__((unused));
@@ -31962,16 +31973,16 @@ V kf_run_diff(V *a, V *c) {
   t[10] = k_dup(k_str(&ks_524));
   k_list(&t[9], 2);
   t[10] = k_dup(t[2]);
-  k_member(&t[10], &kn_slice, 5963, 16);
+  k_member(&t[10], &kn_slice, 5966, 16);
   t[12] = k_int(INT64_C(0));
   t[13] = k_dup(t[4]);
-  k_call(&t[10], 2, 5963, 22);
-  k_for(t[10], 5963, 3);
+  k_call(&t[10], 2, 5966, 22);
+  k_for(t[10], 5966, 3);
   for (int64_t n_203 = 0; k_next(t[10], n_203, &t[11]); n_203++) {
     t[12] = k_dup(k_str(&ks_248));
     t[13] = k_dup(t[11]);
-    k_binary(&t[12], K_ADD, 5963, 56);
-    k_update(&t[9], &kn_append, &t[12], 1, 5963, 50);
+    k_binary(&t[12], K_ADD, 5966, 56);
+    k_update(&t[9], &kn_append, &t[12], 1, 5966, 50);
     next_203: __attribute__((unused));
     k_clear(t, 11, 14);
   }
@@ -31981,115 +31992,115 @@ V kf_run_diff(V *a, V *c) {
   t[10] = k_dup(t[4]);
   t[11] = k_dup(t[4]);
   t[12] = k_dup(t[2]);
-  k_field(&t[12], &kn_count, 5966, 42);
+  k_field(&t[12], &kn_count, 5969, 42);
   t[13] = k_dup(t[3]);
-  k_field(&t[13], &kn_count, 5966, 52);
-  k_binary(&t[12], K_ADD, 5966, 49);
-  const int64_t cap_204 = k_cap(&t[12], 5966, 3);
+  k_field(&t[13], &kn_count, 5969, 52);
+  k_binary(&t[12], K_ADD, 5969, 49);
+  const int64_t cap_204 = k_cap(&t[12], 5969, 3);
   for (int64_t n_204 = 0;; n_204++) {
     t[12] = k_dup(t[10]);
     t[13] = k_dup(t[2]);
-    k_field(&t[13], &kn_count, 5966, 14);
-    k_binary(&t[12], K_LT, 5966, 11);
-    if (!k_operand(t[12], "||", 5966, 21)) {
+    k_field(&t[13], &kn_count, 5969, 14);
+    k_binary(&t[12], K_LT, 5969, 11);
+    if (!k_operand(t[12], "||", 5969, 21)) {
       t[12] = k_dup(t[11]);
       t[13] = k_dup(t[3]);
-      k_field(&t[13], &kn_count, 5966, 29);
-      k_binary(&t[12], K_LT, 5966, 26);
-      k_operand(t[12], "||", 5966, 21);
+      k_field(&t[13], &kn_count, 5969, 29);
+      k_binary(&t[12], K_LT, 5969, 26);
+      k_operand(t[12], "||", 5969, 21);
     }
-    if (!k_while(t[12], n_204, cap_204, 5966, 3)) break;
+    if (!k_while(t[12], n_204, cap_204, 5969, 3)) break;
     t[12] = k_dup(t[10]);
     t[13] = k_dup(t[2]);
-    k_field(&t[13], &kn_count, 5967, 13);
-    k_binary(&t[12], K_LT, 5967, 10);
-    if (k_operand(t[12], "&&", 5967, 20)) {
+    k_field(&t[13], &kn_count, 5970, 13);
+    k_binary(&t[12], K_LT, 5970, 10);
+    if (k_operand(t[12], "&&", 5970, 20)) {
       t[12] = k_dup(t[11]);
       t[13] = k_dup(t[3]);
-      k_field(&t[13], &kn_count, 5967, 28);
-      k_binary(&t[12], K_LT, 5967, 25);
-      k_operand(t[12], "&&", 5967, 20);
+      k_field(&t[13], &kn_count, 5970, 28);
+      k_binary(&t[12], K_LT, 5970, 25);
+      k_operand(t[12], "&&", 5970, 20);
     }
-    if (k_operand(t[12], "&&", 5967, 35)) {
+    if (k_operand(t[12], "&&", 5970, 35)) {
       t[12] = k_dup(t[2]);
       t[13] = k_dup(t[10]);
-      k_index(&t[12], 5967, 39);
+      k_index(&t[12], 5970, 39);
       t[13] = k_dup(t[3]);
       t[14] = k_dup(t[11]);
-      k_index(&t[13], 5967, 47);
-      k_binary(&t[12], K_EQ, 5967, 43);
-      k_operand(t[12], "&&", 5967, 35);
+      k_index(&t[13], 5970, 47);
+      k_binary(&t[12], K_EQ, 5970, 43);
+      k_operand(t[12], "&&", 5970, 35);
     }
-    if (k_if(t[12], 5967, 5)) {
+    if (k_if(t[12], 5970, 5)) {
       t[12] = k_dup(k_str(&ks_248));
       t[13] = k_dup(t[2]);
       t[14] = k_dup(t[10]);
-      k_index(&t[13], 5968, 32);
-      k_binary(&t[12], K_ADD, 5968, 29);
-      k_update(&t[9], &kn_append, &t[12], 1, 5968, 23);
+      k_index(&t[13], 5971, 32);
+      k_binary(&t[12], K_ADD, 5971, 29);
+      k_update(&t[9], &kn_append, &t[12], 1, 5971, 23);
       t[12] = k_dup(t[10]);
       t[13] = k_int(INT64_C(1));
-      k_binary(&t[12], K_ADD, 5969, 13);
+      k_binary(&t[12], K_ADD, 5972, 13);
       k_set(&t[10], k_move(&t[12]));
       t[12] = k_dup(t[11]);
       t[13] = k_int(INT64_C(1));
-      k_binary(&t[12], K_ADD, 5970, 13);
+      k_binary(&t[12], K_ADD, 5973, 13);
       k_set(&t[11], k_move(&t[12]));
       t[12] = k_unit();
     } else {
       t[12] = k_dup(t[10]);
       t[13] = k_dup(t[2]);
-      k_field(&t[13], &kn_count, 5971, 20);
-      k_binary(&t[12], K_LT, 5971, 17);
-      if (k_operand(t[12], "&&", 5971, 27)) {
+      k_field(&t[13], &kn_count, 5974, 20);
+      k_binary(&t[12], K_LT, 5974, 17);
+      if (k_operand(t[12], "&&", 5974, 27)) {
         t[12] = k_dup(t[11]);
         t[13] = k_dup(t[3]);
-        k_field(&t[13], &kn_count, 5971, 37);
-        k_binary(&t[12], K_EQ, 5971, 33);
-        if (!k_operand(t[12], "||", 5971, 44)) {
+        k_field(&t[13], &kn_count, 5974, 37);
+        k_binary(&t[12], K_EQ, 5974, 33);
+        if (!k_operand(t[12], "||", 5974, 44)) {
           t[12] = k_dup(k_fn(&kv_run_drops));
           t[14] = k_dup(t[7]);
           t[15] = k_dup(t[2]);
-          k_field(&t[15], &kn_count, 5971, 64);
+          k_field(&t[15], &kn_count, 5974, 64);
           t[16] = k_int(INT64_C(1));
-          k_binary(&t[15], K_SUB, 5971, 71);
+          k_binary(&t[15], K_SUB, 5974, 71);
           t[16] = k_dup(t[10]);
-          k_binary(&t[15], K_SUB, 5971, 75);
-          k_index(&t[14], 5971, 62);
+          k_binary(&t[15], K_SUB, 5974, 75);
+          k_index(&t[14], 5974, 62);
           t[15] = k_dup(t[3]);
-          k_field(&t[15], &kn_count, 5971, 82);
+          k_field(&t[15], &kn_count, 5974, 82);
           t[16] = k_int(INT64_C(1));
-          k_binary(&t[15], K_SUB, 5971, 89);
+          k_binary(&t[15], K_SUB, 5974, 89);
           t[16] = k_dup(t[11]);
-          k_binary(&t[15], K_SUB, 5971, 93);
+          k_binary(&t[15], K_SUB, 5974, 93);
           t[16] = k_dup(t[6]);
-          k_call(&t[12], 3, 5971, 56);
-          k_operand(t[12], "||", 5971, 44);
+          k_call(&t[12], 3, 5974, 56);
+          k_operand(t[12], "||", 5974, 44);
         }
-        k_operand(t[12], "&&", 5971, 27);
+        k_operand(t[12], "&&", 5974, 27);
       }
-      if (k_if(t[12], 5971, 12)) {
+      if (k_if(t[12], 5974, 12)) {
         t[12] = k_dup(k_str(&ks_525));
         t[13] = k_dup(t[2]);
         t[14] = k_dup(t[10]);
-        k_index(&t[13], 5972, 32);
-        k_binary(&t[12], K_ADD, 5972, 29);
-        k_update(&t[9], &kn_append, &t[12], 1, 5972, 23);
+        k_index(&t[13], 5975, 32);
+        k_binary(&t[12], K_ADD, 5975, 29);
+        k_update(&t[9], &kn_append, &t[12], 1, 5975, 23);
         t[12] = k_dup(t[10]);
         t[13] = k_int(INT64_C(1));
-        k_binary(&t[12], K_ADD, 5973, 13);
+        k_binary(&t[12], K_ADD, 5976, 13);
         k_set(&t[10], k_move(&t[12]));
         t[12] = k_unit();
       } else {
         t[12] = k_dup(k_str(&ks_526));
         t[13] = k_dup(t[3]);
         t[14] = k_dup(t[11]);
-        k_index(&t[13], 5975, 32);
-        k_binary(&t[12], K_ADD, 5975, 29);
-        k_update(&t[9], &kn_append, &t[12], 1, 5975, 23);
+        k_index(&t[13], 5978, 32);
+        k_binary(&t[12], K_ADD, 5978, 29);
+        k_update(&t[9], &kn_append, &t[12], 1, 5978, 23);
         t[12] = k_dup(t[11]);
         t[13] = k_int(INT64_C(1));
-        k_binary(&t[12], K_ADD, 5976, 13);
+        k_binary(&t[12], K_ADD, 5979, 13);
         k_set(&t[11], k_move(&t[12]));
         t[12] = k_unit();
       }
@@ -32100,9 +32111,9 @@ V kf_run_diff(V *a, V *c) {
   done_204: __attribute__((unused));
   k_clear(t, 12, 17);
   t[12] = k_dup(t[9]);
-  k_member(&t[12], &kn_join, 5979, 6);
+  k_member(&t[12], &kn_join, 5982, 6);
   t[14] = k_dup(k_str(&ks_17));
-  k_call(&t[12], 1, 5979, 11);
+  k_call(&t[12], 1, 5982, 11);
   k_leave(&t[2], 10);
   r = k_move(&t[2]);
 ret: __attribute__((unused));
@@ -32117,31 +32128,31 @@ V kf_run_drops(V *a, V *c) {
   t[3] = k_dup(t[0]);
   t[4] = k_dup(t[1]);
   t[5] = k_int(INT64_C(60));
-  k_binary(&t[4], K_DIV, 5984, 22);
-  k_index(&t[3], 5984, 19);
+  k_binary(&t[4], K_DIV, 5987, 22);
+  k_index(&t[3], 5987, 19);
   t[4] = k_dup(k_builtin(&k_range));
   t[6] = k_dup(t[1]);
   t[7] = k_int(INT64_C(60));
-  k_binary(&t[6], K_REM, 5985, 20);
+  k_binary(&t[6], K_REM, 5988, 20);
   t[7] = k_int(INT64_C(1));
-  k_binary(&t[6], K_ADD, 5985, 25);
+  k_binary(&t[6], K_ADD, 5988, 25);
   t[7] = k_dup(k_builtin(&k_min));
   t[9] = k_int(INT64_C(60));
   t[10] = k_dup(t[2]);
   t[11] = k_dup(t[1]);
   t[12] = k_int(INT64_C(60));
-  k_binary(&t[11], K_DIV, 5985, 44);
+  k_binary(&t[11], K_DIV, 5988, 44);
   t[12] = k_int(INT64_C(60));
-  k_binary(&t[11], K_MUL, 5985, 49);
-  k_binary(&t[10], K_SUB, 5985, 40);
-  k_call(&t[7], 2, 5985, 33);
-  k_call(&t[4], 2, 5985, 17);
-  k_for(t[4], 5985, 3);
+  k_binary(&t[11], K_MUL, 5988, 49);
+  k_binary(&t[10], K_SUB, 5988, 40);
+  k_call(&t[7], 2, 5988, 33);
+  k_call(&t[4], 2, 5988, 17);
+  k_for(t[4], 5988, 3);
   for (int64_t n_205 = 0; k_next(t[4], n_205, &t[5]); n_205++) {
     k_drop(&t[5]);
     t[5] = k_dup(t[3]);
     t[6] = k_int(INT64_C(2));
-    k_binary(&t[5], K_DIV, 5985, 70);
+    k_binary(&t[5], K_DIV, 5988, 70);
     k_set(&t[3], k_move(&t[5]));
     next_205: __attribute__((unused));
     k_clear(t, 5, 7);
@@ -32151,9 +32162,9 @@ V kf_run_drops(V *a, V *c) {
   k_drop(&t[4]);
   t[4] = k_dup(t[3]);
   t[5] = k_int(INT64_C(2));
-  k_binary(&t[4], K_REM, 5986, 8);
+  k_binary(&t[4], K_REM, 5989, 8);
   t[5] = k_int(INT64_C(1));
-  k_binary(&t[4], K_EQ, 5986, 12);
+  k_binary(&t[4], K_EQ, 5989, 12);
   k_leave(&t[3], 1);
   r = k_move(&t[3]);
 ret: __attribute__((unused));
@@ -32166,9 +32177,9 @@ V kl_94(V *a, V *c) {
   V t[3] = {{0}}, r;
   k_take(t, a, 1);
   t[1] = k_dup(t[0]);
-  k_field(&t[1], &kn_message, 5996, 47);
+  k_field(&t[1], &kn_message, 5999, 47);
   t[2] = k_dup(k_str(&ks_18));
-  k_binary(&t[1], K_NE, 5996, 56);
+  k_binary(&t[1], K_NE, 5999, 56);
   r = k_move(&t[1]);
 ret: __attribute__((unused));
   k_clear(t, 0, 3);
@@ -32181,25 +32192,25 @@ V kf_run_text(V *a, V *c) {
   k_take(t, a, 4);
   k_list(&t[4], 0);
   t[5] = k_dup(t[1]);
-  k_not(&t[5], 5993, 6);
-  if (k_if(t[5], 5993, 3)) {
+  k_not(&t[5], 5996, 6);
+  if (k_if(t[5], 5996, 3)) {
     t[5] = k_dup(t[3]);
-    k_for(t[5], 5994, 5);
+    k_for(t[5], 5997, 5);
     for (int64_t n_206 = 0; k_next(t[5], n_206, &t[6]); n_206++) {
       t[7] = k_new_cell();
       k_set(k_cell(t[7]), k_move(&t[6]));
       t[8] = k_dup(*k_cell(t[7]));
-      k_field(&t[8], &kn_message, 5994, 38);
+      k_field(&t[8], &kn_message, 5997, 38);
       t[9] = k_dup(k_str(&ks_18));
-      k_binary(&t[8], K_EQ, 5994, 47);
-      if (k_if(t[8], 5994, 29)) {
+      k_binary(&t[8], K_EQ, 5997, 47);
+      if (k_if(t[8], 5997, 29)) {
         t[8] = k_dup(k_str(&ks_527));
         t[9] = k_dup(*k_cell(t[7]));
-        k_field(&t[9], &kn_name, 5994, 89);
-        k_binary(&t[8], K_ADD, 5994, 81);
+        k_field(&t[9], &kn_name, 5997, 89);
+        k_binary(&t[8], K_ADD, 5997, 81);
         t[9] = k_dup(k_str(&ks_17));
-        k_binary(&t[8], K_ADD, 5994, 95);
-        k_update(&t[4], &kn_append, &t[8], 1, 5994, 71);
+        k_binary(&t[8], K_ADD, 5997, 95);
+        k_update(&t[4], &kn_append, &t[8], 1, 5997, 71);
         t[8] = k_unit();
       } else {
         t[8] = k_unit();
@@ -32216,48 +32227,48 @@ V kf_run_text(V *a, V *c) {
   }
   k_drop(&t[5]);
   t[5] = k_dup(t[3]);
-  k_member(&t[5], &kn_filter, 5996, 23);
+  k_member(&t[5], &kn_filter, 5999, 23);
   k_closure(&t[7], kl_94, 1, 0);
-  k_call(&t[5], 1, 5996, 30);
+  k_call(&t[5], 1, 5999, 30);
   t[6] = k_dup(t[5]);
-  k_member(&t[6], &kn_slice, 5997, 23);
+  k_member(&t[6], &kn_slice, 6000, 23);
   t[8] = k_int(INT64_C(0));
   t[9] = k_dup(t[2]);
-  k_call(&t[6], 2, 5997, 29);
-  k_for(t[6], 5997, 3);
+  k_call(&t[6], 2, 6000, 29);
+  k_for(t[6], 6000, 3);
   for (int64_t n_207 = 0; k_next(t[6], n_207, &t[7]); n_207++) {
     t[8] = k_new_cell();
     k_set(k_cell(t[8]), k_move(&t[7]));
     t[9] = k_dup(k_str(&ks_528));
     t[10] = k_dup(*k_cell(t[8]));
-    k_field(&t[10], &kn_name, 5998, 39);
-    k_binary(&t[9], K_ADD, 5998, 31);
+    k_field(&t[10], &kn_name, 6001, 39);
+    k_binary(&t[9], K_ADD, 6001, 31);
     t[10] = k_dup(k_str(&ks_529));
-    k_binary(&t[9], K_ADD, 5998, 45);
+    k_binary(&t[9], K_ADD, 6001, 45);
     t[10] = k_dup(t[0]);
-    k_binary(&t[9], K_ADD, 5998, 53);
+    k_binary(&t[9], K_ADD, 6001, 53);
     t[10] = k_dup(k_str(&ks_15));
-    k_binary(&t[9], K_ADD, 5998, 60);
+    k_binary(&t[9], K_ADD, 6001, 60);
     t[10] = k_dup(k_fn(&kv_parse_place));
     t[12] = k_dup(*k_cell(t[8]));
-    k_field(&t[12], &kn_loc, 5998, 86);
-    k_call(&t[10], 1, 5998, 79);
-    k_binary(&t[9], K_ADD, 5998, 66);
+    k_field(&t[12], &kn_loc, 6001, 86);
+    k_call(&t[10], 1, 6001, 79);
+    k_binary(&t[9], K_ADD, 6001, 66);
     t[10] = k_dup(k_str(&ks_530));
-    k_binary(&t[9], K_ADD, 5998, 92);
-    k_update(&t[4], &kn_append, &t[9], 1, 5998, 21);
+    k_binary(&t[9], K_ADD, 6001, 92);
+    k_update(&t[4], &kn_append, &t[9], 1, 6001, 21);
     t[9] = k_dup(k_fn(&kv_run_lines));
     t[11] = k_dup(*k_cell(t[8]));
-    k_field(&t[11], &kn_message, 5999, 33);
-    k_call(&t[9], 1, 5999, 26);
-    k_for(t[9], 5999, 5);
+    k_field(&t[11], &kn_message, 6002, 33);
+    k_call(&t[9], 1, 6002, 26);
+    k_for(t[9], 6002, 5);
     for (int64_t n_208 = 0; k_next(t[9], n_208, &t[10]); n_208++) {
       t[11] = k_dup(k_str(&ks_531));
       t[12] = k_dup(t[10]);
-      k_binary(&t[11], K_ADD, 5999, 71);
+      k_binary(&t[11], K_ADD, 6002, 71);
       t[12] = k_dup(k_str(&ks_17));
-      k_binary(&t[11], K_ADD, 5999, 78);
-      k_update(&t[4], &kn_append, &t[11], 1, 5999, 61);
+      k_binary(&t[11], K_ADD, 6002, 78);
+      k_update(&t[4], &kn_append, &t[11], 1, 6002, 61);
       next_208: __attribute__((unused));
       k_clear(t, 10, 13);
     }
@@ -32271,48 +32282,48 @@ V kf_run_text(V *a, V *c) {
   k_clear(t, 7, 13);
   k_drop(&t[6]);
   t[6] = k_dup(t[5]);
-  k_field(&t[6], &kn_count, 6001, 12);
+  k_field(&t[6], &kn_count, 6004, 12);
   t[7] = k_dup(t[2]);
-  k_binary(&t[6], K_GT, 6001, 19);
-  if (k_if(t[6], 6001, 3)) {
+  k_binary(&t[6], K_GT, 6004, 19);
+  if (k_if(t[6], 6004, 3)) {
     t[6] = k_dup(k_fn(&kv_run_groups));
     t[8] = k_dup(t[0]);
     t[9] = k_dup(t[2]);
     t[10] = k_dup(t[5]);
-    k_member(&t[10], &kn_slice, 6001, 82);
+    k_member(&t[10], &kn_slice, 6004, 82);
     t[12] = k_dup(t[2]);
     t[13] = k_dup(t[5]);
-    k_field(&t[13], &kn_count, 6001, 105);
-    k_call(&t[10], 2, 6001, 88);
-    k_call(&t[6], 3, 6001, 59);
-    k_update(&t[4], &kn_append, &t[6], 1, 6001, 48);
+    k_field(&t[13], &kn_count, 6004, 105);
+    k_call(&t[10], 2, 6004, 88);
+    k_call(&t[6], 3, 6004, 59);
+    k_update(&t[4], &kn_append, &t[6], 1, 6004, 48);
     t[6] = k_unit();
   } else {
     t[6] = k_unit();
   }
   k_drop(&t[6]);
   t[6] = k_dup(t[3]);
-  k_field(&t[6], &kn_count, 6002, 23);
+  k_field(&t[6], &kn_count, 6005, 23);
   t[7] = k_dup(t[5]);
-  k_field(&t[7], &kn_count, 6002, 38);
-  k_binary(&t[6], K_SUB, 6002, 30);
+  k_field(&t[7], &kn_count, 6005, 38);
+  k_binary(&t[6], K_SUB, 6005, 30);
   t[7] = k_dup(t[6]);
-  k_member(&t[7], &kn_to_string, 6003, 26);
-  k_call(&t[7], 0, 6003, 36);
+  k_member(&t[7], &kn_to_string, 6006, 26);
+  k_call(&t[7], 0, 6006, 36);
   t[8] = k_dup(k_str(&ks_532));
-  k_binary(&t[7], K_ADD, 6003, 39);
+  k_binary(&t[7], K_ADD, 6006, 39);
   t[8] = k_dup(t[5]);
-  k_field(&t[8], &kn_count, 6003, 61);
-  k_member(&t[8], &kn_to_string, 6003, 67);
-  k_call(&t[8], 0, 6003, 77);
-  k_binary(&t[7], K_ADD, 6003, 53);
+  k_field(&t[8], &kn_count, 6006, 61);
+  k_member(&t[8], &kn_to_string, 6006, 67);
+  k_call(&t[8], 0, 6006, 77);
+  k_binary(&t[7], K_ADD, 6006, 53);
   t[8] = k_dup(k_str(&ks_533));
-  k_binary(&t[7], K_ADD, 6003, 80);
-  k_update(&t[4], &kn_append, &t[7], 1, 6003, 19);
+  k_binary(&t[7], K_ADD, 6006, 80);
+  k_update(&t[4], &kn_append, &t[7], 1, 6006, 19);
   t[7] = k_dup(t[4]);
-  k_member(&t[7], &kn_join, 6004, 6);
+  k_member(&t[7], &kn_join, 6007, 6);
   t[9] = k_dup(k_str(&ks_18));
-  k_call(&t[7], 1, 6004, 11);
+  k_call(&t[7], 1, 6007, 11);
   k_leave(&t[4], 3);
   r = k_move(&t[4]);
 ret: __attribute__((unused));
@@ -32326,8 +32337,8 @@ V kl_95(V *a, V *c) {
   k_take(t, a, 1);
   t[1] = k_int(INT64_C(0));
   t[2] = k_dup(t[0]);
-  k_field(&t[2], &kn_1, 6021, 69);
-  k_binary(&t[1], K_SUB, 6021, 62);
+  k_field(&t[2], &kn_1, 6024, 69);
+  k_binary(&t[1], K_SUB, 6024, 62);
   r = k_move(&t[1]);
 ret: __attribute__((unused));
   k_clear(t, 0, 3);
@@ -32339,61 +32350,61 @@ V kf_run_groups(V *a, V *c) {
   V t[17] = {{0}}, r;
   k_take(t, a, 3);
   t[3] = k_dup(k_builtin(&k_dict));
-  k_call(&t[3], 0, 6010, 20);
+  k_call(&t[3], 0, 6013, 20);
   t[4] = k_dup(t[2]);
-  k_for(t[4], 6011, 3);
+  k_for(t[4], 6014, 3);
   for (int64_t n_209 = 0; k_next(t[4], n_209, &t[5]); n_209++) {
     t[6] = k_dup(k_fn(&kv_run_lines));
     t[8] = k_dup(t[5]);
-    k_field(&t[8], &kn_message, 6012, 36);
-    k_call(&t[6], 1, 6012, 29);
-    k_member(&t[6], &kn_first, 6012, 45);
-    k_call(&t[6], 0, 6012, 51);
-    k_member(&t[6], &kn_or, 6012, 53);
+    k_field(&t[8], &kn_message, 6015, 36);
+    k_call(&t[6], 1, 6015, 29);
+    k_member(&t[6], &kn_first, 6015, 45);
+    k_call(&t[6], 0, 6015, 51);
+    k_member(&t[6], &kn_or, 6015, 53);
     t[8] = k_dup(k_str(&ks_18));
-    k_call(&t[6], 1, 6012, 56);
+    k_call(&t[6], 1, 6015, 56);
     t[7] = k_dup(k_fn(&kv_run_call_text));
     t[9] = k_dup(t[6]);
-    k_call(&t[7], 1, 6013, 29);
+    k_call(&t[7], 1, 6016, 29);
     t[8] = k_dup(t[7]);
     t[9] = k_dup(k_str(&ks_18));
-    k_binary(&t[8], K_EQ, 6014, 23);
-    if (k_if(t[8], 6014, 15)) {
+    k_binary(&t[8], K_EQ, 6017, 23);
+    if (k_if(t[8], 6017, 15)) {
       t[8] = k_dup(k_fn(&kv_parse_place));
       t[10] = k_dup(t[5]);
-      k_field(&t[10], &kn_loc, 6014, 49);
-      k_call(&t[8], 1, 6014, 42);
+      k_field(&t[10], &kn_loc, 6017, 49);
+      k_call(&t[8], 1, 6017, 42);
     } else {
       t[8] = k_dup(t[7]);
     }
     t[9] = k_dup(t[7]);
     t[10] = k_dup(k_str(&ks_18));
-    k_binary(&t[9], K_EQ, 6015, 25);
-    if (k_if(t[9], 6015, 17)) {
+    k_binary(&t[9], K_EQ, 6018, 25);
+    if (k_if(t[9], 6018, 17)) {
       t[9] = k_dup(t[0]);
       t[10] = k_dup(k_str(&ks_15));
-      k_binary(&t[9], K_ADD, 6015, 38);
+      k_binary(&t[9], K_ADD, 6018, 38);
       t[10] = k_dup(t[8]);
-      k_binary(&t[9], K_ADD, 6015, 44);
+      k_binary(&t[9], K_ADD, 6018, 44);
       t[10] = k_dup(k_str(&ks_248));
-      k_binary(&t[9], K_ADD, 6015, 50);
+      k_binary(&t[9], K_ADD, 6018, 50);
       t[10] = k_dup(t[6]);
-      k_binary(&t[9], K_ADD, 6015, 57);
+      k_binary(&t[9], K_ADD, 6018, 57);
     } else {
       t[9] = k_dup(t[7]);
       t[10] = k_dup(k_str(&ks_534));
-      k_binary(&t[9], K_ADD, 6015, 82);
+      k_binary(&t[9], K_ADD, 6018, 82);
     }
     t[10] = k_dup(t[3]);
-    k_member(&t[10], &kn_get, 6016, 32);
+    k_member(&t[10], &kn_get, 6019, 32);
     t[12] = k_dup(t[8]);
-    k_call(&t[10], 1, 6016, 36);
-    k_member(&t[10], &kn_or, 6016, 41);
+    k_call(&t[10], 1, 6019, 36);
+    k_member(&t[10], &kn_or, 6019, 41);
     t[12] = k_dup(t[9]);
     t[13] = k_int(INT64_C(0));
     k_tuple(&t[12], 2);
-    k_call(&t[10], 1, 6016, 44);
-    if (!(k_is_tuple(t[10], 2))) k_no_match(t[10], "let", 6016, 5);
+    k_call(&t[10], 1, 6019, 44);
+    if (!(k_is_tuple(t[10], 2))) k_no_match(t[10], "let", 6019, 5);
     t[11] = k_dup(k_at(t[10], 0));
     t[12] = k_dup(k_at(t[10], 1));
     k_drop(&t[10]);
@@ -32401,9 +32412,9 @@ V kf_run_groups(V *a, V *c) {
     t[14] = k_dup(t[11]);
     t[15] = k_dup(t[12]);
     t[16] = k_int(INT64_C(1));
-    k_binary(&t[15], K_ADD, 6017, 44);
+    k_binary(&t[15], K_ADD, 6020, 44);
     k_tuple(&t[14], 2);
-    k_update(&t[3], &kn_set, &t[13], 2, 6017, 24);
+    k_update(&t[3], &kn_set, &t[13], 2, 6020, 24);
     next_209: __attribute__((unused));
     k_clear(t, 5, 17);
   }
@@ -32411,64 +32422,64 @@ V kf_run_groups(V *a, V *c) {
   k_clear(t, 5, 17);
   k_drop(&t[4]);
   t[4] = k_dup(t[2]);
-  k_field(&t[4], &kn_count, 6019, 20);
-  k_member(&t[4], &kn_to_string, 6019, 26);
-  k_call(&t[4], 0, 6019, 36);
+  k_field(&t[4], &kn_count, 6022, 20);
+  k_member(&t[4], &kn_to_string, 6022, 26);
+  k_call(&t[4], 0, 6022, 36);
   t[5] = k_dup(k_str(&ks_535));
-  k_binary(&t[4], K_ADD, 6019, 39);
+  k_binary(&t[4], K_ADD, 6022, 39);
   t[5] = k_dup(t[1]);
-  k_member(&t[5], &kn_to_string, 6019, 97);
-  k_call(&t[5], 0, 6019, 107);
-  k_binary(&t[4], K_ADD, 6019, 87);
+  k_member(&t[5], &kn_to_string, 6022, 97);
+  k_call(&t[5], 0, 6022, 107);
+  k_binary(&t[4], K_ADD, 6022, 87);
   t[5] = k_dup(k_str(&ks_536));
-  k_binary(&t[4], K_ADD, 6019, 110);
+  k_binary(&t[4], K_ADD, 6022, 110);
   t[5] = k_dup(k_str(&ks_537));
   t[6] = k_dup(t[4]);
-  k_binary(&t[5], K_ADD, 6020, 21);
+  k_binary(&t[5], K_ADD, 6023, 21);
   k_list(&t[5], 1);
   t[6] = k_dup(t[3]);
-  k_member(&t[6], &kn_values, 6021, 31);
-  k_call(&t[6], 0, 6021, 38);
-  k_member(&t[6], &kn_sort_by, 6021, 40);
+  k_member(&t[6], &kn_values, 6024, 31);
+  k_call(&t[6], 0, 6024, 38);
+  k_member(&t[6], &kn_sort_by, 6024, 40);
   k_closure(&t[8], kl_95, 1, 0);
-  k_call(&t[6], 1, 6021, 48);
-  k_member(&t[6], &kn_slice, 6021, 72);
+  k_call(&t[6], 1, 6024, 48);
+  k_member(&t[6], &kn_slice, 6024, 72);
   t[8] = k_int(INT64_C(0));
   t[9] = k_int(INT64_C(10));
-  k_call(&t[6], 2, 6021, 78);
-  k_for(t[6], 6021, 3);
+  k_call(&t[6], 2, 6024, 78);
+  k_for(t[6], 6024, 3);
   for (int64_t n_210 = 0; k_next(t[6], n_210, &t[7]); n_210++) {
-    if (!(k_is_tuple(t[7], 2))) k_no_match(t[7], "for", 6021, 3);
+    if (!(k_is_tuple(t[7], 2))) k_no_match(t[7], "for", 6024, 3);
     t[8] = k_dup(k_at(t[7], 0));
     t[9] = k_dup(k_at(t[7], 1));
     k_drop(&t[7]);
     t[10] = k_dup(t[9]);
-    k_member(&t[10], &kn_to_string, 6022, 23);
-    k_call(&t[10], 0, 6022, 33);
+    k_member(&t[10], &kn_to_string, 6025, 23);
+    k_call(&t[10], 0, 6025, 33);
     t[11] = k_dup(k_str(&ks_538));
-    k_member(&t[11], &kn_bytes, 6023, 24);
-    k_call(&t[11], 0, 6023, 30);
-    k_member(&t[11], &kn_slice, 6023, 32);
+    k_member(&t[11], &kn_bytes, 6026, 24);
+    k_call(&t[11], 0, 6026, 30);
+    k_member(&t[11], &kn_slice, 6026, 32);
     t[13] = k_dup(t[10]);
-    k_member(&t[13], &kn_bytes, 6023, 45);
-    k_call(&t[13], 0, 6023, 51);
-    k_field(&t[13], &kn_count, 6023, 53);
+    k_member(&t[13], &kn_bytes, 6026, 45);
+    k_call(&t[13], 0, 6026, 51);
+    k_field(&t[13], &kn_count, 6026, 53);
     t[14] = k_int(INT64_C(5));
-    k_call(&t[11], 2, 6023, 38);
-    k_member(&t[11], &kn_decode_utf8, 6023, 63);
-    k_call(&t[11], 0, 6023, 75);
+    k_call(&t[11], 2, 6026, 38);
+    k_member(&t[11], &kn_decode_utf8, 6026, 63);
+    k_call(&t[11], 0, 6026, 75);
     t[12] = k_dup(k_str(&ks_531));
     t[13] = k_dup(t[11]);
-    k_binary(&t[12], K_ADD, 6024, 31);
+    k_binary(&t[12], K_ADD, 6027, 31);
     t[13] = k_dup(t[10]);
-    k_binary(&t[12], K_ADD, 6024, 39);
+    k_binary(&t[12], K_ADD, 6027, 39);
     t[13] = k_dup(k_str(&ks_539));
-    k_binary(&t[12], K_ADD, 6024, 48);
+    k_binary(&t[12], K_ADD, 6027, 48);
     t[13] = k_dup(t[8]);
-    k_binary(&t[12], K_ADD, 6024, 63);
+    k_binary(&t[12], K_ADD, 6027, 63);
     t[13] = k_dup(k_str(&ks_17));
-    k_binary(&t[12], K_ADD, 6024, 71);
-    k_update(&t[5], &kn_append, &t[12], 1, 6024, 21);
+    k_binary(&t[12], K_ADD, 6027, 71);
+    k_update(&t[5], &kn_append, &t[12], 1, 6027, 21);
     next_210: __attribute__((unused));
     k_clear(t, 7, 15);
   }
@@ -32476,30 +32487,30 @@ V kf_run_groups(V *a, V *c) {
   k_clear(t, 7, 15);
   k_drop(&t[6]);
   t[6] = k_dup(t[3]);
-  k_field(&t[6], &kn_count, 6026, 12);
+  k_field(&t[6], &kn_count, 6029, 12);
   t[7] = k_int(INT64_C(10));
-  k_binary(&t[6], K_GT, 6026, 19);
-  if (k_if(t[6], 6026, 3)) {
+  k_binary(&t[6], K_GT, 6029, 19);
+  if (k_if(t[6], 6029, 3)) {
     t[6] = k_dup(k_str(&ks_540));
     t[7] = k_dup(t[3]);
-    k_field(&t[7], &kn_count, 6026, 65);
+    k_field(&t[7], &kn_count, 6029, 65);
     t[8] = k_int(INT64_C(10));
-    k_binary(&t[7], K_SUB, 6026, 72);
-    k_member(&t[7], &kn_to_string, 6026, 77);
-    k_call(&t[7], 0, 6026, 87);
-    k_binary(&t[6], K_ADD, 6026, 56);
+    k_binary(&t[7], K_SUB, 6029, 72);
+    k_member(&t[7], &kn_to_string, 6029, 77);
+    k_call(&t[7], 0, 6029, 87);
+    k_binary(&t[6], K_ADD, 6029, 56);
     t[7] = k_dup(k_str(&ks_541));
-    k_binary(&t[6], K_ADD, 6026, 90);
-    k_update(&t[5], &kn_append, &t[6], 1, 6026, 42);
+    k_binary(&t[6], K_ADD, 6029, 90);
+    k_update(&t[5], &kn_append, &t[6], 1, 6029, 42);
     t[6] = k_unit();
   } else {
     t[6] = k_unit();
   }
   k_drop(&t[6]);
   t[6] = k_dup(t[5]);
-  k_member(&t[6], &kn_join, 6027, 6);
+  k_member(&t[6], &kn_join, 6030, 6);
   t[8] = k_dup(k_str(&ks_18));
-  k_call(&t[6], 1, 6027, 11);
+  k_call(&t[6], 1, 6030, 11);
   k_leave(&t[3], 3);
   r = k_move(&t[3]);
 ret: __attribute__((unused));
@@ -32512,18 +32523,18 @@ V kf_run_call_text(V *a, V *c) {
   V t[7] = {{0}}, r;
   k_take(t, a, 1);
   t[1] = k_dup(t[0]);
-  k_member(&t[1], &kn_bytes, 6032, 23);
-  k_call(&t[1], 0, 6032, 29);
+  k_member(&t[1], &kn_bytes, 6035, 23);
+  k_call(&t[1], 0, 6035, 29);
   t[2] = k_dup(t[1]);
-  k_member(&t[2], &kn_slice, 6033, 11);
+  k_member(&t[2], &kn_slice, 6036, 11);
   t[4] = k_int(INT64_C(0));
   t[5] = k_int(INT64_C(7));
-  k_call(&t[2], 2, 6033, 17);
+  k_call(&t[2], 2, 6036, 17);
   t[3] = k_dup(k_str(&ks_429));
-  k_member(&t[3], &kn_bytes, 6033, 36);
-  k_call(&t[3], 0, 6033, 42);
-  k_binary(&t[2], K_NE, 6033, 24);
-  if (k_if(t[2], 6033, 3)) {
+  k_member(&t[3], &kn_bytes, 6036, 36);
+  k_call(&t[3], 0, 6036, 42);
+  k_binary(&t[2], K_NE, 6036, 24);
+  if (k_if(t[2], 6036, 3)) {
     t[2] = k_dup(k_str(&ks_18));
     r = k_move(&t[2]);
     goto ret;
@@ -32534,25 +32545,25 @@ V kf_run_call_text(V *a, V *c) {
   k_drop(&t[2]);
   t[2] = k_int(INT64_C(7));
   t[3] = k_dup(t[1]);
-  k_field(&t[3], &kn_count, 6035, 53);
-  const int64_t cap_211 = k_cap(&t[3], 6035, 3);
+  k_field(&t[3], &kn_count, 6038, 53);
+  const int64_t cap_211 = k_cap(&t[3], 6038, 3);
   for (int64_t n_211 = 0;; n_211++) {
     t[3] = k_dup(t[2]);
     t[4] = k_dup(t[1]);
-    k_field(&t[4], &kn_count, 6035, 18);
-    k_binary(&t[3], K_LT, 6035, 11);
-    if (k_operand(t[3], "&&", 6035, 25)) {
+    k_field(&t[4], &kn_count, 6038, 18);
+    k_binary(&t[3], K_LT, 6038, 11);
+    if (k_operand(t[3], "&&", 6038, 25)) {
       t[3] = k_dup(t[1]);
       t[4] = k_dup(t[2]);
-      k_index(&t[3], 6035, 33);
+      k_index(&t[3], 6038, 33);
       t[4] = k_int(INT64_C(40));
-      k_binary(&t[3], K_NE, 6035, 37);
-      k_operand(t[3], "&&", 6035, 25);
+      k_binary(&t[3], K_NE, 6038, 37);
+      k_operand(t[3], "&&", 6038, 25);
     }
-    if (!k_while(t[3], n_211, cap_211, 6035, 3)) break;
+    if (!k_while(t[3], n_211, cap_211, 6038, 3)) break;
     t[3] = k_dup(t[2]);
     t[4] = k_int(INT64_C(1));
-    k_binary(&t[3], K_ADD, 6035, 68);
+    k_binary(&t[3], K_ADD, 6038, 68);
     k_set(&t[2], k_move(&t[3]));
     next_211: __attribute__((unused));
     k_clear(t, 3, 5);
@@ -32561,16 +32572,16 @@ V kf_run_call_text(V *a, V *c) {
   k_clear(t, 3, 5);
   t[3] = k_dup(t[2]);
   t[4] = k_dup(t[1]);
-  k_field(&t[4], &kn_count, 6036, 15);
-  k_binary(&t[3], K_LT, 6036, 8);
-  if (k_if(t[3], 6036, 3)) {
+  k_field(&t[4], &kn_count, 6039, 15);
+  k_binary(&t[3], K_LT, 6039, 8);
+  if (k_if(t[3], 6039, 3)) {
     t[3] = k_dup(t[1]);
-    k_member(&t[3], &kn_slice, 6036, 29);
+    k_member(&t[3], &kn_slice, 6039, 29);
     t[5] = k_int(INT64_C(0));
     t[6] = k_dup(t[2]);
-    k_call(&t[3], 2, 6036, 35);
-    k_member(&t[3], &kn_decode_utf8, 6036, 41);
-    k_call(&t[3], 0, 6036, 53);
+    k_call(&t[3], 2, 6039, 35);
+    k_member(&t[3], &kn_decode_utf8, 6039, 41);
+    k_call(&t[3], 0, 6039, 53);
   } else {
     t[3] = k_dup(k_str(&ks_18));
   }
@@ -32586,9 +32597,9 @@ V kl_96(V *a, V *c) {
   V t[3] = {{0}}, r;
   k_take(t, a, 1);
   t[1] = k_dup(t[0]);
-  k_field(&t[1], &kn_message, 6040, 47);
+  k_field(&t[1], &kn_message, 6043, 47);
   t[2] = k_dup(k_str(&ks_18));
-  k_binary(&t[1], K_NE, 6040, 56);
+  k_binary(&t[1], K_NE, 6043, 56);
   r = k_move(&t[1]);
 ret: __attribute__((unused));
   k_clear(t, 0, 3);
@@ -32602,41 +32613,41 @@ V kl_97(V *a, V *c) {
   t[1] = k_dup(k_str(&ks_542));
   t[2] = k_dup(k_str(&ks_543));
   t[3] = k_dup(t[0]);
-  k_field(&t[3], &kn_loc, 6043, 32);
-  k_field(&t[3], &kn_col, 6043, 36);
-  k_member(&t[3], &kn_to_string, 6043, 40);
-  k_call(&t[3], 0, 6043, 50);
-  k_binary(&t[2], K_ADD, 6043, 24);
+  k_field(&t[3], &kn_loc, 6046, 32);
+  k_field(&t[3], &kn_col, 6046, 36);
+  k_member(&t[3], &kn_to_string, 6046, 40);
+  k_call(&t[3], 0, 6046, 50);
+  k_binary(&t[2], K_ADD, 6046, 24);
   t[3] = k_dup(k_str(&ks_57));
-  k_binary(&t[2], K_ADD, 6043, 53);
+  k_binary(&t[2], K_ADD, 6046, 53);
   t[3] = k_dup(k_str(&ks_544));
   t[4] = k_dup(t[0]);
-  k_field(&t[4], &kn_loc, 6044, 33);
-  k_field(&t[4], &kn_line, 6044, 37);
-  k_member(&t[4], &kn_to_string, 6044, 42);
-  k_call(&t[4], 0, 6044, 52);
-  k_binary(&t[3], K_ADD, 6044, 25);
+  k_field(&t[4], &kn_loc, 6047, 33);
+  k_field(&t[4], &kn_line, 6047, 37);
+  k_member(&t[4], &kn_to_string, 6047, 42);
+  k_call(&t[4], 0, 6047, 52);
+  k_binary(&t[3], K_ADD, 6047, 25);
   t[4] = k_dup(k_str(&ks_57));
-  k_binary(&t[3], K_ADD, 6044, 55);
+  k_binary(&t[3], K_ADD, 6047, 55);
   t[4] = k_dup(k_str(&ks_545));
   t[5] = k_dup(k_fn(&kv_check_json_text));
   t[7] = k_dup(t[0]);
-  k_field(&t[7], &kn_message, 6045, 52);
-  k_call(&t[5], 1, 6045, 45);
-  k_binary(&t[4], K_ADD, 6045, 28);
+  k_field(&t[7], &kn_message, 6048, 52);
+  k_call(&t[5], 1, 6048, 45);
+  k_binary(&t[4], K_ADD, 6048, 28);
   t[5] = k_dup(k_str(&ks_57));
-  k_binary(&t[4], K_ADD, 6045, 62);
+  k_binary(&t[4], K_ADD, 6048, 62);
   t[5] = k_dup(k_str(&ks_546));
   t[6] = k_dup(k_fn(&kv_check_json_text));
   t[8] = k_dup(t[0]);
-  k_field(&t[8], &kn_name, 6046, 49);
-  k_call(&t[6], 1, 6046, 42);
-  k_binary(&t[5], K_ADD, 6046, 25);
+  k_field(&t[8], &kn_name, 6049, 49);
+  k_call(&t[6], 1, 6049, 42);
+  k_binary(&t[5], K_ADD, 6049, 25);
   t[6] = k_dup(k_str(&ks_547));
   k_list(&t[1], 6);
-  k_member(&t[1], &kn_join, 6048, 4);
+  k_member(&t[1], &kn_join, 6051, 4);
   t[3] = k_dup(k_str(&ks_17));
-  k_call(&t[1], 1, 6048, 9);
+  k_call(&t[1], 1, 6051, 9);
   r = k_move(&t[1]);
 ret: __attribute__((unused));
   k_clear(t, 0, 9);
@@ -32648,61 +32659,61 @@ V kf_run_json(V *a, V *c) {
   V t[15] = {{0}}, r;
   k_take(t, a, 2);
   t[2] = k_dup(t[1]);
-  k_member(&t[2], &kn_filter, 6040, 23);
+  k_member(&t[2], &kn_filter, 6043, 23);
   k_closure(&t[4], kl_96, 1, 0);
-  k_call(&t[2], 1, 6040, 30);
+  k_call(&t[2], 1, 6043, 30);
   t[3] = k_dup(t[2]);
-  k_member(&t[3], &kn_map, 6041, 23);
+  k_member(&t[3], &kn_map, 6044, 23);
   k_closure(&t[5], kl_97, 1, 0);
-  k_call(&t[3], 1, 6041, 27);
+  k_call(&t[3], 1, 6044, 27);
   t[4] = k_dup(k_str(&ks_58));
   t[5] = k_dup(k_str(&ks_548));
   t[6] = k_dup(t[2]);
-  k_field(&t[6], &kn_count, 6051, 31);
-  k_member(&t[6], &kn_to_string, 6051, 37);
-  k_call(&t[6], 0, 6051, 47);
-  k_binary(&t[5], K_ADD, 6051, 23);
+  k_field(&t[6], &kn_count, 6054, 31);
+  k_member(&t[6], &kn_to_string, 6054, 37);
+  k_call(&t[6], 0, 6054, 47);
+  k_binary(&t[5], K_ADD, 6054, 23);
   t[6] = k_dup(k_str(&ks_57));
-  k_binary(&t[5], K_ADD, 6051, 50);
+  k_binary(&t[5], K_ADD, 6054, 50);
   t[6] = k_dup(k_str(&ks_549));
   t[7] = k_dup(t[3]);
-  k_member(&t[7], &kn_join, 6053, 12);
+  k_member(&t[7], &kn_join, 6056, 12);
   t[9] = k_dup(k_str(&ks_200));
-  k_call(&t[7], 1, 6053, 17);
+  k_call(&t[7], 1, 6056, 17);
   t[8] = k_dup(k_str(&ks_550));
   t[9] = k_dup(k_str(&ks_551));
   t[10] = k_dup(k_fn(&kv_check_json_text));
   t[12] = k_dup(t[0]);
-  k_call(&t[10], 1, 6055, 38);
-  k_binary(&t[9], K_ADD, 6055, 21);
+  k_call(&t[10], 1, 6058, 38);
+  k_binary(&t[9], K_ADD, 6058, 21);
   t[10] = k_dup(k_str(&ks_57));
-  k_binary(&t[9], K_ADD, 6055, 45);
+  k_binary(&t[9], K_ADD, 6058, 45);
   t[10] = k_dup(k_str(&ks_552));
   t[11] = k_int(INT64_C(0));
   k_list(&t[11], 1);
-  k_member(&t[11], &kn_decode_utf8, 6056, 34);
-  k_call(&t[11], 0, 6056, 46);
-  k_binary(&t[10], K_ADD, 6056, 29);
+  k_member(&t[11], &kn_decode_utf8, 6059, 34);
+  k_call(&t[11], 0, 6059, 46);
+  k_binary(&t[10], K_ADD, 6059, 29);
   t[11] = k_dup(k_str(&ks_57));
-  k_binary(&t[10], K_ADD, 6056, 49);
+  k_binary(&t[10], K_ADD, 6059, 49);
   t[11] = k_dup(k_str(&ks_553));
   t[12] = k_dup(t[1]);
-  k_field(&t[12], &kn_count, 6057, 33);
+  k_field(&t[12], &kn_count, 6060, 33);
   t[13] = k_dup(t[2]);
-  k_field(&t[13], &kn_count, 6057, 48);
-  k_binary(&t[12], K_SUB, 6057, 40);
-  k_member(&t[12], &kn_to_string, 6057, 55);
-  k_call(&t[12], 0, 6057, 65);
-  k_binary(&t[11], K_ADD, 6057, 23);
+  k_field(&t[13], &kn_count, 6060, 48);
+  k_binary(&t[12], K_SUB, 6060, 40);
+  k_member(&t[12], &kn_to_string, 6060, 55);
+  k_call(&t[12], 0, 6060, 65);
+  k_binary(&t[11], K_ADD, 6060, 23);
   t[12] = k_dup(k_str(&ks_57));
-  k_binary(&t[11], K_ADD, 6057, 68);
+  k_binary(&t[11], K_ADD, 6060, 68);
   t[12] = k_dup(k_str(&ks_554));
   t[13] = k_dup(k_str(&ks_59));
   t[14] = k_dup(k_str(&ks_18));
   k_list(&t[4], 11);
-  k_member(&t[4], &kn_join, 6061, 4);
+  k_member(&t[4], &kn_join, 6064, 4);
   t[6] = k_dup(k_str(&ks_17));
-  k_call(&t[4], 1, 6061, 9);
+  k_call(&t[4], 1, 6064, 9);
   k_leave(&t[2], 2);
   r = k_move(&t[2]);
 ret: __attribute__((unused));
@@ -32716,12 +32727,12 @@ V kl_98(V *a, V *c) {
   k_take(t, a, 1);
   t[1] = k_dup(k_constructor(&kc_ck_stmts));
   t[3] = k_dup(t[0]);
-  k_field(&t[3], &kn_body, 6067, 50);
+  k_field(&t[3], &kn_body, 6070, 50);
   t[4] = k_int(INT64_C(0));
   t[5] = k_dup(k_fn(&kv_check_scope));
   t[7] = k_bool(false);
-  k_call(&t[5], 1, 6067, 71);
-  k_call(&t[1], 3, 6067, 48);
+  k_call(&t[5], 1, 6070, 71);
+  k_call(&t[1], 3, 6070, 48);
   r = k_move(&t[1]);
 ret: __attribute__((unused));
   k_clear(t, 0, 8);
@@ -32734,17 +32745,17 @@ V kl_99(V *a, V *c) {
   k_take(t, a, 1);
   t[1] = k_dup(k_constructor(&kc_ck_stmts));
   t[3] = k_dup(t[0]);
-  k_field(&t[3], &kn_body, 6068, 36);
+  k_field(&t[3], &kn_body, 6071, 36);
   t[4] = k_int(INT64_C(0));
   t[5] = k_dup(k_fn(&kv_check_declare));
   t[7] = k_dup(k_fn(&kv_check_scope));
   t[9] = k_bool(true);
-  k_call(&t[7], 1, 6068, 71);
+  k_call(&t[7], 1, 6071, 71);
   t[8] = k_dup(t[0]);
-  k_field(&t[8], &kn_params, 6068, 80);
+  k_field(&t[8], &kn_params, 6071, 80);
   t[9] = k_bool(false);
-  k_call(&t[5], 3, 6068, 59);
-  k_call(&t[1], 3, 6068, 34);
+  k_call(&t[5], 3, 6071, 59);
+  k_call(&t[1], 3, 6071, 34);
   r = k_move(&t[1]);
 ret: __attribute__((unused));
   k_clear(t, 0, 10);
@@ -32756,42 +32767,42 @@ V kf_run_uses_app(V *a, V *c) {
   V t[16] = {{0}}, r;
   k_take(t, a, 2);
   t[2] = k_dup(t[0]);
-  k_field(&t[2], &kn_tests, 6067, 24);
-  k_member(&t[2], &kn_map, 6067, 30);
+  k_field(&t[2], &kn_tests, 6070, 24);
+  k_member(&t[2], &kn_map, 6070, 30);
   k_closure(&t[4], kl_98, 1, 0);
-  k_call(&t[2], 1, 6067, 34);
+  k_call(&t[2], 1, 6070, 34);
   t[3] = k_dup(t[0]);
-  k_field(&t[3], &kn_fns, 6068, 12);
-  k_member(&t[3], &kn_map, 6068, 16);
+  k_field(&t[3], &kn_fns, 6071, 12);
+  k_member(&t[3], &kn_map, 6071, 16);
   k_closure(&t[5], kl_99, 1, 0);
-  k_call(&t[3], 1, 6068, 20);
-  k_binary(&t[2], K_ADD, 6067, 81);
+  k_call(&t[3], 1, 6071, 20);
+  k_binary(&t[2], K_ADD, 6070, 81);
   t[3] = k_dup(k_fn(&kv_check_declarations));
   t[5] = k_dup(t[0]);
   t[6] = k_dup(t[1]);
-  k_call(&t[3], 2, 6069, 34);
-  if (!(k_is_tuple(t[3], 2))) k_no_match(t[3], "let", 6069, 3);
+  k_call(&t[3], 2, 6072, 34);
+  if (!(k_is_tuple(t[3], 2))) k_no_match(t[3], "let", 6072, 3);
   t[4] = k_dup(k_at(t[3], 0));
   k_drop(&t[3]);
   t[5] = k_int(INT64_C(3));
   t[6] = k_dup(t[1]);
-  k_binary(&t[5], K_MUL, 6071, 34);
+  k_binary(&t[5], K_MUL, 6074, 34);
   t[6] = k_int(INT64_C(1));
-  k_binary(&t[5], K_ADD, 6071, 41);
-  const int64_t cap_212 = k_cap(&t[5], 6071, 3);
+  k_binary(&t[5], K_ADD, 6074, 41);
+  const int64_t cap_212 = k_cap(&t[5], 6074, 3);
   for (int64_t n_212 = 0;; n_212++) {
     t[5] = k_dup(t[2]);
-    k_field(&t[5], &kn_count, 6071, 16);
+    k_field(&t[5], &kn_count, 6074, 16);
     t[6] = k_int(INT64_C(0));
-    k_binary(&t[5], K_GT, 6071, 23);
-    if (!k_while(t[5], n_212, cap_212, 6071, 3)) break;
+    k_binary(&t[5], K_GT, 6074, 23);
+    if (!k_while(t[5], n_212, cap_212, 6074, 3)) break;
     t[5] = k_dup(t[2]);
     t[6] = k_dup(t[2]);
-    k_field(&t[6], &kn_count, 6072, 31);
+    k_field(&t[6], &kn_count, 6075, 31);
     t[7] = k_int(INT64_C(1));
-    k_binary(&t[6], K_SUB, 6072, 38);
-    k_index(&t[5], 6072, 23);
-    k_update(&t[2], &kn_drop_last, &t[6], 0, 6073, 32);
+    k_binary(&t[6], K_SUB, 6075, 38);
+    k_index(&t[5], 6075, 23);
+    k_update(&t[2], &kn_drop_last, &t[6], 0, 6076, 32);
     t[6] = k_dup(t[5]);
     if (k_is_variant(t[6], &kc_ck_stmts)) {
       t[7] = k_dup(k_at(t[6], 0));
@@ -32802,7 +32813,7 @@ V kf_run_uses_app(V *a, V *c) {
       t[13] = k_dup(t[7]);
       t[14] = k_dup(t[8]);
       t[15] = k_dup(t[9]);
-      k_call(&t[10], 4, 6075, 47);
+      k_call(&t[10], 4, 6078, 47);
       k_leave(&t[6], 4);
     } else if (k_is_variant(t[6], &kc_ck_expr)) {
       t[7] = k_dup(k_at(t[6], 0));
@@ -32812,23 +32823,23 @@ V kf_run_uses_app(V *a, V *c) {
         t[10] = k_dup(k_at(t[9], 0));
         t[11] = k_dup(t[10]);
         t[12] = k_dup(k_str(&ks_155));
-        k_binary(&t[11], K_EQ, 6078, 42);
-        if (!k_operand(t[11], "||", 6078, 53)) {
+        k_binary(&t[11], K_EQ, 6081, 42);
+        if (!k_operand(t[11], "||", 6081, 53)) {
           t[11] = k_dup(t[10]);
           t[12] = k_dup(k_str(&ks_154));
-          k_binary(&t[11], K_EQ, 6078, 61);
-          k_operand(t[11], "||", 6078, 53);
+          k_binary(&t[11], K_EQ, 6081, 61);
+          k_operand(t[11], "||", 6081, 53);
         }
-        if (k_operand(t[11], "&&", 6078, 72)) {
+        if (k_operand(t[11], "&&", 6081, 72)) {
           t[11] = k_dup(t[8]);
-          k_field(&t[11], &kn_names, 6078, 81);
-          k_member(&t[11], &kn_has, 6078, 87);
+          k_field(&t[11], &kn_names, 6081, 81);
+          k_member(&t[11], &kn_has, 6081, 87);
           t[13] = k_dup(t[10]);
-          k_call(&t[11], 1, 6078, 91);
-          k_not(&t[11], 6078, 75);
-          k_operand(t[11], "&&", 6078, 72);
+          k_call(&t[11], 1, 6081, 91);
+          k_not(&t[11], 6081, 75);
+          k_operand(t[11], "&&", 6081, 72);
         }
-        if (k_if(t[11], 6078, 33)) {
+        if (k_if(t[11], 6081, 33)) {
           t[11] = k_bool(true);
           r = k_move(&t[11]);
           goto ret;
@@ -32841,26 +32852,26 @@ V kf_run_uses_app(V *a, V *c) {
         t[10] = k_unit();
         k_leave(&t[9], 1);
       } else {
-        k_no_arm(t[9], 6077, 9);
+        k_no_arm(t[9], 6080, 9);
       }
       k_drop(&t[9]);
       t[9] = k_dup(k_fn(&kv_check_expr));
       t[11] = k_dup(t[4]);
       t[12] = k_dup(t[7]);
       t[13] = k_dup(t[8]);
-      k_call(&t[9], 3, 6081, 19);
+      k_call(&t[9], 3, 6084, 19);
       k_leave(&t[6], 3);
     } else {
-      k_no_arm(t[6], 6074, 22);
+      k_no_arm(t[6], 6077, 22);
     }
-    if (!(k_is_tuple(t[6], 2))) k_no_match(t[6], "let", 6074, 5);
+    if (!(k_is_tuple(t[6], 2))) k_no_match(t[6], "let", 6077, 5);
     t[7] = k_dup(k_at(t[6], 0));
     k_drop(&t[6]);
     t[8] = k_dup(t[7]);
-    k_for(t[8], 6084, 5);
+    k_for(t[8], 6087, 5);
     for (int64_t n_213 = 0; k_next(t[8], n_213, &t[9]); n_213++) {
       t[10] = k_dup(t[9]);
-      k_update(&t[2], &kn_append, &t[10], 1, 6084, 49);
+      k_update(&t[2], &kn_append, &t[10], 1, 6087, 49);
       next_213: __attribute__((unused));
       k_clear(t, 9, 11);
     }
@@ -32891,7 +32902,7 @@ V kf_run_report(V *a, V *c) {
   t[6] = k_dup(k_str(&ks_557));
   t[7] = k_dup(k_str(&ks_558));
   t[8] = k_dup(k_str(&ks_559));
-  k_call(&t[1], 6, 6090, 54);
+  k_call(&t[1], 6, 6093, 54);
   r = k_move(&t[1]);
 ret: __attribute__((unused));
   k_clear(t, 0, 9);
@@ -32910,7 +32921,7 @@ V kf_run_limited(V *a, V *c) {
   t[12] = k_dup(t[3]);
   t[13] = k_dup(t[4]);
   t[14] = k_dup(t[5]);
-  k_call(&t[6], 7, 6093, 19);
+  k_call(&t[6], 7, 6096, 19);
   if (k_is_variant(t[6], &kc_ok)) {
     t[7] = k_dup(k_at(t[6], 0));
     t[8] = k_dup(t[7]);
@@ -32920,7 +32931,7 @@ V kf_run_limited(V *a, V *c) {
     t[8] = k_dup(t[7]);
     k_leave(&t[6], 2);
   } else {
-    k_no_arm(t[6], 6093, 3);
+    k_no_arm(t[6], 6096, 3);
   }
   r = k_move(&t[6]);
 ret: __attribute__((unused));
@@ -32935,23 +32946,23 @@ V kf_run_split(V *a, V *c) {
   k_list(&t[1], 0);
   t[2] = k_dup(k_str(&ks_18));
   t[3] = k_dup(t[0]);
-  k_member(&t[3], &kn_chars, 6102, 19);
-  k_call(&t[3], 0, 6102, 25);
-  k_for(t[3], 6102, 3);
+  k_member(&t[3], &kn_chars, 6105, 19);
+  k_call(&t[3], 0, 6105, 25);
+  k_for(t[3], 6105, 3);
   for (int64_t n_214 = 0; k_next(t[3], n_214, &t[4]); n_214++) {
     t[5] = k_dup(t[4]);
     t[6] = k_dup(k_str(&ks_17));
-    k_binary(&t[5], K_EQ, 6103, 13);
-    if (k_if(t[5], 6103, 5)) {
+    k_binary(&t[5], K_EQ, 6106, 13);
+    if (k_if(t[5], 6106, 5)) {
       t[5] = k_dup(t[2]);
-      k_update(&t[1], &kn_append, &t[5], 1, 6104, 27);
+      k_update(&t[1], &kn_append, &t[5], 1, 6107, 27);
       t[5] = k_dup(k_str(&ks_18));
       k_set(&t[2], k_move(&t[5]));
       t[5] = k_unit();
     } else {
       t[5] = k_dup(t[2]);
       t[6] = k_dup(t[4]);
-      k_binary(&t[5], K_ADD, 6106, 26);
+      k_binary(&t[5], K_ADD, 6109, 26);
       k_set(&t[2], k_move(&t[5]));
       t[5] = k_unit();
     }
@@ -32962,9 +32973,9 @@ V kf_run_split(V *a, V *c) {
   k_clear(t, 4, 7);
   k_drop(&t[3]);
   t[3] = k_dup(t[1]);
-  k_member(&t[3], &kn_append, 6108, 8);
+  k_member(&t[3], &kn_append, 6111, 8);
   t[5] = k_dup(t[2]);
-  k_call(&t[3], 1, 6108, 15);
+  k_call(&t[3], 1, 6111, 15);
   k_leave(&t[1], 2);
   r = k_move(&t[1]);
 ret: __attribute__((unused));
@@ -32977,11 +32988,11 @@ V kl_100(V *a, V *c) {
   V t[5] = {{0}}, r;
   k_take(t, a, 1);
   t[1] = k_dup(t[0]);
-  k_member(&t[1], &kn_slice, 6114, 97);
+  k_member(&t[1], &kn_slice, 6117, 97);
   t[3] = k_int(INT64_C(8));
   t[4] = k_dup(t[0]);
-  k_field(&t[4], &kn_count, 6114, 111);
-  k_call(&t[1], 2, 6114, 103);
+  k_field(&t[4], &kn_count, 6117, 111);
+  k_call(&t[1], 2, 6117, 103);
   r = k_move(&t[1]);
 ret: __attribute__((unused));
   k_clear(t, 0, 5);
@@ -32996,37 +33007,37 @@ V kf_run_shown(V *a, V *c) {
   t[4] = k_dup(k_fn(&kv_run_report));
   t[6] = k_dup(t[0]);
   t[7] = k_dup(k_str(&ks_561));
-  k_binary(&t[6], K_ADD, 6113, 45);
+  k_binary(&t[6], K_ADD, 6116, 45);
   t[7] = k_dup(t[1]);
-  k_binary(&t[6], K_ADD, 6113, 73);
+  k_binary(&t[6], K_ADD, 6116, 73);
   t[7] = k_dup(k_str(&ks_562));
-  k_binary(&t[6], K_ADD, 6113, 80);
-  k_call(&t[4], 1, 6113, 35);
-  k_call(&t[2], 1, 6113, 24);
+  k_binary(&t[6], K_ADD, 6116, 80);
+  k_call(&t[4], 1, 6116, 35);
+  k_call(&t[2], 1, 6116, 24);
   t[3] = k_dup(t[2]);
-  k_field(&t[3], &kn_count, 6114, 11);
+  k_field(&t[3], &kn_count, 6117, 11);
   t[4] = k_int(INT64_C(6));
-  k_binary(&t[3], K_LT, 6114, 18);
-  if (k_if(t[3], 6114, 3)) {
+  k_binary(&t[3], K_LT, 6117, 18);
+  if (k_if(t[3], 6117, 3)) {
     t[3] = k_dup(t[2]);
-    k_member(&t[3], &kn_join, 6114, 29);
+    k_member(&t[3], &kn_join, 6117, 29);
     t[5] = k_dup(k_str(&ks_563));
-    k_call(&t[3], 1, 6114, 34);
+    k_call(&t[3], 1, 6117, 34);
   } else {
     t[3] = k_dup(t[2]);
-    k_member(&t[3], &kn_slice, 6114, 54);
+    k_member(&t[3], &kn_slice, 6117, 54);
     t[5] = k_int(INT64_C(5));
     t[6] = k_dup(t[2]);
-    k_field(&t[6], &kn_count, 6114, 69);
+    k_field(&t[6], &kn_count, 6117, 69);
     t[7] = k_int(INT64_C(1));
-    k_binary(&t[6], K_SUB, 6114, 76);
-    k_call(&t[3], 2, 6114, 60);
-    k_member(&t[3], &kn_map, 6114, 80);
+    k_binary(&t[6], K_SUB, 6117, 76);
+    k_call(&t[3], 2, 6117, 60);
+    k_member(&t[3], &kn_map, 6117, 80);
     k_closure(&t[5], kl_100, 1, 0);
-    k_call(&t[3], 1, 6114, 84);
-    k_member(&t[3], &kn_join, 6114, 119);
+    k_call(&t[3], 1, 6117, 84);
+    k_member(&t[3], &kn_join, 6117, 119);
     t[5] = k_dup(k_str(&ks_563));
-    k_call(&t[3], 1, 6114, 124);
+    k_call(&t[3], 1, 6117, 124);
   }
   k_leave(&t[2], 1);
   r = k_move(&t[2]);
@@ -33047,38 +33058,38 @@ V kf_run_failure(V *a, V *c) {
   t[11] = k_dup(t[1]);
   t[12] = k_dup(t[2]);
   t[13] = k_dup(t[3]);
-  k_call(&t[6], 6, 6119, 36);
-  k_call(&t[4], 1, 6119, 24);
+  k_call(&t[6], 6, 6122, 36);
+  k_call(&t[4], 1, 6122, 24);
   t[5] = k_dup(t[4]);
-  k_field(&t[5], &kn_count, 6120, 11);
+  k_field(&t[5], &kn_count, 6123, 11);
   t[6] = k_int(INT64_C(3));
-  k_binary(&t[5], K_LT, 6120, 18);
-  if (k_if(t[5], 6120, 3)) {
+  k_binary(&t[5], K_LT, 6123, 18);
+  if (k_if(t[5], 6123, 3)) {
     t[5] = k_dup(k_str(&ks_564));
   } else {
     t[5] = k_dup(t[4]);
     t[6] = k_int(INT64_C(0));
-    k_index(&t[5], 6120, 47);
-    k_member(&t[5], &kn_slice, 6120, 50);
+    k_index(&t[5], 6123, 47);
+    k_member(&t[5], &kn_slice, 6123, 50);
     t[7] = k_int(INT64_C(9));
     t[8] = k_dup(t[4]);
     t[9] = k_int(INT64_C(0));
-    k_index(&t[8], 6120, 65);
-    k_field(&t[8], &kn_count, 6120, 68);
-    k_call(&t[5], 2, 6120, 56);
+    k_index(&t[8], 6123, 65);
+    k_field(&t[8], &kn_count, 6123, 68);
+    k_call(&t[5], 2, 6123, 56);
     t[6] = k_dup(k_str(&ks_20));
-    k_binary(&t[5], K_ADD, 6120, 76);
+    k_binary(&t[5], K_ADD, 6123, 76);
     t[6] = k_dup(t[4]);
     t[7] = k_int(INT64_C(1));
-    k_index(&t[6], 6120, 89);
-    k_member(&t[6], &kn_slice, 6120, 92);
+    k_index(&t[6], 6123, 89);
+    k_member(&t[6], &kn_slice, 6123, 92);
     t[8] = k_int(INT64_C(6));
     t[9] = k_dup(t[4]);
     t[10] = k_int(INT64_C(1));
-    k_index(&t[9], 6120, 107);
-    k_field(&t[9], &kn_count, 6120, 110);
-    k_call(&t[6], 2, 6120, 98);
-    k_binary(&t[5], K_ADD, 6120, 82);
+    k_index(&t[9], 6123, 107);
+    k_field(&t[9], &kn_count, 6123, 110);
+    k_call(&t[6], 2, 6123, 98);
+    k_binary(&t[5], K_ADD, 6123, 82);
   }
   k_leave(&t[4], 1);
   r = k_move(&t[4]);
@@ -35164,7 +35175,7 @@ V kt_46(V *a, V *c) {
   t[0] = k_dup(k_str(&ks_1203));
   t[1] = k_dup(k_fn(&kv_run_report));
   t[3] = k_dup(t[0]);
-  k_call(&t[1], 1, 6125, 20);
+  k_call(&t[1], 1, 6128, 20);
   t[2] = k_dup(k_str(&ks_1205));
   t[3] = k_dup(k_str(&ks_1206));
   t[4] = k_dup(k_str(&ks_1207));
@@ -35174,10 +35185,10 @@ V kt_46(V *a, V *c) {
   t[8] = k_dup(k_str(&ks_1211));
   t[9] = k_dup(k_str(&ks_1212));
   k_list(&t[2], 8);
-  k_member(&t[2], &kn_join, 6128, 4);
+  k_member(&t[2], &kn_join, 6131, 4);
   t[4] = k_dup(k_str(&ks_17));
-  k_call(&t[2], 1, 6128, 9);
-  k_expect_equal(&t[1], &ks_1204, 6125, 3);
+  k_call(&t[2], 1, 6131, 9);
+  k_expect_equal(&t[1], &ks_1204, 6128, 3);
   t[1] = k_unit();
   k_leave(&t[0], 1);
   r = k_move(&t[0]);
@@ -35197,15 +35208,15 @@ V kt_47(V *a, V *c) {
   t[6] = k_dup(k_str(&ks_557));
   t[7] = k_dup(k_str(&ks_558));
   t[8] = k_dup(k_str(&ks_559));
-  k_call(&t[1], 6, 6133, 21);
+  k_call(&t[1], 6, 6136, 21);
   t[2] = k_dup(k_str(&ks_1217));
   t[3] = k_dup(k_str(&ks_1218));
   t[4] = k_dup(k_str(&ks_1219));
   k_list(&t[2], 3);
-  k_member(&t[2], &kn_join, 6135, 4);
+  k_member(&t[2], &kn_join, 6138, 4);
   t[4] = k_dup(k_str(&ks_17));
-  k_call(&t[2], 1, 6135, 9);
-  k_expect_equal(&t[1], &ks_1215, 6133, 3);
+  k_call(&t[2], 1, 6138, 9);
+  k_expect_equal(&t[1], &ks_1215, 6136, 3);
   t[1] = k_dup(k_fn(&kv_run_limited));
   t[3] = k_dup(k_str(&ks_1221));
   t[4] = k_dup(k_str(&ks_380));
@@ -35213,7 +35224,7 @@ V kt_47(V *a, V *c) {
   t[6] = k_dup(k_str(&ks_1222));
   t[7] = k_dup(k_str(&ks_558));
   t[8] = k_dup(k_str(&ks_1223));
-  k_call(&t[1], 6, 6136, 21);
+  k_call(&t[1], 6, 6139, 21);
   t[2] = k_dup(k_str(&ks_58));
   t[3] = k_dup(k_str(&ks_1224));
   t[4] = k_dup(k_str(&ks_549));
@@ -35228,19 +35239,19 @@ V kt_47(V *a, V *c) {
   t[13] = k_dup(k_str(&ks_552));
   t[14] = k_int(INT64_C(0));
   k_list(&t[14], 1);
-  k_member(&t[14], &kn_decode_utf8, 6139, 34);
-  k_call(&t[14], 0, 6139, 46);
-  k_binary(&t[13], K_ADD, 6139, 29);
+  k_member(&t[14], &kn_decode_utf8, 6142, 34);
+  k_call(&t[14], 0, 6142, 46);
+  k_binary(&t[13], K_ADD, 6142, 29);
   t[14] = k_dup(k_str(&ks_57));
-  k_binary(&t[13], K_ADD, 6139, 49);
+  k_binary(&t[13], K_ADD, 6142, 49);
   t[14] = k_dup(k_str(&ks_1230));
   t[15] = k_dup(k_str(&ks_554));
   t[16] = k_dup(k_str(&ks_282));
   k_list(&t[2], 15);
-  k_member(&t[2], &kn_join, 6140, 4);
+  k_member(&t[2], &kn_join, 6143, 4);
   t[4] = k_dup(k_str(&ks_17));
-  k_call(&t[2], 1, 6140, 9);
-  k_expect_equal(&t[1], &ks_1220, 6136, 3);
+  k_call(&t[2], 1, 6143, 9);
+  k_expect_equal(&t[1], &ks_1220, 6139, 3);
   t[1] = k_unit();
   k_leave(&t[0], 1);
   r = k_move(&t[0]);
@@ -35256,45 +35267,45 @@ V kt_48(V *a, V *c) {
   t[1] = k_dup(k_fn(&kv_run_shown));
   t[3] = k_dup(t[0]);
   t[4] = k_dup(k_str(&ks_1234));
-  k_call(&t[1], 2, 6145, 19);
+  k_call(&t[1], 2, 6148, 19);
   t[2] = k_dup(k_str(&ks_1235));
-  k_expect_equal(&t[1], &ks_1233, 6145, 3);
+  k_expect_equal(&t[1], &ks_1233, 6148, 3);
   t[1] = k_dup(k_fn(&kv_run_shown));
   t[3] = k_dup(t[0]);
   t[4] = k_dup(k_str(&ks_1237));
-  k_call(&t[1], 2, 6146, 19);
+  k_call(&t[1], 2, 6149, 19);
   t[2] = k_dup(k_str(&ks_1238));
-  k_expect_equal(&t[1], &ks_1236, 6146, 3);
+  k_expect_equal(&t[1], &ks_1236, 6149, 3);
   t[1] = k_dup(k_fn(&kv_run_shown));
   t[3] = k_dup(k_str(&ks_18));
   t[4] = k_dup(k_str(&ks_1240));
-  k_call(&t[1], 2, 6147, 19);
+  k_call(&t[1], 2, 6150, 19);
   t[2] = k_dup(k_str(&ks_1241));
-  k_expect_equal(&t[1], &ks_1239, 6147, 3);
+  k_expect_equal(&t[1], &ks_1239, 6150, 3);
   t[1] = k_dup(k_fn(&kv_run_shown));
   t[3] = k_dup(k_str(&ks_18));
   t[4] = k_dup(k_str(&ks_1243));
-  k_call(&t[1], 2, 6148, 19);
+  k_call(&t[1], 2, 6151, 19);
   t[2] = k_dup(k_str(&ks_1244));
-  k_expect_equal(&t[1], &ks_1242, 6148, 3);
+  k_expect_equal(&t[1], &ks_1242, 6151, 3);
   t[1] = k_dup(k_fn(&kv_run_shown));
   t[3] = k_dup(k_str(&ks_18));
   t[4] = k_dup(k_str(&ks_1246));
-  k_call(&t[1], 2, 6149, 19);
+  k_call(&t[1], 2, 6152, 19);
   t[2] = k_dup(k_str(&ks_1247));
-  k_expect_equal(&t[1], &ks_1245, 6149, 3);
+  k_expect_equal(&t[1], &ks_1245, 6152, 3);
   t[1] = k_dup(k_fn(&kv_run_shown));
   t[3] = k_dup(k_str(&ks_18));
   t[4] = k_dup(k_str(&ks_1249));
-  k_call(&t[1], 2, 6150, 19);
+  k_call(&t[1], 2, 6153, 19);
   t[2] = k_dup(k_str(&ks_1250));
-  k_expect_equal(&t[1], &ks_1248, 6150, 3);
+  k_expect_equal(&t[1], &ks_1248, 6153, 3);
   t[1] = k_dup(k_fn(&kv_run_shown));
   t[3] = k_dup(k_str(&ks_1252));
   t[4] = k_dup(k_str(&ks_1253));
-  k_call(&t[1], 2, 6151, 19);
+  k_call(&t[1], 2, 6154, 19);
   t[2] = k_dup(k_str(&ks_1254));
-  k_expect_equal(&t[1], &ks_1251, 6151, 3);
+  k_expect_equal(&t[1], &ks_1251, 6154, 3);
   t[1] = k_unit();
   k_leave(&t[0], 1);
   r = k_move(&t[0]);
@@ -35308,15 +35319,15 @@ V kt_49(V *a, V *c) {
   V t[4] = {{0}}, r;
   t[0] = k_dup(k_fn(&kv_run_report));
   t[2] = k_dup(k_str(&ks_1257));
-  k_call(&t[0], 1, 6155, 20);
+  k_call(&t[0], 1, 6158, 20);
   t[1] = k_dup(k_str(&ks_1258));
-  k_expect_equal(&t[0], &ks_1256, 6155, 3);
+  k_expect_equal(&t[0], &ks_1256, 6158, 3);
   t[0] = k_dup(k_str(&ks_1259));
   t[1] = k_dup(k_fn(&kv_run_report));
   t[3] = k_dup(t[0]);
-  k_call(&t[1], 1, 6157, 20);
+  k_call(&t[1], 1, 6160, 20);
   t[2] = k_dup(k_str(&ks_1258));
-  k_expect_equal(&t[1], &ks_1260, 6157, 3);
+  k_expect_equal(&t[1], &ks_1260, 6160, 3);
   t[1] = k_unit();
   k_leave(&t[0], 1);
   r = k_move(&t[0]);
@@ -35334,50 +35345,50 @@ V kt_50(V *a, V *c) {
   t[4] = k_dup(k_str(&ks_1264));
   t[5] = k_dup(k_str(&ks_558));
   t[6] = k_dup(k_str(&ks_1223));
-  k_call(&t[1], 4, 6162, 21);
+  k_call(&t[1], 4, 6165, 21);
   t[2] = k_dup(k_str(&ks_564));
-  k_expect_equal(&t[1], &ks_1263, 6162, 3);
+  k_expect_equal(&t[1], &ks_1263, 6165, 3);
   t[1] = k_dup(k_fn(&kv_run_failure));
   t[3] = k_dup(t[0]);
   t[4] = k_dup(k_str(&ks_1266));
   t[5] = k_dup(k_str(&ks_558));
   t[6] = k_dup(k_str(&ks_1223));
-  k_call(&t[1], 4, 6163, 21);
+  k_call(&t[1], 4, 6166, 21);
   t[2] = k_dup(k_str(&ks_1267));
-  k_expect_equal(&t[1], &ks_1265, 6163, 3);
+  k_expect_equal(&t[1], &ks_1265, 6166, 3);
   t[1] = k_dup(k_str(&ks_1268));
   t[2] = k_dup(k_fn(&kv_run_failure));
   t[4] = k_dup(t[1]);
   t[5] = k_dup(k_str(&ks_1222));
   t[6] = k_dup(k_str(&ks_558));
   t[7] = k_dup(k_str(&ks_1266));
-  k_call(&t[2], 4, 6165, 21);
+  k_call(&t[2], 4, 6168, 21);
   t[3] = k_dup(k_str(&ks_564));
-  k_expect_equal(&t[2], &ks_1269, 6165, 3);
+  k_expect_equal(&t[2], &ks_1269, 6168, 3);
   t[2] = k_dup(k_fn(&kv_run_failure));
   t[4] = k_dup(t[1]);
   t[5] = k_dup(k_str(&ks_1222));
   t[6] = k_dup(k_str(&ks_558));
   t[7] = k_dup(k_str(&ks_809));
-  k_call(&t[2], 4, 6166, 21);
+  k_call(&t[2], 4, 6169, 21);
   t[3] = k_dup(k_str(&ks_1271));
-  k_expect_equal(&t[2], &ks_1270, 6166, 3);
+  k_expect_equal(&t[2], &ks_1270, 6169, 3);
   t[2] = k_dup(k_fn(&kv_run_failure));
   t[4] = k_dup(k_str(&ks_1273));
   t[5] = k_dup(k_str(&ks_1222));
   t[6] = k_dup(k_str(&ks_809));
   t[7] = k_dup(k_str(&ks_559));
-  k_call(&t[2], 4, 6167, 21);
+  k_call(&t[2], 4, 6170, 21);
   t[3] = k_dup(k_str(&ks_564));
-  k_expect_equal(&t[2], &ks_1272, 6167, 3);
+  k_expect_equal(&t[2], &ks_1272, 6170, 3);
   t[2] = k_dup(k_fn(&kv_run_failure));
   t[4] = k_dup(k_str(&ks_1275));
   t[5] = k_dup(k_str(&ks_1222));
   t[6] = k_dup(k_str(&ks_809));
   t[7] = k_dup(k_str(&ks_559));
-  k_call(&t[2], 4, 6168, 21);
+  k_call(&t[2], 4, 6171, 21);
   t[3] = k_dup(k_str(&ks_1276));
-  k_expect_equal(&t[2], &ks_1274, 6168, 3);
+  k_expect_equal(&t[2], &ks_1274, 6171, 3);
   t[2] = k_unit();
   k_leave(&t[0], 2);
   r = k_move(&t[0]);
@@ -35395,9 +35406,9 @@ V kt_51(V *a, V *c) {
   t[4] = k_dup(k_str(&ks_1280));
   t[5] = k_dup(k_str(&ks_809));
   t[6] = k_dup(k_str(&ks_559));
-  k_call(&t[1], 4, 6174, 21);
+  k_call(&t[1], 4, 6177, 21);
   t[2] = k_dup(k_str(&ks_564));
-  k_expect_equal(&t[1], &ks_1279, 6174, 3);
+  k_expect_equal(&t[1], &ks_1279, 6177, 3);
   t[1] = k_unit();
   k_leave(&t[0], 1);
   r = k_move(&t[0]);
@@ -35411,19 +35422,19 @@ V kt_52(V *a, V *c) {
   V t[3] = {{0}}, r;
   t[0] = k_dup(k_fn(&kv_run_report));
   t[2] = k_dup(k_str(&ks_1283));
-  k_call(&t[0], 1, 6178, 20);
+  k_call(&t[0], 1, 6181, 20);
   t[1] = k_dup(k_str(&ks_18));
-  k_expect_equal(&t[0], &ks_1282, 6178, 3);
+  k_expect_equal(&t[0], &ks_1282, 6181, 3);
   t[0] = k_dup(k_fn(&kv_run_report));
   t[2] = k_dup(k_str(&ks_1285));
-  k_call(&t[0], 1, 6179, 20);
+  k_call(&t[0], 1, 6182, 20);
   t[1] = k_dup(k_str(&ks_18));
-  k_expect_equal(&t[0], &ks_1284, 6179, 3);
+  k_expect_equal(&t[0], &ks_1284, 6182, 3);
   t[0] = k_dup(k_fn(&kv_run_report));
   t[2] = k_dup(k_str(&ks_1287));
-  k_call(&t[0], 1, 6180, 20);
+  k_call(&t[0], 1, 6183, 20);
   t[1] = k_dup(k_str(&ks_1258));
-  k_expect_equal(&t[0], &ks_1286, 6180, 3);
+  k_expect_equal(&t[0], &ks_1286, 6183, 3);
   t[0] = k_unit();
   r = k_move(&t[0]);
 ret: __attribute__((unused));
@@ -35478,13 +35489,13 @@ const KTest k_tests[] = {
   {&ks_1187, kt_43, 3150, 1},
   {&ks_1197, kt_44, 3160, 1},
   {&ks_1202, kt_45, 3170, 1},
-  {&ks_1213, kt_46, 6123, 1},
-  {&ks_1231, kt_47, 6131, 1},
-  {&ks_1255, kt_48, 6143, 1},
-  {&ks_1261, kt_49, 6154, 1},
-  {&ks_1277, kt_50, 6160, 1},
-  {&ks_1281, kt_51, 6172, 1},
-  {&ks_1288, kt_52, 6177, 1},
+  {&ks_1213, kt_46, 6126, 1},
+  {&ks_1231, kt_47, 6134, 1},
+  {&ks_1255, kt_48, 6146, 1},
+  {&ks_1261, kt_49, 6157, 1},
+  {&ks_1277, kt_50, 6163, 1},
+  {&ks_1281, kt_51, 6175, 1},
+  {&ks_1288, kt_52, 6180, 1},
   {NULL, NULL, 0, 0},
 };
 const int k_test_count = 53;

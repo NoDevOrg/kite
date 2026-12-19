@@ -255,6 +255,8 @@ SETTLED = [
     ('fn key() -> Int { 0 }\ntest "a" { var d = dict()\n  for i in range(0, 5500) { d = d.set(i, i) }\n  d.set(key(), 9) }\n'
      'test "b" { while true, max 200000 { 1 } }\n', ("--max-memory", "2", "--max-steps", "200000")),
     ('test "a" { let x = range(0, 600000)\n  let y = range(0, 500000)\n  x + y }\n', ("--max-memory", "64")),
+    ('test "a" { var s = "x"\n  for i in range(0, 14) { s = s + s }\n  range(0, 1000).join(s) }\n', ("--max-items", "100000000", "--max-memory", "8")),
+    ('test "a" { var s = "x"\n  for i in range(0, 14) { s = s + s }\n  range(0, 1000).map(i -> s).join(1) }\n', ("--max-items", "100000000", "--max-memory", "8")),
 ]
 
 # Loops whose work has to grow with N, and not with its square.

@@ -313,6 +313,16 @@ Removing the first key of a Dict again and again takes time with the square of t
 
 **What the checks don't cover.** Text that isn't ASCII in the methods of Strings, where the builds differ on purpose. The exact size at which Swift's memory budget ends. Values nested deeper than a test can build in 10,000,000 steps. Windows, and 32-bit machines, which the runtime doesn't support.
 
+## Code review
+
+gpt-6.2-sol reviewed the change in two rounds with `sol-loop` and approved it in the second.
+
+- Counting the memory moved the place that the next failure reported. Fixed, with a test.
+- A range, sum or `join` of more than 1,000,000,000 items, under limits that allow it, trapped in the runtime. It's a failure of the test now.
+- The check skipped files that the interpreter refuses without saying how many. It pins 15 files and their 273 other tests now.
+- Removing the first key of a Dict is quadratic. Not changed. It's the same in Swift, where it takes longer, and in compiled programs, which share the runtime.
+- A `join` that fails for its arguments could report the memory instead. Round 2 found it, as a nit. Fixed after that round, with two tests.
+
 ## Not in this change
 
 - App cores, their budget, `--record` and `watch`.

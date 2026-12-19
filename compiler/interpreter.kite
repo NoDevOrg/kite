@@ -1947,7 +1947,7 @@ fn run_calls_back(receiver: RunValue, name: String) -> Int {
 }
 
 // What a method may build, in items of 48 bytes. It's also more than the number of values that it makes. A
-// result that's past the limit on items is never built, so it costs nothing.
+// result that's past the limit on items is never built, so it costs nothing. Nor does a `join` that fails.
 fn run_method_cost(receiver: RunValue, name: String, args: List<RunValue>, limit: Int) -> Int {
   match receiver {
     val_list(items, _) -> match name {
@@ -1958,10 +1958,13 @@ fn run_method_cost(receiver: RunValue, name: String, args: List<RunValue>, limit
       "sort" -> items.count + 1
       "slice" -> items.count + 1
       "enumerated" -> 4 * items.count + 1
-      "join" -> {
-        var size = match args.first() { some(val_string(_, more, _)) -> more * items.count, _ -> 0 }
-        for item in items { match item { val_string(_, more, _) -> { size = size + more }, _ -> {} } }
-        run_build_cost(size, size / 48 + 1, limit)
+      "join" -> match if args.count == 1 { args.first() } else { none } {
+        some(val_string(_, between, _)) -> {
+          var size = between * items.count
+          for item in items { match item { val_string(_, more, _) -> { size = size + more }, _ -> { return 1 } } }
+          run_build_cost(size, size / 48 + 1, limit)
+        }
+        _ -> 1
       }
       _ -> items.count / 48 + 3
     }
