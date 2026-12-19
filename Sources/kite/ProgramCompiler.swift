@@ -83,7 +83,8 @@ private final class ProgramCompiler {
   private var loopCount = 0
   private var lambdaCount = 0
   private var strings: [String] = []
-  private var stringIndex: [String: Int] = [:]
+  /// Keyed by bytes, because Swift calls some Strings with different bytes equal.
+  private var stringIndex: [[UInt8]: Int] = [:]
   private var names: [String] = []
   private var knownNames: Set<String> = []
   private var prototypes = ""
@@ -144,8 +145,9 @@ private final class ProgramCompiler {
   }
 
   private func string(_ text: String) -> String {
-    if let i = stringIndex[text] { return "&ks_\(i)" }
-    stringIndex[text] = strings.count
+    let bytes = Array(text.utf8)
+    if let i = stringIndex[bytes] { return "&ks_\(i)" }
+    stringIndex[bytes] = strings.count
     strings.append(text)
     return "&ks_\(strings.count - 1)"
   }

@@ -36,6 +36,10 @@ test "expect stops its test at the first failure" {
 }
 test "a name with \"quotes\", a \\, a ? and an é" { expect 1 == 2 }
 
+// Swift calls these two spellings of one letter equal. Each has to keep its own bytes.
+test "a composed letter" { expect "é" == "x" }
+test "a letter and an accent" { expect "é" == "x" }
+
 // MARK: Arithmetic
 
 test "add overflow" { expect 9223372036854775807 + 1 == 0 }
