@@ -1,0 +1,43 @@
+// Functions that calls.c calls. ./bootstrap-check.sh builds the two together.
+
+fn greet(name: String) -> String { "hello " + name }
+fn same(text: String) -> String { text }
+fn sizes(a: String, b: String) -> Result<String, String> {
+  let shown = a.bytes().count.to_string() + " " + b.bytes().count.to_string()
+  if a.bytes().count > b.bytes().count { ok(shown) } else { err(shown) }
+}
+fn nothing() -> String { "" }
+fn number(text: String) -> Int { text.bytes().count }
+fn number_in_ok(text: String) -> Result<Int, String> { ok([text, 1]) }
+fn past_the_end(text: String) -> String {
+  let held = [text + "!"]
+  held[1]
+}
+fn forever(text: String) -> String { forever(text) + text }
+
+// An update that traps inside a call is rolled back, and the call goes on.
+fn update(state: String, action: String) -> String {
+  if action == "fail" { [state][1] } else { state + action }
+}
+fn run_app(action: String) -> String {
+  let app = start("s")
+  app.send("a")
+  app.send(action)
+  app.state
+}
+fn run_app_and_trap(action: String) -> String {
+  let app = start("s")
+  app.send(action)
+  [app.state][1]
+}
+fn twice(text: String) -> String { text + text }
+fn nine(text: String) -> String { text + range(0, 9).count.to_string() }
+
+test "the functions work from Kite too" {
+  expect greet("ada") == "hello ada"
+  expect sizes("ab", "c") == ok("2 1")
+  expect number("né") == 3
+  let app = start("s")
+  app.send("fail")
+  app.expect_failure("index 1 is out of range")
+}

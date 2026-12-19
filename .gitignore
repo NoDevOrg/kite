@@ -11,3 +11,4 @@ examples/apps/android/.kotlin/
 examples/apps/android/app/build/
 examples/apps/android/app/.cxx/
 examples/apps/android/local.properties
+/build/

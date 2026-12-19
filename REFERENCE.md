@@ -4,16 +4,27 @@ Kite is a small language for app logic. A program is one `.kite` file of `type`,
 
 ```
 ./kite check file.kite             # names, patterns, scopes; no tests run
+    --json                         # every error as JSON, for tools
 ./kite test file.kite              # check, then run every test
     --quiet                        # print failures only
     --record                       # write missing and wrong expected values into the file
     --max-failures N               # show N failures in full, then group the rest (default 20)
     --json                         # every result as JSON, for tools
+./kite watch file.kite             # run the tests again after each change to the file
+./kite emit-program file.kite      # print the program and its tests as C, to compile with runtime/kite.c
+./kite dump-tokens file.kite       # print the file's tokens, one per line
+./kite dump-ast file.kite          # print the file's syntax tree, one node per line
 ```
+
+There are two builds of `kite`. One is built with Swift, and one from the seed with only a C compiler. Both do everything on this page.
+
+`emit-program` compiles everything on this page. Compiled programs have no step or memory budget, so an update that only the step budget would stop keeps running.
+
+Text that isn't ASCII is the one thing on which the builds differ. `kite test` from the Swift build counts a character as a reader sees it, so an `e` followed by a combining accent is one. It also treats two spellings of one character as equal, and `lower()` and `is_alnum()` know all of Unicode. `kite test` from the seed and compiled programs count Unicode code points, compare Strings byte by byte, and know only ASCII in `lower()` and `is_alnum()`. That includes the text that `app.expect_failure` looks for.
 
 ## Syntax rules
 
-- Statements are separated by newlines. There are no semicolons.
+- Put each statement on its own line. There are no semicolons. A statement ends where the next token can't continue it.
 - `//` starts a comment.
 - A `(` starts a call, and a `[` starts an index, only on the same line as what comes before it. A line that starts with `.` continues a method chain.
 - A binary operator continues onto the next line. A line that starts with `-` right after an expression, including an `if` or `match`, reads as subtraction: `-1` after `let x = y` means `y - 1`. After a `for` or `while` block it starts a new expression. When in doubt, write `0 - 1` or wrap it in parentheses.
@@ -109,7 +120,7 @@ A bug is a **trap**: it stops the current test with a message naming the place a
 - `xs[i]` or `xs.set(i, v)` with `i` out of range: `index 5 is out of range for a list of 3 item(s)`. Use `xs.at(i)`, which returns an Option, when a missing item is expected and you'll handle it.
 - Integer overflow and division by zero.
 - A `while` loop passing its cap.
-- Running past a budget: 10,000,000 steps per test (`--max-steps`), 256 MB of memory (`--max-memory`), or 1,000,000 items in one List, String, Dict or Set (`--max-items`). Recursion stops at 100,000 calls deep.
+- Running past a budget: 10,000,000 steps per test (`--max-steps`), 256 MB of memory (`--max-memory`), or 1,000,000 items in one List, String, Dict or Set (`--max-items`). Recursion stops at 100,000 calls deep. The Swift build measures the memory that the process uses. The build from the seed counts what the test can still reach, at 48 bytes for each value that holds others and for each item in it, so the two reach that limit at different sizes.
 
 Pick `xs[i]` when the index is right by construction, like `for i in range(0, xs.count)`, so a mistake traps instead of hiding behind a made-up default.
 
@@ -133,8 +144,10 @@ Values are immutable, but `xs = xs.append(v)`, `xs = xs.set(i, v)`, `xs[i] = v` 
 | | `sort()` | ascending: Ints, Strings, Bools, and Lists or tuples of those at any depth, compared element by element |
 | | `sort_by(f)` | stable sort by the key `f(x)` returns; a tuple key sorts by several fields |
 | | `contains(v)`, `join(sep)`, `enumerated()` | Bool; one String from a list of Strings; list of `(index, item)` |
+| | `decode_utf8()` | one String from a list of UTF-8 bytes; **traps on an item that isn't an Int from 0 to 255** |
 | String | `count`, `chars()` | Int; list of one-character Strings. Strings can't be indexed: use `s.chars()[i]` |
 | | `slice(a, b)` | characters `a..<b`, clamped |
+| | `bytes()` | list of the String's UTF-8 bytes, as Ints from 0 to 255 |
 | | `lower()`, `is_alnum()`, `to_int()` | String; Bool (letter or digit); `Option<Int>` |
 | Int | `to_string()` | String |
 | Dict | `count`, `get(k)`, `has(k)` | Int; `Option<V>`; Bool |
@@ -142,6 +155,24 @@ Values are immutable, but `xs = xs.append(v)`, `xs = xs.set(i, v)`, `xs[i] = v` 
 | | `keys()`, `values()`, `entries()` | lists in insertion order; `entries()` gives `(key, value)` tuples |
 | Set | `count`, `has(x)`, `items()` | Int; Bool; list in insertion order |
 | | `add(x)`, `remove(x)` | new set |
+
+To cut a String at byte offsets, take its bytes, slice them and decode the slice. `decode_utf8()` puts the character `�` (U+FFFD) where the bytes aren't valid UTF-8.
+
+```
+// The part of a line before its first comma.
+fn before_comma(line: String) -> String {
+  let bytes = line.bytes()
+  var end = 0
+  while end < bytes.count && bytes[end] != 44, max bytes.count { end = end + 1 }
+  bytes.slice(0, end).decode_utf8()
+}
+
+test "cutting at a byte" {
+  expect before_comma("né,36") == "né"
+  expect "né".bytes() == [110, 195, 169]
+  expect [110, 195].decode_utf8() == "n�"
+}
+```
 
 ## Tests
 
@@ -155,7 +186,7 @@ test "parse_age rejects words" {
 
 - `expect a == b` fails the test with a diff when `a != b`. The first failing `expect` stops its test.
 - `expect a < b`, `expect a != b`, `expect a && b`, `expect a || b` and `expect !a` fail the test when the expression is false. A failed comparison prints both sides.
-- `expect a` with no operator has nothing to compare with, so it fails and prints the value of `a`. Write the `== b` yourself. `kite test --record` instead writes each missing value into the file, and replaces each wrong one, so read the diff before you keep it.
+- `expect a` with no operator has nothing to compare with, so it fails and prints the value of `a`. Write the `== b` yourself. `kite test --record` instead writes each missing value into the file, and replaces each wrong one, so read the diff before you keep it. An `expect` that runs more than once, in a loop or in a function that several tests call, gets the value of its first run. If it later gives another value, the test fails with `gives different values, and --record can write only one`.
 - A trap fails only its own test, and the rest still run. Past `--max-failures`, failures are grouped by the function an `expect` called or the place a trap fired.
 
 ## App cores (not needed for algorithms)

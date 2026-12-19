@@ -1,0 +1,778 @@
+// Kite's checker, written in Kite. Sources/kite/Checker.swift is the reference. ./bootstrap-check.sh
+// requires `dump_diagnostics` and `dump_diagnostics_json` to give the bytes that `kite check` and
+// `kite check --json` print. This file continues parser.kite.
+//
+// These checks need no types: names resolve, assignments target vars, loop control sits inside loops,
+// record literals list exactly their declared fields, patterns name real cases, and every match
+// handles every case.
+//
+// The tree can be deeper than calls can nest, so nothing here calls itself. Each walk keeps what it
+// still has to visit in a list, the next one last.
+
+// What a block can see. A name maps to 0 if it can't be assigned. A var maps to the `depth` of the
+// scope that declared it. `depth` is one more than the number of lambdas around the block, and a var
+// with a smaller one is outside the lambda, which can read it and not assign it.
+type CheckScope { names: Dict<String, Int>, depth: Int, in_loop: Bool, in_function: Bool }
+
+// The program's declarations. `enums` has the name and the number of values of each case, and `cases`
+// has the enum of a case and its number of values.
+type Checker {
+  types: Dict<String, List<String>>
+  enums: Dict<String, List<(String, Int)>>
+  cases: Dict<String, (String, Int)>
+  globals: Set<String>
+  // The number of bytes in the source. No pattern has more parts than that.
+  size: Int
+}
+
+enum CheckItem {
+  // The statements from an index on.
+  ck_stmts(List<Stmt>, Int, CheckScope)
+  ck_expr(Expr, CheckScope)
+}
+
+// The diagnostics of `source`, or the error that keeps it from being parsed.
+fn check_source(source: String) -> Result<List<SourceError>, SourceError> {
+  ok(check(check_load(source)?, source.bytes().count))
+}
+
+fn check_prelude() -> String {
+  [
+    "enum Result<T, E> { ok(T), err(E) }",
+    "enum Option<T> { some(T), none }",
+    "type HttpError { status: Int, message: String }",
+  ].join("\n")
+}
+
+// The prelude and the program in `source`, as one program.
+fn check_load(source: String) -> Result<Program, SourceError> { check_merge(parse(source)?) }
+
+// The prelude and `own`, as one program.
+fn check_merge(own: Program) -> Result<Program, SourceError> {
+  let prelude = parse(check_prelude())?
+  ok(Program {
+    types: prelude.types + own.types
+    enums: prelude.enums + own.enums
+    fns: prelude.fns + own.fns
+    tests: prelude.tests + own.tests
+  })
+}
+
+// The diagnostics by line and column. `size` is the number of bytes in the source.
+fn check(program: Program, size: Int) -> List<SourceError> {
+  let (c, declared) = check_declarations(program, size)
+  var found = declared
+  var waiting = []
+  for t in program.tests { waiting = waiting.append(ck_stmts(t.body, 0, check_scope(false))) }
+  for f in program.fns {
+    found = found + check_params(c, f.params, f.loc)
+    waiting = waiting.append(ck_stmts(f.body, 0, check_declare(check_scope(true), f.params, false)))
+  }
+  // No token adds more than three items. A `-` adds two, an operator and a 0, and the first token of a
+  // statement also adds the rest of its block.
+  while waiting.count > 0, max 3 * size + 1 {
+    let item = waiting[waiting.count - 1]
+    waiting = waiting.drop_last()
+    let (below, errors) = match item {
+      ck_stmts(stmts, i, scope) -> check_stmts(c, stmts, i, scope)
+      ck_expr(expr, scope) -> check_expr(c, expr, scope)
+    }
+    for e in errors { found = found.append(e) }
+    for next in below.reverse() { waiting = waiting.append(next) }
+  }
+  // Two at one place come from one item, or from a function's declaration, and keep their order.
+  found.sort_by(e -> (e.line, e.col))
+}
+
+fn check_report(loc: Loc, message: String) -> SourceError {
+  SourceError { message: message, line: loc.line, col: loc.col }
+}
+
+fn check_declarations(program: Program, size: Int) -> (Checker, List<SourceError>) {
+  var errors = []
+  var types = dict()
+  var enums = dict()
+  var cases = dict()
+  var globals = set()
+  for name in ["http", "start", "range", "dict", "set", "min", "max", "abs"] { globals = globals.add(name) }
+  for t in program.types {
+    if types.has(t.name) { errors = errors.append(check_report(t.loc, "type '" + t.name + "' is declared twice")) }
+    types = types.set(t.name, t.fields)
+  }
+  for e in program.enums {
+    if enums.has(e.name) { errors = errors.append(check_report(e.loc, "enum '" + e.name + "' is declared twice")) }
+    enums = enums.set(e.name, e.cases.map(c -> (c.name, c.payloads.count)))
+    for c in e.cases {
+      match cases.get(c.name) {
+        some((first, _)) -> {
+          let message = "case '" + c.name + "' is already declared in " + first + "; case names are global"
+          errors = errors.append(check_report(c.loc, message))
+        }
+        none -> { cases = cases.set(c.name, (e.name, c.payloads.count)) }
+      }
+      globals = globals.add(c.name)
+    }
+  }
+  for f in program.fns {
+    if globals.has(f.name) { errors = errors.append(check_report(f.loc, "'" + f.name + "' is already declared")) }
+    globals = globals.add(f.name)
+  }
+  (Checker { types: types, enums: enums, cases: cases, globals: globals, size: size }, errors)
+}
+
+// Scopes
+
+fn check_scope(in_function: Bool) -> CheckScope {
+  CheckScope { names: dict(), depth: 1, in_loop: false, in_function: in_function }
+}
+
+fn check_declare(scope: CheckScope, added: List<String>, mutable: Bool) -> CheckScope {
+  var names = scope.names
+  for name in added { names = names.set(name, if mutable { scope.depth } else { 0 }) }
+  scope.with(names: names)
+}
+
+// A variable named after a case would turn into that case inside a pattern, so it's refused.
+fn check_params(c: Checker, params: List<String>, loc: Loc) -> List<SourceError> {
+  params.filter(name -> c.cases.has(name)).map(name -> check_case_name(name, loc))
+}
+
+fn check_case_name(name: String, loc: Loc) -> SourceError {
+  check_report(loc, "'" + name + "' is a case name; pick another name for this variable")
+}
+
+// Statements and expressions. Each function returns the items below its own, in order, and the
+// diagnostics at its own place or in its patterns.
+
+fn check_stmts(c: Checker, stmts: List<Stmt>, i: Int, scope: CheckScope) -> (List<CheckItem>, List<SourceError>) {
+  if i == stmts.count { return ([], []) }
+  let rest = ck_stmts(stmts, i + 1, scope)
+  match stmts[i] {
+    st_let(pattern, value, loc) -> {
+      let (inner, errors) = check_binding(c, scope, "let", pattern, loc)
+      ([ck_expr(value, scope), ck_stmts(stmts, i + 1, inner)], errors)
+    }
+    st_var(pattern, value, loc) -> {
+      let (inner, errors) = check_binding(c, scope, "var", pattern, loc)
+      ([ck_expr(value, scope), ck_stmts(stmts, i + 1, inner)], errors)
+    }
+    st_assign(name, indexes, value, loc) -> {
+      let values = indexes.append(value).map(e -> ck_expr(e, scope))
+      (values.append(rest), check_assignment(c, scope, name, loc))
+    }
+    st_for(pattern, items, body, loc) -> {
+      let (names, errors) = check_pattern(c, pattern)
+      let inner = check_declare(scope.with(in_loop: true), names, false)
+      let wrong = if check_always(c, pattern) { [] } else {
+        [check_report(loc, "for needs a pattern that always matches")]
+      }
+      ([ck_expr(items, scope), ck_stmts(body, 0, inner), rest], wrong + errors)
+    }
+    st_while(condition, cap, body, _) ->
+      ([ck_expr(condition, scope), ck_expr(cap, scope), ck_stmts(body, 0, scope.with(in_loop: true)), rest], [])
+    st_break(loc) -> ([rest], check_jump(scope, loc))
+    st_continue(loc) -> ([rest], check_jump(scope, loc))
+    st_return(value, loc) -> {
+      let errors = if scope.in_function { [] } else { [check_report(loc, "return only works inside a function")] }
+      ([ck_expr(value, scope), rest], errors)
+    }
+    st_expr(value) -> ([ck_expr(value, scope), rest], [])
+    st_expect(x) -> match x.expected {
+      some(expected) -> ([ck_expr(x.actual, scope), ck_expr(expected, scope), rest], [])
+      none -> ([ck_expr(x.actual, scope), rest], [])
+    }
+  }
+}
+
+// What the statements after a `let` or a `var` see, and the diagnostics of its pattern.
+fn check_binding(c: Checker, scope: CheckScope, word: String, pattern: Pattern, loc: Loc) -> (CheckScope, List<SourceError>) {
+  let (names, errors) = check_pattern(c, pattern)
+  let inner = check_declare(scope, names, word == "var")
+  if check_always(c, pattern) { return (inner, errors) }
+  let wrong = match pattern {
+    pat_bind(name, _) -> check_case_name(name, loc)
+    _ -> check_report(loc, word + " needs a pattern that always matches; use match for the others")
+  }
+  (inner, [wrong] + errors)
+}
+
+fn check_assignment(c: Checker, scope: CheckScope, name: String, loc: Loc) -> List<SourceError> {
+  let declared = scope.names.get(name)
+  if declared == some(scope.depth) { return [] }
+  if declared.or(0) > 0 {
+    let why = "' inside a lambda; a lambda can read outer vars but not change them"
+    return [check_report(loc, "can't assign to '" + name + why)]
+  }
+  if declared == some(0) || c.globals.has(name) {
+    return [check_report(loc, "'" + name + "' is not a var; declare it with var to assign it")]
+  }
+  let vars = scope.names.keys().filter(other -> scope.names.get(other) == some(scope.depth))
+  [check_report(loc, "unknown name '" + name + "'" + check_suggestion(name, vars.sort()))]
+}
+
+fn check_jump(scope: CheckScope, loc: Loc) -> List<SourceError> {
+  if scope.in_loop { return [] }
+  [check_report(loc, "break and continue only work inside a for or while loop")]
+}
+
+fn check_expr(c: Checker, expr: Expr, scope: CheckScope) -> (List<CheckItem>, List<SourceError>) {
+  match expr {
+    ex_int(_) -> ([], [])
+    ex_string(_) -> ([], [])
+    ex_bool(_) -> ([], [])
+    ex_name(name, loc) -> {
+      if scope.names.has(name) || c.globals.has(name) { return ([], []) }
+      let others = scope.names.keys().sort() + c.globals.items().sort()
+      ([], [check_report(loc, "unknown name '" + name + "'" + check_suggestion(name, others))])
+    }
+    ex_list(items) -> (items.map(e -> ck_expr(e, scope)), [])
+    ex_tuple(items) -> (items.map(e -> ck_expr(e, scope)), [])
+    ex_record(name, fields, loc) ->
+      (fields.map((field) -> ck_expr(field.1, scope)), check_record(c, name, fields.map((field) -> field.0), loc))
+    ex_field(object, _, _) -> ([ck_expr(object, scope)], [])
+    ex_call(callee, args, _) -> ([ck_expr(callee, scope)] + args.map(a -> ck_expr(a.value, scope)), [])
+    ex_binary(_, left, right, _) -> ([ck_expr(left, scope), ck_expr(right, scope)], [])
+    ex_not(operand, _) -> ([ck_expr(operand, scope)], [])
+    ex_match(subject, arms, loc) -> check_match(c, scope, subject, arms, loc)
+    ex_if(condition, then, otherwise, _) ->
+      ([ck_expr(condition, scope), ck_expr(then, scope)] + check_else(otherwise, scope), [])
+    ex_if_let(pattern, subject, then, otherwise, loc) -> {
+      let (names, errors) = check_pattern(c, pattern)
+      let wrong = if !check_always(c, pattern) { [] } else {
+        [check_report(loc, "this pattern always matches, so write let instead of if let")]
+      }
+      let inner = check_declare(scope, names, false)
+      ([ck_expr(subject, scope), ck_expr(then, inner)] + check_else(otherwise, scope), wrong + errors)
+    }
+    ex_index(base, index, _) -> ([ck_expr(base, scope), ck_expr(index, scope)], [])
+    ex_lambda(params, body, loc) -> {
+      let inner = scope.with(depth: scope.depth + 1, in_loop: false, in_function: true)
+      ([ck_expr(body, check_declare(inner, params, false))], check_params(c, params, loc))
+    }
+    ex_block(stmts) -> ([ck_stmts(stmts, 0, scope)], [])
+    ex_propagate(operand, loc) -> {
+      let errors = if scope.in_function { [] } else {
+        [check_report(loc, "? only works inside a function, where it can return early")]
+      }
+      ([ck_expr(operand, scope)], errors)
+    }
+  }
+}
+
+fn check_else(otherwise: Option<Expr>, scope: CheckScope) -> List<CheckItem> {
+  match otherwise {
+    some(expr) -> [ck_expr(expr, scope)]
+    none -> []
+  }
+}
+
+fn check_record(c: Checker, name: String, given: List<String>, loc: Loc) -> List<SourceError> {
+  match c.types.get(name) {
+    some(declared) -> {
+      let missing = declared.filter(field -> !given.contains(field))
+      let unknown = given.filter(field -> !declared.contains(field))
+      missing.map(field -> check_report(loc, name + " is missing field '" + field + "'")) +
+        unknown.map(field -> {
+          let message = name + " has no field '" + field + "'"
+          check_report(loc, message + check_suggestion(field, declared))
+        })
+    }
+    none -> {
+      let message = "unknown type '" + name + "'" + check_suggestion(name, c.types.keys().sort())
+      [check_report(loc, message)]
+    }
+  }
+}
+
+fn check_match(c: Checker, scope: CheckScope, subject: Expr, arms: List<Arm>, loc: Loc) -> (List<CheckItem>, List<SourceError>) {
+  var below = [ck_expr(subject, scope)]
+  var found = []
+  for (i, arm) in arms.enumerated() {
+    let (names, errors) = check_pattern(c, arm.pattern)
+    if i < arms.count - 1 && check_always(c, arm.pattern) {
+      let message = "this arm matches everything, so the arms after it never run"
+      found = found.append(match arm.pattern {
+        pat_bind(name, place) -> check_report(place, message + check_suggestion(name, c.cases.keys().sort()))
+        pat_tuple(_, place) -> check_report(place, message)
+        _ -> check_report(loc, message)
+      })
+    }
+    for e in errors { found = found.append(e) }
+    below = below.append(ck_expr(arm.body, check_declare(scope, names, false)))
+  }
+  let missing = check_missing(c, arms.map(arm -> arm.pattern))
+  if missing.count > 0 { found = found.append(check_report(loc, "match does not handle " + missing.join(", "))) }
+  (below, found)
+}
+
+// Patterns
+
+// The names that a pattern binds, and its unknown cases and wrong numbers of values.
+fn check_pattern(c: Checker, pattern: Pattern) -> (List<String>, List<SourceError>) {
+  var names = []
+  var errors = []
+  var waiting = [pattern]
+  while waiting.count > 0, max c.size {
+    let next = waiting[waiting.count - 1]
+    waiting = waiting.drop_last()
+    match next {
+      pat_bind(name, _) -> { if !c.cases.has(name) { names = names.append(name) } }
+      pat_variant(name, items, loc) -> {
+        match c.cases.get(name) {
+          some((_, arity)) -> {
+            if arity != items.count {
+              let carries = name + " carries " + arity.to_string() + " value(s) but the pattern has "
+              errors = errors.append(check_report(loc, carries + items.count.to_string()))
+            }
+          }
+          none -> {
+            let message = "unknown case '" + name + "'" + check_suggestion(name, c.cases.keys().sort())
+            errors = errors.append(check_report(loc, message))
+          }
+        }
+        for item in items.reverse() { waiting = waiting.append(item) }
+      }
+      pat_tuple(items, _) -> { for item in items.reverse() { waiting = waiting.append(item) } }
+      _ -> {}
+    }
+  }
+  (names, errors)
+}
+
+// Whether a pattern matches every value.
+fn check_always(c: Checker, pattern: Pattern) -> Bool {
+  var waiting = [pattern]
+  while waiting.count > 0, max c.size {
+    let next = waiting[waiting.count - 1]
+    waiting = waiting.drop_last()
+    match next {
+      pat_wildcard -> {}
+      pat_bind(name, _) -> { if c.cases.has(name) { return false } }
+      pat_tuple(items, _) -> { for item in items { waiting = waiting.append(item) } }
+      _ -> { return false }
+    }
+  }
+  true
+}
+
+// Missing cases
+
+// The patterns that one arm still has to match, as a linked list, because rows share their ends.
+enum CheckRow { ck_end, ck_column(Pattern, CheckRow) }
+
+enum CheckHead {
+  // A case, `true`, `false` or a tuple, which is called `()`, and the patterns inside.
+  ck_constructor(String, List<Pattern>)
+  ck_literal
+  ck_any
+}
+
+// The constructors that lead to a position, the last one first, with their numbers of values. `_`
+// stands for a value that no constructor had to be chosen for.
+enum CheckPath { ck_start, ck_step(String, Int, CheckPath) }
+
+enum CheckSearch {
+  // Rows, their width, and the path to them.
+  ck_rows(List<CheckRow>, Int, CheckPath)
+  // The same, and the constructors that the first column can have, from an index on.
+  ck_choice(List<CheckRow>, Int, CheckPath, List<(String, Int)>, Int)
+}
+
+// Up to eight values that none of the patterns match. This is the usefulness check from Maranget's
+// "Warnings for pattern matching": for each constructor of the first column's type, keep the rows that
+// can match it, put its values in that column's place, and go on until there are no columns. If no row
+// is left there, the path is a value that nothing matches.
+fn check_missing(c: Checker, patterns: List<Pattern>) -> List<String> {
+  var waiting = [ck_rows(patterns.map(p -> ck_column(p, ck_end)), 1, ck_start)]
+  var missing = []
+  // This can take exponentially many rounds, as it can in Checker.swift, so no cap follows from the
+  // source. This one is days of work.
+  while waiting.count > 0 && missing.count < 8, max 1000000000000 {
+    let next = waiting[waiting.count - 1]
+    waiting = waiting.drop_last()
+    match next {
+      ck_rows(rows, width, path) -> {
+        if width > 0 {
+          match check_constructors(c, rows) {
+            some(all) -> { waiting = waiting.append(ck_choice(rows, width, path, all, 0)) }
+            none -> { waiting = waiting.append(ck_rows(check_defaults(c, rows), width - 1, ck_step("_", 0, path))) }
+          }
+        } else if rows.count == 0 {
+          missing = missing.append(check_value(c, path))
+        }
+      }
+      ck_choice(rows, width, path, all, i) -> {
+        if i < all.count {
+          let (name, arity) = all[i]
+          waiting = waiting.append(ck_choice(rows, width, path, all, i + 1))
+          let chosen = check_specialize(c, rows, name, arity)
+          waiting = waiting.append(ck_rows(chosen, arity + width - 1, ck_step(name, arity, path)))
+        }
+      }
+    }
+  }
+  missing
+}
+
+fn check_head(c: Checker, pattern: Pattern) -> CheckHead {
+  match pattern {
+    pat_wildcard -> ck_any
+    pat_bind(name, _) -> if c.cases.has(name) { ck_constructor(name, []) } else { ck_any }
+    pat_variant(name, items, _) -> ck_constructor(name, items)
+    pat_tuple(items, _) -> ck_constructor("()", items)
+    pat_bool(b) -> ck_constructor(if b { "true" } else { "false" }, [])
+    pat_int(_) -> ck_literal
+    pat_string(_) -> ck_literal
+  }
+}
+
+// Every constructor of the first column's type, with its number of values. The first row that has one
+// there decides the type. There is no list for Int and String, or after an unknown case.
+fn check_constructors(c: Checker, rows: List<CheckRow>) -> Option<List<(String, Int)>> {
+  for row in rows {
+    match row {
+      ck_column(pattern, _) -> match check_head(c, pattern) {
+        ck_constructor(name, items) -> {
+          if name == "()" { return some([("()", items.count)]) }
+          if name == "true" || name == "false" { return some([("false", 0), ("true", 0)]) }
+          let (owner, _) = c.cases.get(name)?
+          return c.enums.get(owner)
+        }
+        _ -> {}
+      }
+      ck_end -> {}
+    }
+  }
+  none
+}
+
+// The rows that can match the constructor, with its values in place of the first column.
+fn check_specialize(c: Checker, rows: List<CheckRow>, name: String, arity: Int) -> List<CheckRow> {
+  var out = []
+  for row in rows {
+    match row {
+      ck_column(pattern, rest) -> match check_head(c, pattern) {
+        ck_constructor(other, items) -> {
+          if other == name {
+            out = out.append(if items.count == arity { check_columns(items, rest) } else { check_blank(arity, rest) })
+          }
+        }
+        ck_any -> { out = out.append(check_blank(arity, rest)) }
+        ck_literal -> {}
+      }
+      ck_end -> {}
+    }
+  }
+  out
+}
+
+fn check_columns(items: List<Pattern>, rest: CheckRow) -> CheckRow {
+  items.reverse().fold(rest, (row, item) -> ck_column(item, row))
+}
+
+fn check_blank(count: Int, rest: CheckRow) -> CheckRow {
+  range(0, count).fold(rest, (row, _) -> ck_column(pat_wildcard, row))
+}
+
+// The rows whose first column matches anything, without that column.
+fn check_defaults(c: Checker, rows: List<CheckRow>) -> List<CheckRow> {
+  var out = []
+  for row in rows {
+    match row {
+      ck_column(pattern, rest) -> { if check_head(c, pattern) == ck_any { out = out.append(rest) } }
+      ck_end -> {}
+    }
+  }
+  out
+}
+
+// The value at the end of a path, written as a pattern.
+fn check_value(c: Checker, path: CheckPath) -> String {
+  var steps = []
+  var left = path
+  // Each constructor on a path comes from a pattern in the source and adds at most one column for each
+  // byte of the source.
+  let cap = c.size * c.size + 2
+  while left != ck_start, max cap {
+    match left {
+      ck_step(name, arity, before) -> {
+        steps = steps.append((name, arity))
+        left = before
+      }
+      ck_start -> {}
+    }
+  }
+  var out = []
+  // How many values each constructor that is still open needs after the current one.
+  var open = []
+  for (name, arity) in steps.reverse() {
+    if name != "()" { out = out.append(name) }
+    if arity > 0 {
+      out = out.append("(")
+      open = open.append(arity - 1)
+    } else {
+      while open.count > 0 && open[open.count - 1] == 0, max steps.count {
+        out = out.append(")")
+        open = open.drop_last()
+      }
+      if open.count > 0 {
+        out = out.append(", ")
+        open = open.set(open.count - 1, open[open.count - 1] - 1)
+      }
+    }
+  }
+  out.join("")
+}
+
+// Suggestions
+
+// The first of the closest candidates, if it is at most two edits away.
+fn check_suggestion(name: String, candidates: List<String>) -> String {
+  var best = ""
+  var least = 3
+  for candidate in candidates {
+    let distance = check_distance(name, candidate)
+    if distance > 0 && distance < least {
+      best = candidate
+      least = distance
+    }
+  }
+  if least == 3 { "" } else { "; did you mean '" + best + "'?" }
+}
+
+// How many letters to add, remove or replace to get from `a` to `b`. Any number over 2 stands for all
+// of those.
+fn check_distance(a: String, b: String) -> Int {
+  let from = a.bytes()
+  let to = b.bytes()
+  if abs(from.count - to.count) > 2 { return 3 }
+  var previous = range(0, to.count + 1)
+  for (i, x) in from.enumerated() {
+    var current = [i + 1]
+    for (j, y) in to.enumerated() {
+      let replaced = previous[j] + if x == y { 0 } else { 1 }
+      current = current.append(min(replaced, min(previous[j + 1], current[j]) + 1))
+    }
+    previous = current
+  }
+  previous[to.count]
+}
+
+// The output
+
+// The lines that `kite check` prints: `ok` without diagnostics, and `err` with them. The last line is
+// left open for the driver, which adds the time. An error that stops the parser has no such line.
+fn dump_diagnostics(path: String, source: String) -> Result<String, String> {
+  match check_source(source) {
+    err(e) -> err(source_error_line(path, e))
+    ok(found) -> {
+      let lines = found.map(e -> source_error_line(path, e)).join("")
+      let text = lines + found.count.to_string() + " error(s) in "
+      if found.count == 0 { ok(text) } else { err(text) }
+    }
+  }
+}
+
+// What `kite check --json` prints.
+fn dump_diagnostics_json(path: String, source: String) -> Result<String, String> {
+  match check_source(source) {
+    err(e) -> err(check_json(path, [e]))
+    ok(found) -> if found.count == 0 { ok(check_json(path, [])) } else { err(check_json(path, found)) }
+  }
+}
+
+// What `kite check --json` prints for a file that can't be read.
+fn check_unreadable(path: String) -> Result<String, String> {
+  err(check_json(path, [SourceError { message: "can't read " + path, line: 1, col: 1 }]))
+}
+
+fn check_json(path: String, found: List<SourceError>) -> String {
+  let file = check_json_text(path)
+  let objects = found.map(e -> [
+    "  {",
+    "    \"col\" : " + e.col.to_string() + ",",
+    "    \"file\" : " + file + ",",
+    "    \"line\" : " + e.line.to_string() + ",",
+    "    \"message\" : " + check_json_text(e.message),
+    "  }",
+  ].join("\n"))
+  "[\n" + objects.join(",\n") + "\n]\n"
+}
+
+fn check_json_text(text: String) -> String {
+  var out = [34]
+  for b in text.bytes() {
+    let escape = match b {
+      34 -> "\\\""
+      92 -> "\\\\"
+      8 -> "\\b"
+      9 -> "\\t"
+      10 -> "\\n"
+      12 -> "\\f"
+      13 -> "\\r"
+      _ -> if b < 32 { "\\u00" + check_hex(b) } else { "" }
+    }
+    if escape == "" { out = out.append(b) } else { out = out + escape.bytes() }
+  }
+  out.append(34).decode_utf8()
+}
+
+fn check_hex(byte: Int) -> String {
+  let digits = "0123456789abcdef".bytes()
+  [digits[byte / 16], digits[byte % 16]].decode_utf8()
+}
+
+// What the tests look at: each diagnostic as `line:col message`.
+fn check_texts(source: String) -> List<String> {
+  let found = match check_source(source) {
+    ok(list) -> list
+    err(e) -> [e]
+  }
+  found.map(e -> e.line.to_string() + ":" + e.col.to_string() + " " + e.message)
+}
+
+// The same for the body of a function, which starts at 1:17. `m(a: Int)` is another function.
+fn check_body(body: String) -> List<String> { check_texts("fn f() -> Int { " + body + " }\nfn m(a: Int) -> Int { a }") }
+
+test "checker: the text leaves its last line open for the time" {
+  expect dump_diagnostics("a.kite", "fn f() -> Int { 1 }") == ok("0 error(s) in ")
+  expect dump_diagnostics("a.kite", "fn f() -> Int {\n  first\n  second\n}") == err([
+    "a.kite:2:3: error: unknown name 'first'",
+    "a.kite:3:3: error: unknown name 'second'",
+    "2 error(s) in ",
+  ].join("\n"))
+  expect dump_diagnostics("a.kite", "fn") == err("a.kite:1:3: error: expected a name but found end of file\n")
+  expect dump_diagnostics("a.kite", "\"") == err("a.kite:1:1: error: unterminated string\n")
+}
+
+test "checker: the JSON" {
+  expect dump_diagnostics_json("a.kite", "") == ok("[\n\n]\n")
+  let one = [
+    "[", "  {", "    \"col\" : 3,", "    \"file\" : \"a/b.kite\",", "    \"line\" : 1,",
+    "    \"message\" : \"expected a name but found end of file\"", "  }", "]", "",
+  ].join("\n")
+  expect dump_diagnostics_json("a/b.kite", "fn") == err(one)
+  let two = match dump_diagnostics_json("a.kite", "test \"\" { first second }") { err(text) -> text, ok(text) -> text }
+  expect two == [
+    "[", "  {", "    \"col\" : 11,", "    \"file\" : \"a.kite\",", "    \"line\" : 1,", "    \"message\" : \"unknown name 'first'\"",
+    "  },", "  {", "    \"col\" : 17,", "    \"file\" : \"a.kite\",", "    \"line\" : 1,", "    \"message\" : \"unknown name 'second'\"",
+    "  }", "]", "",
+  ].join("\n")
+  let missing = "    \"message\" : \"can't read \\\"\""
+  expect match check_unreadable("\"") { err(text) -> text, ok(text) -> text } ==
+    ["[", "  {", "    \"col\" : 1,", "    \"file\" : \"\\\"\",", "    \"line\" : 1,", missing, "  }", "]", ""].join("\n")
+  expect check_json_text([1, 8, 9, 10, 12, 13, 31, 34, 47, 92, 127, 195, 169].decode_utf8()).bytes() ==
+    "\"\\u0001\\b\\t\\n\\f\\r\\u001f\\\"/\\\\".bytes() + [127, 195, 169, 34]
+}
+
+test "checker: declarations" {
+  expect check_texts("type A { } type A { }\ntype HttpError { }") ==
+    ["1:12 type 'A' is declared twice", "2:1 type 'HttpError' is declared twice"]
+  expect check_texts("enum A { a, a } enum A { b }") ==
+    ["1:13 case 'a' is already declared in A; case names are global", "1:17 enum 'A' is declared twice"]
+  expect check_texts("enum A { ok }") == ["1:10 case 'ok' is already declared in Result; case names are global"]
+  expect check_texts("fn max() -> Int { 1 }\nfn none(ok: Int, a: Int, err: Int) -> Int { 1 }") == [
+    "1:1 'max' is already declared",
+    "2:1 'none' is already declared",
+    "2:1 'ok' is a case name; pick another name for this variable",
+    "2:1 'err' is a case name; pick another name for this variable",
+  ]
+}
+
+test "checker: names and scopes" {
+  expect check_body("first let first = first first") == ["1:17 unknown name 'first'", "1:35 unknown name 'first'"]
+  expect check_body("if true { let first = 1 } else { first } first") ==
+    ["1:50 unknown name 'first'", "1:58 unknown name 'first'"]
+  expect check_body("for first in [] { first } first") == ["1:43 unknown name 'first'"]
+  expect check_body("let g = first -> first g(first)") == ["1:42 unknown name 'first'"]
+  expect check_body("match 1 { first -> first } if let some(other) = other { other } else { other }") ==
+    ["1:65 unknown name 'other'", "1:88 unknown name 'other'"]
+  expect check_body("f(m(1)) range(1, 2) http") == []
+}
+
+test "checker: assignments" {
+  expect check_body("var a1 = 1 a1 = 2 a1[a1] = 3 let a1 = 4 a1 = 5") ==
+    ["1:57 'a1' is not a var; declare it with var to assign it"]
+  expect check_body("m = 1 max = 2 none = 3").count == 3
+  let captured = "can't assign to 'a1' inside a lambda; a lambda can read outer vars but not change them"
+  expect check_body("var a1 = 1 b -> { a1 = 2 c -> { a1 = 3 } var a1 = 4 a1 = 5 c -> { a1 = 6 } }") ==
+    ["1:35 " + captured, "1:49 " + captured, "1:83 " + captured]
+  expect check_body("var total = 1 let tota = 2 totl = 3") == ["1:44 unknown name 'totl'; did you mean 'total'?"]
+}
+
+test "checker: loops and functions" {
+  let jump = "break and continue only work inside a for or while loop"
+  expect check_body("break while true, max 1 { continue x -> { break } } continue") ==
+    ["1:17 " + jump, "1:59 " + jump, "1:69 " + jump]
+  expect check_texts("test \"\" { return 1 x -> { return x? } dict()? }") == [
+    "1:11 return only works inside a function",
+    "1:45 ? only works inside a function, where it can return early",
+  ]
+}
+
+test "checker: records" {
+  expect check_texts("type P { aa: Int, bb: Int, cc: Int }\ntest \"\" { P { ax: 1, bb: 2, zz: 3 } Q { } Z1Z { } }") == [
+    "2:11 P is missing field 'aa'",
+    "2:11 P is missing field 'cc'",
+    "2:11 P has no field 'ax'; did you mean 'aa'?",
+    "2:11 P has no field 'zz'; did you mean 'aa'?",
+    "2:37 unknown type 'Q'; did you mean 'P'?",
+    "2:43 unknown type 'Z1Z'",
+  ]
+}
+
+test "checker: patterns that have to match" {
+  expect check_body("let (a, (_, b)) = 1 a b let 1 = 1 var (some(c), d) = 1 c d") == [
+    "1:41 let needs a pattern that always matches; use match for the others",
+    "1:51 var needs a pattern that always matches; use match for the others",
+  ]
+  expect check_body("let none = 1 var ok = 1 for none in [] { } for 1 in [] { }") == [
+    "1:17 'none' is a case name; pick another name for this variable",
+    "1:30 'ok' is a case name; pick another name for this variable",
+    "1:41 for needs a pattern that always matches",
+    "1:60 for needs a pattern that always matches",
+  ]
+  expect check_body("if let a = 1 { a } if let some(a) = 1 { a }") ==
+    ["1:17 this pattern always matches, so write let instead of if let"]
+  expect check_body("if let some(a, sone(b)) = 1 { a b }") == [
+    "1:24 some carries 1 value(s) but the pattern has 2",
+    "1:32 unknown case 'sone'; did you mean 'none'?",
+  ]
+}
+
+test "checker: arms that never run" {
+  let message = "this arm matches everything, so the arms after it never run"
+  expect check_body("match 1 { _ -> 1, _ -> 2, none1 -> 3, (a, b) -> 4, c -> 5 }") ==
+    ["1:17 " + message, "1:17 " + message, "1:43 " + message + "; did you mean 'none'?", "1:55 " + message]
+}
+
+// The missing values of a match with these patterns.
+fn check_gaps(patterns: List<String>) -> String {
+  let enums = "enum E { e0, e1(Int), e2(E, Bool) } enum Nine { n1, n2, n3, n4, n5, n6, n7, n8, n9 }\n"
+  check_texts(enums + "test \"\" { match 1 { " + patterns.map(p -> p + " -> 1, ").join("") + "} }").join("\n")
+}
+
+test "checker: missing cases" {
+  let gaps = "2:11 match does not handle "
+  expect check_gaps([]) == gaps + "_"
+  expect check_gaps(["1", "\"a\""]) == gaps + "_"
+  expect check_gaps(["true"]) == gaps + "false"
+  expect check_gaps(["true", "a"]) == ""
+  expect check_gaps(["e0", "e1(1)", "e2(e0, _)", "e2(_, true)"]) == gaps + "e1(_), e2(e1(_), false), e2(e2(_, _), false)"
+  expect check_gaps(["e2(e2(a, b), c)", "e1(_)", "e0", "e2(e1(_), _)"]) == gaps + "e2(e0, _)"
+  expect check_gaps(["(some(true), ok(_))", "(none, _)", "(_, err(1))"]) ==
+    gaps + "(some(false), ok(_)), (some(false), err(_)), (some(true), err(_))"
+  expect check_gaps(["n9"]) == gaps + "n1, n2, n3, n4, n5, n6, n7, n8"
+  // A tuple of another size counts as one that matches anything.
+  expect check_gaps(["(1, b, 1)", "(1, b)"]) == ""
+  expect check_gaps(["(1, b, 1)"]) == gaps + "(_, _, _)"
+}
+
+test "checker: suggestions" {
+  expect check_suggestion("abc", ["abc", "xyz", "axy", "abd", "aac"]) == "; did you mean 'abd'?"
+  expect check_suggestion("abc", ["abcdef", "x", ""]) == ""
+  expect ["", "kitten", "ab", "abc", "flaw"].map(a -> check_distance(a, "ab")) == [2, 3, 0, 1, 3]
+  expect check_distance("sittin", "kitten") == 2
+  let wider = "fn f(zb: Int) -> Int { let zc = 1 za }\nfn zd() -> Int { za }"
+  expect check_texts(wider) == ["1:35 unknown name 'za'; did you mean 'zb'?", "2:18 unknown name 'za'; did you mean 'zd'?"]
+}

@@ -34,14 +34,50 @@ Tests live in the same file as the logic. The test host answers HTTP effects its
 Kite is an early spike. Expect the language to change without notice.
 
 - **The interpreter runs the whole language.** `kite check` and `kite test` cover everything in [REFERENCE.md](REFERENCE.md), including app cores with effects and rollback.
-- **The compiler covers a small part of it.** `kite emit-c` turns pure functions over Int, Bool, enums, flat records and one borrowed list into C, with typed Swift and TypeScript callers. The same C builds as a native object and as WebAssembly. It has no strings, multiplication, division or effects yet, so an `update` function can't be compiled.
-- **No app can host a core yet.** Effects, rollback and budgets exist only in the test host.
+- **Whole programs compile to C.** `kite emit-program` turns a file and its tests into C that prints the same report as `kite test`, app cores included. Compiled programs have no step or memory budget.
+- **The compiler to C is also written in Kite, and compiles itself.** [compiler/](compiler/) gives the same tokens, syntax tree, diagnostics and C as the Swift code. The C it prints for itself is committed, so a C compiler is enough to build a `kite` with `check`, `test`, `watch` and `emit-program`.
+- **`kite test` is also written in Kite.** It gives the same reports as the Swift one, with app cores, under the same budgets, and `--record` writes the same bytes. Only the typed compiler still needs the Swift build.
+- **The typed compiler covers a small part of it.** `kite emit-c` turns pure functions over Int, Bool, enums, flat records and one borrowed list into C, with typed Swift and TypeScript callers. The same C builds as a native object and as WebAssembly. It has no strings, multiplication, division or effects yet.
+- **No app can host a core yet.** Effects and rollback exist only in the test host, and budgets only in the interpreter.
 - **Type annotations are parsed and not checked.** A misspelled field fails when the test runs it.
-- **There are no prebuilt binaries.** `install.sh` builds the CLI from this repository.
+- **There are no prebuilt binaries.** `build.sh` and `install.sh` build the CLI from this repository.
 
 ## Build
 
-You need Swift 6.2 or later, on macOS 13 or later or on Linux.
+There are two builds of `kite`.
+
+| | From the seed | With Swift |
+|---|---|---|
+| Needs | GCC or Clang | Swift 6.2 or later |
+| `check`, `emit-program`, `dump-tokens`, `dump-ast` | yes | yes |
+| `test` with all its flags, `watch` | yes | yes |
+| `emit-c`, `emit-header`, `emit-swift`, `emit-ts` | no | yes |
+
+### From the seed, with a C compiler
+
+[seed/compiler.c](seed/compiler.c) is the compiler from [compiler/](compiler/), compiled to C by itself. `build.sh` compiles it with the [runtime](runtime/). It needs GCC or Clang, a shell, and a libc with pthreads, on 64-bit Linux or macOS.
+
+```sh
+./build.sh
+build/kite check examples/todos.kite
+build/kite test examples/todos.kite
+build/kite emit-program examples/todos.kite > /tmp/todos.c
+cc -std=gnu11 -O2 -pthread -I runtime /tmp/todos.c runtime/kite.c -o /tmp/todos
+/tmp/todos
+```
+
+The last command runs the tests of `todos.kite` as a compiled program and prints the same report as `build/kite test`. `build.sh` writes `build/kite` unless you name another file, so `./build.sh ~/.local/bin/kite` installs it. `CC` and `CFLAGS` choose the compiler and its flags. `CC` can have arguments, so the pinned Zig cross-compiles:
+
+```sh
+mise install
+CC="mise exec -- zig cc -target x86_64-linux-musl" ./build.sh /tmp/kite-linux
+```
+
+The code is C11 with GNU extensions, so it builds with `-std=gnu11` or `-std=c11`, but not with `-Wpedantic -Werror`. CI builds it with GCC 14 and Clang 19 on Debian, with the system compiler on macOS, and with `zig cc` for Linux and macOS on x86_64 and aarch64. [seed-check.sh](seed-check.sh) checks the result, also without Swift on the machine. The [design](docs/specs/2026-12-19-kite-seed-design.md) lists the extensions and what stops a WebAssembly build.
+
+### With Swift
+
+This build has every command. It needs macOS 13 or later or Linux.
 
 ```sh
 swift build -c release
@@ -56,12 +92,14 @@ To put `kite` on your PATH, run the install script. It builds the release CLI an
 PREFIX=/usr/local ./install.sh
 ```
 
-`./check.sh` runs everything CI runs. It also needs Clang, which comes with the Swift toolchain, and [mise](https://mise.jdx.dev). `mise install` fetches the versions of jq, Node and Zig pinned in [mise.toml](mise.toml), and the check scripts put them on their own PATH. Zig links the WebAssembly modules. The binding checks fetch TypeScript 6.0.3 with `npm exec` on the first run.
+`./check.sh` runs everything CI runs. It also needs Python 3, Clang, which comes with the Swift toolchain, and [mise](https://mise.jdx.dev). `mise install` fetches the versions of jq, Node and Zig pinned in [mise.toml](mise.toml), and the check scripts put them on their own PATH. Zig links the WebAssembly modules. The binding checks fetch TypeScript 6.0.3 with `npm exec` on the first run.
 
 ```sh
 mise install
 ./check.sh
 ```
+
+`./check.sh lexer parser checker` checks only those parts of the compiler in Kite, `./check.sh emitter` only the emitter, `./check.sh interpreter interpreter-files-{1,2,3,4}` only `kite test`, and `./check.sh host` its app cores, `--record` and `watch`. Add `-sanitized` to the name of a part to run it with the sanitizers. `./seed-check.sh` checks the build from the seed, and `./check.sh programs` everything else. CI runs them as separate jobs.
 
 `check.sh` tests each example on a temporary copy and fails if a run changed the copy. Only `kite test --record` writes to a source file. Update the counts in [check.sh](check.sh) when you add tests to an example.
 
@@ -85,7 +123,114 @@ python3 tools/algocheck.py "$(mktemp -d)/cases.kite" 50 42
 
 The [trials](trials/) directory keeps two exercises in which an agent that had never seen Kite was given the reference page and a problem list. It holds the pages as given, the agents' solutions and a log of every `kite` command they ran. In the December trial the agent's 39 algorithms and two app cores passed hidden tests. Each trial also turned up gaps in the language and in the reference page.
 
+`ALGO_RUNNER=compiled` runs the same cases through `kite emit-program` instead of the interpreter.
+
+## Compile a whole program
+
+`kite emit-program` prints one C file for a program and its tests. Compile it with the runtime in [runtime/](runtime/), which needs only GCC or Clang, libc and pthreads. Either build of the CLI can print it. With the Swift build, run
+
+```sh
+.build/release/kite emit-program examples/algorithms.kite > /tmp/algorithms.c
+clang -std=c11 -O2 -pthread -I runtime /tmp/algorithms.c runtime/kite.c -o /tmp/algorithms
+/tmp/algorithms
+```
+
+The program runs the tests and prints the report `kite test` would. It takes `--json`, `--quiet` and `--max-failures N`, and exits with status 1 if a test fails. A trap has the same message, line and column, and ends only its own test. A trap in `update` rolls that action back, and the test goes on.
+
+A compiled program differs from the interpreter in these ways:
+
+- It has no step budget and no memory budget. The caps on `while`, on recursion and on the size of a value still apply, and roll back an update that reaches one. An update that only the step budget would stop keeps running. In `examples/language.kite`, one test expects `ran out of steps`. Compiled, its loop runs to its cap of 1,000,000,000 and the test fails.
+- `count`, `chars()` and `slice` work on Unicode code points, and the interpreter works on grapheme clusters. They differ on combining sequences, such as an `e` followed by a combining accent, and on a carriage return followed by a newline. In a printed string, the interpreter also leaves out the backslash before a quote, a backslash, a newline or a tab that has a combining accent after it.
+- `lower()` and `is_alnum()` know only ASCII letters and digits.
+- Strings are equal when their bytes are equal. The interpreter also treats composed and decomposed forms of a character as equal. `app.expect_failure` looks for its text the same way.
+- A call that would overrun the 1 GB stack before it is 100,000 calls deep traps with `this call ran out of stack`. The interpreter crashes.
+- `r.with(x: 1, y: 2)` with two unknown fields reports the first. The interpreter reports either one.
+- What a test or an update holds when it traps, and lambdas that reach themselves through a variable, stay in memory until the program exits.
+
+[program-check.sh](program-check.sh) compares the two on the files in [fixtures/](fixtures/), on all five examples and on random programs. The designs explain how [the generated code](docs/specs/2026-12-19-program-backend-design.md) and [the test host](docs/specs/2026-12-19-program-host-design.md) work.
+
+To compare them on 80 other random functions and another random app core, build the CLI and run
+
+```sh
+python3 tools/randomcheck.py "$(mktemp -d)/random.kite" 80 2
+```
+
+### Call a compiled function from C
+
+A C program can call any top-level function that takes Strings and returns a String, or a `Result` of two Strings. Build the runtime with `-DKITE_NO_MAIN` to leave out the `main` that runs the tests. Save this as `/tmp/shout.kite`:
+
+```
+fn shout(text: String) -> String { text + "!" }
+```
+
+And this as `/tmp/main.c`:
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include "kite.h"
+
+extern KFn kv_shout;
+
+int main(void) {
+  KText argument = {"hello", 5}, result;
+  KStatus status = k_call_strings(&kv_shout, &argument, 1, &result);
+  fprintf(status == K_TRAPPED ? stderr : stdout, "%s\n", result.bytes);
+  free(result.bytes);
+  return status == K_RETURNED ? 0 : 1;
+}
+```
+
+```sh
+.build/release/kite emit-program /tmp/shout.kite > /tmp/shout.c
+clang -std=c11 -O2 -pthread -DKITE_NO_MAIN -I runtime /tmp/shout.c /tmp/main.c runtime/kite.c -o /tmp/shout
+/tmp/shout
+```
+
+It prints `hello!`. The status is `K_RETURNED` for a String or an `ok`, and `K_RETURNED_ERR` for an `err`. After a trap it is `K_TRAPPED`, and the result is the message with its place in the Kite source. Only one call can run at a time. `k_set_max_items(n)`, between calls, sets how many items one List, String, Dict or Set can hold. It starts at 1,000,000. [runtime/kite.h](runtime/kite.h) has the rest.
+
+## The compiler in Kite
+
+The compiler behind `kite emit-program` and the interpreter behind `kite test` are also written in Kite, so that Kite builds with only a C compiler. There are five parts: the lexer, the parser, the checker, the emitter and the interpreter. Each part has to print the same bytes as its Swift counterpart. They are pure functions from the source to tokens, to a syntax tree, to diagnostics, to C and to a test report, and [compiler/main.c](compiler/main.c) reads the file and prints the result. Kite has no imports, so the parts are joined into one file.
+
+```sh
+cat compiler/lexer.kite compiler/parser.kite compiler/checker.kite compiler/emitter.kite compiler/interpreter.kite > /tmp/compiler.kite
+.build/release/kite emit-program /tmp/compiler.kite > /tmp/compiler.c
+clang -std=c11 -O2 -pthread -DKITE_NO_MAIN -I runtime /tmp/compiler.c compiler/main.c runtime/kite.c -o /tmp/compiler
+/tmp/compiler dump-tokens examples/todos.kite
+/tmp/compiler dump-ast examples/todos.kite
+/tmp/compiler check examples/todos.kite
+/tmp/compiler check examples/todos.kite --json
+/tmp/compiler test examples/algorithms.kite
+/tmp/compiler emit-program examples/todos.kite > /tmp/todos.c
+```
+
+The compiler can also compile itself. This builds a second one from the C that the first one prints, and the second prints the same C again:
+
+```sh
+/tmp/compiler emit-program /tmp/compiler.kite > /tmp/second.c
+clang -std=c11 -O2 -pthread -DKITE_NO_MAIN -I runtime /tmp/second.c compiler/main.c runtime/kite.c -o /tmp/second
+/tmp/second emit-program /tmp/compiler.kite | cmp - /tmp/compiler.c
+```
+
+The C holds the path that the command was given, so use the same path each time. `seed/compiler.c` is this C for the path `compiler.kite`. After a change to `compiler/`, `./seed/update.sh` writes it again, starting from the old seed.
+
+`kite dump-tokens`, `kite dump-ast`, `kite check`, `kite test` and `kite emit-program` print the same from the Swift code, except for the time that `check` and `test` took and what [REFERENCE.md](REFERENCE.md) says about Strings. [bootstrap-check.sh](bootstrap-check.sh) compares the two on every `.kite` file in the repository, on files with errors, on random programs and edits, and on thousands of sets of patterns for `match`. It also checks that the compiler compiles itself to the same C. The driver exits with 0, with 1 for an error in the source, with 2 for wrong usage and with 3 when the Kite code traps. It traps when its source or its output is over 20,000,000 bytes, and on code nested deeper than 100,000 calls can follow, which is between 11,000 and 100,000 levels. The Swift code has neither limit. The designs of the [lexer](docs/specs/2026-12-19-kite-lexer-design.md), the [parser](docs/specs/2026-12-19-kite-parser-design.md), the [checker](docs/specs/2026-12-19-kite-checker-design.md), the [emitter](docs/specs/2026-12-19-kite-emitter-design.md) and the [interpreter](docs/specs/2026-12-19-kite-interpreter-design.md) have the formats, the syntax tree, every diagnostic and runtime error, the order of the C, the rules of the budgets and the conventions of the code.
+
+To compare them on 10,000 other random inputs, build both and run
+
+```sh
+python3 tools/lexcheck.py /tmp/compiler random 10000 2
+python3 tools/parsecheck.py /tmp/compiler random 10000 3
+python3 tools/diagcheck.py /tmp/compiler random 10000 4
+python3 tools/diagcheck.py /tmp/compiler matches 10000 5
+python3 tools/emitcheck.py /tmp/compiler trees 10000 6
+python3 tools/emitcheck.py /tmp/compiler edits 10000 7
+```
+
 ## Compile a rule and generate bindings
+
+`emit-c`, `emit-header`, `emit-swift` and `emit-ts` are a separate, typed compiler for small pure functions that an app calls directly.
 
 [examples/rules.kite](examples/rules.kite) decides a shop's checkout button. `summary` folds the cart lines into a count, a backorder count and a blocked flag. `checkout_button` takes the buyer, with a card that may be absent, and returns a label and a disabled flag. A Swift caller passes `KiteBuyer(signedIn: true, card: nil)`, and a TypeScript caller passes `{ signedIn: true, card: null }`. [rules-check.sh](rules-check.sh) compiles the file and calls it both ways.
 

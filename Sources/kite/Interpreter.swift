@@ -101,8 +101,10 @@ final class Interpreter {
   /// Apps started by the running test. The runner fails the test if any still has pending
   /// effects or unchecked failures.
   var apps: [App] = []
-  /// Snapshot rewrites: new snapshots always, mismatched ones only when `recordSnapshots` is set.
+  /// Snapshot rewrites, when `recordSnapshots` is set. No two have bytes in common.
   var edits: [Edit] = []
+  /// What the file will say for each `expect` that has run, by its `insertAt`, when `recordSnapshots` is set.
+  private var settled: [Int: String] = [:]
   var recordSnapshots = false
   let limits: Limits
 
@@ -113,7 +115,7 @@ final class Interpreter {
     "at", "set", "slice", "reverse", "fold", "sort", "sort_by", "contains", "join",
     "chars", "lower", "is_alnum", "to_int", "to_string", "get", "has", "remove", "keys", "values",
     "enumerated", "entries", "or", "or_err", "first", "last", "drop_last", "any", "all", "sum",
-    "add", "items",
+    "add", "items", "bytes", "decode_utf8",
   ]
   /// Methods that never call user code, so `x = x.method(...)` can update `x` in place.
   private static let inPlaceMethods: Set<String> = ["append", "set", "drop_last", "remove", "add"]
@@ -130,6 +132,11 @@ final class Interpreter {
     /// Heap in use at this budget's first memory sample. Sampling costs about 50 µs, so a
     /// budget doesn't take one until it has run 4096 steps or is about to build a big value.
     var heapBase: Int?
+    /// The first step past the budget. With the largest --max-steps that's past the last Int, so it stops there.
+    var deadline: Int {
+      let (end, overflow) = (stepStart + 1).addingReportingOverflow(stepLimit)
+      return overflow ? Int.max : end
+    }
   }
   /// Rough bytes per item, for charging a big value before it's built.
   private static let bytesPerItem = 48
@@ -178,9 +185,12 @@ final class Interpreter {
       }))
     defineEmpty("dict", .dict(Dict()), hint: "add entries with .set(key, value)")
     defineEmpty("set", .set(Dict()), hint: "add items with .add(item)")
-    defineIntBuiltin("min", arity: 2) { Swift.min($0[0], $0[1]) }
-    defineIntBuiltin("max", arity: 2) { Swift.max($0[0], $0[1]) }
-    defineIntBuiltin("abs", arity: 1) { Swift.abs($0[0]) }
+    defineIntBuiltin("min", arity: 2) { ints, _ in Swift.min(ints[0], ints[1]) }
+    defineIntBuiltin("max", arity: 2) { ints, _ in Swift.max(ints[0], ints[1]) }
+    defineIntBuiltin("abs", arity: 1) { ints, loc in
+      guard ints[0] != Int.min else { throw KiteError(message: "integer overflow in abs", loc: loc) }
+      return Swift.abs(ints[0])
+    }
   }
 
   private func defineEmpty(_ name: String, _ empty: Value, hint: String) {
@@ -194,7 +204,7 @@ final class Interpreter {
       }))
   }
 
-  private func defineIntBuiltin(_ name: String, arity: Int, _ body: @escaping ([Int]) -> Int) {
+  private func defineIntBuiltin(_ name: String, arity: Int, _ body: @escaping ([Int], Loc) throws -> Int) {
     globals.define(
       name,
       .builtin(name, { args, named, loc in
@@ -205,7 +215,7 @@ final class Interpreter {
         guard ints.count == arity, args.count == arity, named.isEmpty else {
           throw KiteError(message: "\(name) takes \(arity) Int(s)", loc: loc)
         }
-        return .int(body(ints))
+        return .int(try body(ints, loc))
       }))
   }
 
@@ -216,10 +226,10 @@ final class Interpreter {
       what: what, flag: isUpdate ? "--max-update-steps" : "--max-steps",
       stepLimit: isUpdate ? limits.updateSteps : limits.steps, stepStart: steps, heapBase: nil)
     budgets.append(budget)
-    stepDeadline = Swift.min(stepDeadline, budget.stepStart + budget.stepLimit + 1)
+    stepDeadline = Swift.min(stepDeadline, budget.deadline)
     defer {
       budgets.removeLast()
-      stepDeadline = budgets.map { $0.stepStart + $0.stepLimit + 1 }.min() ?? Int.max
+      stepDeadline = budgets.map(\.deadline).min() ?? Int.max
     }
     return try body()
   }
@@ -483,24 +493,34 @@ final class Interpreter {
   private func check(_ x: Expect, _ env: Env) throws {
     if x.asserts { return try assert(x, env) }
     let actual = try eval(x.actual, env)
-    let column = x.indent.count + "expect ".count + x.source.count + " == ".count
-    let snapshot = " == " + pretty(actual, indent: x.indent, column: column)
-    guard let expectedExpr = x.expected else {
-      guard recordSnapshots else {
+    let expected = try x.expected.map { try eval($0, env) }
+    let matches = expected.map { equal(actual, $0) } ?? false
+    if recordSnapshots {
+      let column = x.indent.count + "expect ".count + x.source.count + " == ".count
+      let text = pretty(actual, indent: x.indent, column: column)
+      // The file holds one value for each `expect`, however often it runs. Its first run settles it.
+      if let first = settled[x.insertAt] {
+        if first == text { return }
         throw KiteError(
-          message: "expect \(x.source) has nothing to compare with. Its value is\n  "
-            + pretty(actual, indent: "  ", column: 2)
-            + "\nadd == and the value you expect, or run kite test --record to write this one into the file",
-          loc: x.loc)
+          message: "expect \(x.source) gives different values, and --record can write only one"
+            + "\n  first: \(first)\n  now:   \(text)", loc: x.loc)
       }
-      edits.append(Edit(range: x.insertAt..<x.insertAt, text: snapshot))
-      return
+      let range = x.replace ?? x.insertAt..<x.insertAt
+      // An `expect` inside the right side of another one has bytes in common with it. The first edit stays, and
+      // the other `expect` fails as it would without --record.
+      if matches || !edits.contains(where: { $0.range.lowerBound < range.upperBound && range.lowerBound < $0.range.upperBound }) {
+        settled[x.insertAt] = text
+        if !matches { edits.append(Edit(range: range, text: " == " + text)) }
+        return
+      }
     }
-    let expected = try eval(expectedExpr, env)
-    if equal(actual, expected) { return }
-    if recordSnapshots, let range = x.replace {
-      edits.append(Edit(range: range, text: snapshot))
-      return
+    if matches { return }
+    guard let expected else {
+      throw KiteError(
+        message: "expect \(x.source) has nothing to compare with. Its value is\n  "
+          + pretty(actual, indent: "  ", column: 2)
+          + "\nadd == and the value you expect, or run kite test --record to write this one into the file",
+        loc: x.loc)
     }
     throw KiteError(
       message: "expect \(x.source) failed\n" + diff(expected: expected, actual: actual), loc: x.loc)
@@ -962,6 +982,21 @@ final class Interpreter {
       try checkSize(strings.reduce(0) { $0 + $1.utf8.count } + separator.utf8.count * strings.count, "this String", loc)
       return .string(strings.joined(separator: separator))
 
+    case (.list(let items), "decode_utf8"):
+      try none()
+      try allocated(items.count, loc)
+      let bytes = try items.map { item -> UInt8 in
+        guard case .int(let n) = item, let byte = UInt8(exactly: n) else {
+          throw KiteError(
+            message: "decode_utf8 needs a list of bytes, Ints from 0 to 255, found \(render(item))", loc: loc)
+        }
+        return byte
+      }
+      // Each invalid part becomes U+FFFD. `decode_utf8` in runtime/kite.c does the same.
+      let text = String(decoding: bytes, as: UTF8.self)
+      try checkSize(text.utf8.count, "this String", loc)
+      return .string(text)
+
     case (.variant(let tag, let payload), "or"):
       let fallback = try one()
       switch (tag, payload.count) {
@@ -981,6 +1016,11 @@ final class Interpreter {
       try none()
       try allocated(s.utf8.count, loc)
       return .list(s.map { .string(String($0)) })
+    case (.string(let s), "bytes"):
+      try none()
+      try checkSize(s.utf8.count, "this list", loc)
+      try allocated(s.utf8.count, loc)
+      return .list(s.utf8.map { .int(Int($0)) })
     case (.string(let s), "slice"):
       let chars = Array(s)
       return .string(String(chars[try bounds(chars.count)]))

@@ -5,6 +5,8 @@ let usage = """
          kite test <file.kite> [--json] [--quiet] [--record] [--max-failures N]
                    [--max-steps N] [--max-update-steps N] [--max-memory MB] [--max-items N]
          kite emit-c|emit-header|emit-swift|emit-ts <file.kite>
+         kite emit-program <file.kite>
+         kite dump-tokens|dump-ast <file.kite>
          kite watch <file.kite>
   """
 
@@ -196,18 +198,21 @@ func printJSON(_ report: TestReport, path: String, elapsed: Duration) {
   print(String(decoding: try! encoder.encode(summary), as: UTF8.self))
 }
 
+/// Runs the tests again whenever the file's modification time changes. It never writes to the file.
 func watch(_ path: String) -> Never {
   func modified() -> Date? {
-    (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
+    let file = URL(fileURLWithPath: path).resolvingSymlinksInPath().path
+    return (try? FileManager.default.attributesOfItem(atPath: file))?[.modificationDate] as? Date
   }
   var seen: Date?
   while true {
-    if modified() != seen {
+    // The time from before the run, so that a change during the run gets one of its own.
+    let now = modified()
+    if now != seen {
+      seen = now
       print("--- \(path)")
       _ = test(path, Options())
       fflush(stdout)
-      // Writing new snapshots touches the file; don't rerun for our own write.
-      seen = modified()
     }
     usleep(100_000)
   }
@@ -242,6 +247,14 @@ guard arguments.count >= 2, let options = parseOptions(arguments.dropFirst(2)) e
   exit(2)
 }
 let path = arguments[1]
+let printers = ["emit-program": compileProgram, "dump-tokens": dumpTokens, "dump-ast": dumpAst]
+if let printer = printers[arguments[0]] {
+  guard arguments.count == 2 else {
+    FileHandle.standardError.write(Data((usage + "\n").utf8))
+    exit(2)
+  }
+  runOnLargeStack { printer(path) }
+}
 switch arguments[0] {
 case "check": runOnLargeStack { check(path, json: options.json) }
 case "test": runOnLargeStack { test(path, options) }

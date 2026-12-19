@@ -72,6 +72,13 @@ final class Parser {
     return advance().text
   }
 
+  private func integer(_ token: Token) throws -> Int {
+    guard let n = Int(token.text) else {
+      throw KiteError(message: "integer literal \(token.text) is too large", loc: token.loc)
+    }
+    return n
+  }
+
   // MARK: Declarations
 
   func parseProgram() throws -> Program {
@@ -275,15 +282,15 @@ final class Parser {
     var actualEnd = wholeEnd
     var replace: Range<Int>?
     switch whole {
-    case .binary("==", let lhs, let rhs, _):
-      // `==` binds loosest of what is left, so the split is the last one outside any bracket.
+    case .binary("==", let lhs, let rhs, let loc):
+      // The split is this comparison's own `==`. The right side can hold others.
       var depth = 0
       var split: Int?
       for k in first..<pos where tokens[k].kind == .symbol {
         switch tokens[k].text {
         case "(", "[", "{": depth += 1
         case ")", "]", "}": depth -= 1
-        case "==" where depth == 0: split = k
+        case "==" where depth == 0 && tokens[k].loc.line == loc.line && tokens[k].loc.col == loc.col: split = k
         default: break
         }
       }
@@ -406,10 +413,7 @@ final class Parser {
     switch token.kind {
     case .int:
       advance()
-      guard let n = Int(token.text) else {
-        throw KiteError(message: "integer literal \(token.text) is too large", loc: token.loc)
-      }
-      return .int(n)
+      return .int(try integer(token))
     case .string:
       advance()
       return .string(token.text)
@@ -528,7 +532,7 @@ final class Parser {
     switch token.kind {
     case .int:
       advance()
-      return .int(Int(token.text) ?? 0)
+      return .int(try integer(token))
     case .string:
       advance()
       return .string(token.text)
@@ -543,7 +547,7 @@ final class Parser {
       return .wildcard
     case .symbol where token.text == "-" && peek(1).kind == .int:
       advance()
-      return .int(-(Int(advance().text) ?? 0))
+      return .int(-(try integer(advance())))
     case .symbol where token.text == "(":
       advance()
       var items: [Pattern] = []

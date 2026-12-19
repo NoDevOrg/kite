@@ -1,0 +1,181 @@
+// Every test in this file passes, with the interpreter and as a compiled program. Each makes
+// an update fail. A compiled update leaves what it held in memory, so this file runs without
+// leak detection.
+
+type State { items: List<Int>, names: Dict<String, Int> }
+
+enum Action {
+  add(Int)
+  fail_after_changes(Int)
+  index(Int)
+  spin(Int)
+  fill(Int)
+  check(Int)
+  ask
+  ask_then_fail
+  answered(List<Int>)
+  deep(Int)
+  unwrap(Int)
+  through_list(List<Int>)
+  nested(State, Action)
+  nested_then_fail(State, Action)
+  start_then_fail(Int)
+  use(State)
+}
+
+fn initial() -> State { State { items: [1, 2], names: dict().set("a", 1) } }
+
+fn descend(n: Int) -> Int { if n == 0 { 1 / 0 } else { 1 + descend(n - 1) } }
+
+fn update(s: State, action: Action) -> Next<State, Action> {
+  match action {
+    add(n) -> s.with(items: s.items.append(n))
+    fail_after_changes(n) -> {
+      var items = s.items
+      var names = s.names
+      for i in range(0, 5) {
+        items = items.append(i)
+        items[0] = 100
+        names = names.set("a", i).remove("b")
+      }
+      let label = "held " + n.to_string()
+      s.with(items: items, names: names).then(http.post(label, [items][n]))
+    }
+    index(i) -> s.with(items: [s.items[i]])
+    spin(cap) -> {
+      while true, max cap {}
+      s
+    }
+    fill(n) -> s.with(items: range(0, n))
+    check(n) -> {
+      expect [n, 2] == [1, 2]
+      s
+    }
+    ask -> s.then(http.get("/items", on: answered), http.post("/log", "asked"))
+    ask_then_fail -> s.then(http.get("/items", on: answered), s.items[9])
+    answered(items) -> s.with(items: [items[0]] + s.items)
+    deep(n) -> s.with(items: [descend(n)])
+    unwrap(n) -> s.with(items: n?)
+    through_list(xs) -> s.with(items: xs.map(x -> [x].sort_by(y -> 10 / y)[0]))
+    nested(app, inner) -> {
+      app.send(inner)
+      s.with(items: s.items.append(0))
+    }
+    nested_then_fail(app, inner) -> {
+      app.send(inner)
+      s.items[50]
+    }
+    start_then_fail(n) -> {
+      let app = start([n])
+      let others = [start(app), app]
+      others[n]
+    }
+    use(app) -> {
+      app.expect_effect(http.get("/items"))
+      app.respond([4])
+      app.expect_failure("index 9")
+      1 / 0
+    }
+  }
+}
+
+test "state and effects are kept, and later updates work" {
+  let app = start(initial())
+  app.send(ask)
+  app.send(fail_after_changes(1))
+  app.send(ask_then_fail)
+  app.send(add(3))
+  expect app.state == State { items: [1, 2, 3], names: dict().set("a", 1) }
+  app.expect_failure("index 1 is out of range for a list of 1 item(s)")
+  app.expect_failure("index 9 is out of range")
+  app.expect_effect(http.get("/items"))
+  app.expect_effect(http.post("/log", "asked"))
+  app.respond([7])
+  expect app.state.items == [7, 1, 2, 3]
+}
+
+test "every kind of trap rolls back" {
+  let app = start(initial())
+  app.send(index(5))
+  app.send(spin(3))
+  app.send(fill(1000001))
+  app.send(check(5))
+  app.send(deep(100))
+  app.send(unwrap(1))
+  app.send(through_list([5, 0]))
+  app.send(5)
+  app.expect_failure("index 5 is out of range")
+  app.expect_failure("hit its cap of 3 iterations")
+  app.expect_failure("range(0, 1000001) would hold 1000001 items")
+  app.expect_failure("expect [n, 2] failed")
+  app.expect_failure("update(deep(100)) failed and was rolled back: division by zero")
+  app.expect_failure("? needs a Result or an Option, got 1")
+  app.expect_failure("update(through_list([5, 0])) failed and was rolled back: division by zero")
+  app.expect_failure("no arm matched 5")
+  expect app.state == initial()
+}
+
+test "an answer whose update fails is used up" {
+  let app = start(initial())
+  app.send(ask)
+  app.send(ask)
+  app.expect_effect(http.get("/items"))
+  app.expect_effect(http.post("/log", "asked"))
+  app.expect_effect(http.get("/items"))
+  app.respond([])
+  app.expect_failure("update(answered([])) failed and was rolled back: index 0")
+  app.respond([8])
+  expect app.state.items == [8, 1, 2]
+  app.expect_effect(http.post("/log", "asked"))
+}
+
+test "an update can send to another app" {
+  let app = start(initial())
+  let other = start(initial())
+  app.send(nested(other, add(5)))
+  expect other.state.items == [1, 2, 5]
+  expect app.state.items == [1, 2, 0]
+  app.send(nested(other, index(8)))
+  other.expect_failure("index 8")
+  expect app.state.items == [1, 2, 0, 0]
+  // The inner update worked and stays. Only the outer one is dropped.
+  app.send(nested_then_fail(other, add(6)))
+  app.expect_failure("index 50")
+  expect other.state.items == [1, 2, 5, 6]
+  app.send(nested_then_fail(other, index(8)))
+  other.expect_failure("index 8")
+  app.expect_failure("index 50")
+  expect app.state.items == [1, 2, 0, 0]
+}
+
+test "what an update sent to its own app stays when it fails" {
+  let app = start(initial())
+  app.send(nested_then_fail(app, add(3)))
+  app.expect_failure("index 50")
+  expect app.state.items == [1, 2, 3]
+  app.send(nested(app, add(4)))
+  expect app.state.items == [1, 2, 3, 0]
+  app.send(nested_then_fail(app, ask))
+  app.expect_failure("index 50")
+  app.expect_effect(http.get("/items"))
+  app.expect_effect(http.post("/log", "asked"))
+  app.respond([9])
+  expect app.state.items == [9, 1, 2, 3, 0]
+}
+
+test "checks made by a failed update stay made" {
+  let app = start(initial())
+  app.send(ask)
+  app.send(index(9))
+  app.send(use(app))
+  app.expect_failure("update(use(<app>)) failed and was rolled back: division by zero")
+  expect app.state.items == [4, 1, 2]
+  app.expect_effect(http.post("/log", "asked"))
+}
+
+test "an app that a failed update started is checked too" {
+  let app = start(initial())
+  app.send(start_then_fail(2))
+  app.expect_failure("index 2 is out of range")
+  expect app.state == initial()
+}

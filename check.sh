@@ -1,10 +1,19 @@
 #!/usr/bin/env bash
+# Builds kite and runs every check. CI runs it in parts, as separate jobs.
+#
+# usage: ./check.sh [programs | <part of bootstrap-check.sh>...]
+#
+# `./check.sh lexer checker` compares those two parts of the compiler that is written in Kite with the Swift
+# ones, as ./bootstrap-check.sh does. `./seed-check.sh` checks the kite that a C compiler builds from the
+# seed, and `./check.sh programs` everything else.
 set -euo pipefail
 cd "$(dirname "$0")"
 # Put the tools pinned in mise.toml on PATH. The script changes directory later.
 eval "$(mise env -s bash)"
 
 swift build -c release
+part="${1:-all}"
+if [ "$#" -gt 0 ] && [ "$*" != programs ]; then exec ./bootstrap-check.sh "$@"; fi
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 
@@ -33,3 +42,19 @@ check todos 3
 ./arithmetic-check.sh
 ./fold-check.sh
 ./rules-check.sh
+./cross-check.sh
+if [ "$part" = programs ]; then
+  ./program-check.sh
+  exit
+fi
+./seed-check.sh
+# The two long ones run side by side, because neither keeps every core busy. Each has its own scratch
+# folder, and both finish even if one fails.
+./program-check.sh &
+program=$!
+./bootstrap-check.sh &
+bootstrap=$!
+status=0
+wait "$program" || { echo "check: program-check.sh failed" >&2; status=1; }
+wait "$bootstrap" || { echo "check: bootstrap-check.sh failed" >&2; status=1; }
+exit "$status"

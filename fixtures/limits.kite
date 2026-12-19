@@ -1,0 +1,27 @@
+// Every test in this file fails at a limit. They are apart from failures.kite for two reasons.
+// The interpreter needs more than its default memory to fill a dict, so program-check.sh raises
+// its budgets for this file. And the address sanitizer can't follow a trap out of 100,000 calls.
+
+fn forever(n: Int) -> Int { forever(n + 1) }
+
+test "recursion that never ends" { expect forever(0) == 0 }
+test "recursion after a trap starts from zero" { expect forever(0) == 0 }
+test "recursion through map" {
+  var f = x -> x
+  f = x -> [x].map(y -> f(y))
+  f(1)
+}
+
+test "a dict past the limit" {
+  var d = dict()
+  for i in range(0, 1000000) { d = d.set(i, true) }
+  d = d.set(5, false)
+  d = d.set(1000000, true)
+}
+
+test "a set past the limit" {
+  var s = set()
+  for i in range(0, 1000000) { s = s.add(i) }
+  s = s.add(5)
+  s.add(1000000)
+}

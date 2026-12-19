@@ -143,6 +143,8 @@ test "if let, sets and list helpers" {
   expect [].last() == none
   expect [1, 2, 3].drop_last() == [1, 2]
   expect [1, 2, 3].sum() == 6
+  expect "né".bytes() == [110, 195, 169]
+  expect [110, 195, 169].decode_utf8() == "né"
   expect ([1, 2].any(x -> x > 1) && [1, 2].all(x -> x > 0)) == true
 }
 

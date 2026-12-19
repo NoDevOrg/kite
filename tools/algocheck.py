@@ -5,6 +5,9 @@ writes the kite solutions plus one kite test per random case into a scratch file
 `kite test --quiet` on it, and reports failures per problem.
 
 usage: python3 tools/algocheck.py <out.kite> [cases-per-problem] [seed]
+
+Set ALGO_RUNNER=compiled to compile the file with `kite emit-program` and run that instead. KITE names
+another kite than the Swift-built one, CC another C compiler than clang, and CFLAGS more flags for it.
 """
 
 import itertools
@@ -13,6 +16,7 @@ import os
 import math
 import random
 import re
+import shlex
 import subprocess
 import sys
 from collections import Counter, deque
@@ -473,6 +477,22 @@ PROBLEMS = {
 }
 
 
+def command(path):
+    """The command that runs the tests in `path`, compiling them first if ALGO_RUNNER asks for it."""
+    runner = os.environ.get("ALGO_RUNNER", "interpreter")
+    cli = os.environ.get("KITE", f"{ROOT}/.build/release/kite")
+    if runner == "interpreter":
+        return [cli, "test", path, "--json"]
+    if runner != "compiled":
+        sys.exit(f"ALGO_RUNNER is interpreter or compiled, not {runner}")
+    binary = os.path.splitext(os.path.abspath(path))[0]
+    with open(f"{binary}.c", "w") as source:
+        subprocess.run([cli, "emit-program", path], stdout=source, check=True)
+    flags = ["-std=c11", "-O1", "-Wall", "-Wextra", "-Werror", "-pthread", "-I", f"{ROOT}/runtime", *shlex.split(os.environ.get("CFLAGS", ""))]
+    subprocess.run([*shlex.split(os.environ.get("CC", "clang")), *flags, f"{binary}.c", f"{ROOT}/runtime/kite.c", "-o", binary], check=True)
+    return [binary, "--json"]
+
+
 def main():
     out = sys.argv[1]
     per_problem = int(sys.argv[2]) if len(sys.argv) > 2 else 40
@@ -489,13 +509,16 @@ def main():
     open(out, "w").write("\n".join(lines))
 
     # --json lists every failure; the text output caps them, so counting FAIL lines would undercount.
-    run = subprocess.run([f"{ROOT}/.build/release/kite", "test", out, "--json"], capture_output=True, text=True)
+    run = subprocess.run(command(out), capture_output=True, text=True)
     try:
         report = json.loads(run.stdout)
     except json.JSONDecodeError:
         print(f"no JSON report; kite exited {run.returncode}\n{run.stdout[:2000]}{run.stderr}")
         sys.exit(2)
     passed, failed = report["passed"], report["failed"]
+    if run.returncode != (1 if failed else 0):
+        print(f"{passed} passed, {failed} failed, but the program exited {run.returncode}\n{run.stderr}")
+        sys.exit(2)
     print(f"{passed} passed, {failed} failed in {report['milliseconds']:.2f} ms")
     for f in report["failures"][:5]:
         print(f"FAIL  {f['test']}  ({f['line']}:{f['col']})\n      " + f["message"].replace("\n", "\n      "))

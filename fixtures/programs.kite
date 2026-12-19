@@ -1,0 +1,587 @@
+// Every test in this file passes, with the interpreter and as a compiled program. The tests
+// cover evaluation order, scoping and control flow that examples/algorithms.kite doesn't reach.
+
+fn fib(n: Int) -> Int { if n < 2 { n } else { fib(n - 1) + fib(n - 2) } }
+
+fn even(n: Int) -> Bool { if n == 0 { true } else { odd(n - 1) } }
+fn odd(n: Int) -> Bool { if n == 0 { false } else { even(n - 1) } }
+
+fn early(n: Int) -> Int {
+  var total = 0
+  while true, max 100 {
+    total = total + (if total > n { return total } else { 7 })
+  }
+  -1
+}
+
+fn skip(n: Int) -> Int {
+  var i = 0
+  var total = 0
+  while i < n, max n {
+    i = i + 1
+    if i % 2 == 0 { continue }
+    if i > 7 { break }
+    total = total + i
+  }
+  total
+}
+
+// The break sits in the inner loop's condition, so it leaves the outer loop.
+fn break_in_condition() -> Int {
+  var rounds = 0
+  while true, max 5 {
+    rounds = rounds + 1
+    while if rounds == 3 { break } else { false }, max 1 {}
+  }
+  rounds
+}
+
+fn half_done(s: String) -> String {
+  let x = "left " + "over " + (if s == "" { return "early" } else { s })
+  x
+}
+
+fn shadow(n: Int) -> Int {
+  let n = n + 1
+  let n = n * 2
+  if n > 4 {
+    let n = 100
+    n
+  } else { n }
+}
+
+fn twice(a: Int, a: Int) -> Int { a }
+fn nothing() -> Int { let x = 1 }
+fn apply(f: Int, n: Int) -> Int { f(n) }
+
+test "recursion" {
+  expect fib(15) == 610
+  expect even(5000) == true
+  expect odd(5000) == false
+}
+
+test "leaving early" {
+  expect early(30) == 35
+  expect skip(20) == 16
+  expect break_in_condition() == 3
+  expect half_done("") == "early"
+  expect half_done("x") == "left over x"
+}
+
+test "scopes" {
+  expect shadow(1) == 4
+  expect shadow(3) == 100
+  expect twice(1, 2) == 2
+  var x = 1
+  if true { x = x + 1 }
+  if true { let x = 50 }
+  expect x == 2
+  var y = x
+  let y = y + 1
+  expect y == 3
+}
+
+test "unit" {
+  expect nothing() == {}
+  expect (if false { 1 }) == { let z = 1 }
+  expect { 3 } == 3
+}
+
+test "short circuits" {
+  expect (false && 1 / 0 == 1) == false
+  expect (true || 1 / 0 == 1) == true
+  expect (true && false || true) == true
+}
+
+test "Ints" {
+  expect 7 / 2 == 3
+  expect -7 / 2 == -3
+  expect -7 % 3 == -1
+  expect 9223372036854775807 - 1 == 9223372036854775806
+  expect -9223372036854775807 - 1 < 0
+  expect min(3, -4) == -4
+  expect max(3, -4) == 3
+  expect abs(-4) == 4
+  expect abs(-9223372036854775807) == 9223372036854775807
+  expect apply(abs, -9) == 9
+  expect apply(fib, 10) == 55
+}
+
+test "Strings" {
+  expect "a" + "b" == "ab"
+  expect "abc" < "abd"
+  expect "ab" < "abc"
+  expect "b" >= "abc"
+  expect "héllo".count == 5
+  expect "".count == 0
+  expect "a ?? b ??/ c" != "a"
+}
+
+test "values of different kinds are never equal" {
+  expect 1 != "1"
+  expect true != 1
+  expect fib != fib
+  expect {} == {}
+}
+
+// MARK: Lists, tuples and lambdas
+
+fn later(n: Int) -> Int { 1 }
+
+fn param_shadowed_later(n: Int) -> Int {
+  let f = x -> n + x
+  let before = f(0)
+  let n = 5
+  before * 100 + f(1)
+}
+
+fn make_counter(start: Int) -> Int {
+  var n = start
+  let read = _ -> n
+  n = n + 1
+  read
+}
+
+fn nest(a: Int) -> Int {
+  var b = 10
+  let f = x -> y -> z -> a + b + x + y + z
+  b = 20
+  f(1)
+}
+
+fn find(xs: List<Int>, wanted: Int) -> Int {
+  for (i, x) in xs.enumerated() {
+    if x == wanted { return i }
+  }
+  -1
+}
+
+fn break_in_items() -> Int {
+  var rounds = 0
+  for x in range(0, 9) {
+    rounds = rounds + 1
+    for y in if x == 2 { break } else { [] } {}
+  }
+  rounds
+}
+
+test "lists are values" {
+  let a = [1, 2, 3]
+  var b = a
+  b[0] = 9
+  b = b.append(4)
+  expect a == [1, 2, 3]
+  expect b == [9, 2, 3, 4]
+  let grid = [[1, 2], [3, 4]]
+  var g = grid
+  let row = g[1]
+  g[1][0] = 7
+  expect grid == [[1, 2], [3, 4]]
+  expect row == [3, 4]
+  expect g == [[1, 2], [7, 4]]
+  g[0] = g[1]
+  g[0][1] = 8
+  expect g == [[7, 8], [7, 4]]
+  var same = [0]
+  same = same.append(same)
+  expect same == [0, [0]]
+  same[0] = same
+  expect same == [[0, [0]], [0]]
+}
+
+test "for loops" {
+  var seen = []
+  for x in range(0, 10) {
+    if x == 2 { continue }
+    if x == 5 { break }
+    let x = x * 10
+    seen = seen.append(x)
+  }
+  expect seen == [0, 10, 30, 40]
+  for _ in [1, 2] { seen = seen.drop_last() }
+  expect seen == [0, 10]
+  var xs = [1, 2, 3]
+  for x in xs { xs = xs.append(x) }
+  expect xs == [1, 2, 3, 1, 2, 3]
+  expect find([4, 5, 6], 6) == 2
+  expect find([], 6) == -1
+  expect break_in_items() == 3
+}
+
+test "destructuring" {
+  let (a, (b, _)) = (1, (2, 3))
+  var (c, d) = (a, b)
+  (c, d).0
+  c = c + 10
+  d = d + c
+  expect (a, b, c, d) == (1, 2, 11, 13)
+  let (e, e) = (1, 2)
+  expect e == 2
+  expect ((1, 2), 3).0.1 == 2
+}
+
+test "lambdas read the current value of a var" {
+  var n = 1
+  let add = x -> x + n
+  expect add(1) == 2
+  n = 10
+  expect add(1) == 11
+  n = n + add(0)
+  expect add(0) == 20
+  var xs = [1]
+  let count = _ -> xs.count
+  xs = xs.append(2)
+  xs[0] = 5
+  expect count(0) == 2
+}
+
+test "lambdas see names their block declares later" {
+  let f = x -> later(x)
+  expect f(1) == 1
+  let later = x -> 2
+  expect f(1) == 2
+  expect param_shadowed_later(3) == 306
+  let g = _ -> f(0) + 1
+  let f = _ -> 40
+  expect g(0) == 41
+  if true {
+    let h = _ -> f(0)
+    let first = h(0)
+    let f = _ -> 50
+    expect (first, h(0)) == (40, 50)
+  }
+  let twice = y -> z -> later(y) + z
+  let later = x -> 7
+  expect twice(0)(1) == 8
+}
+
+test "each round of a loop has its own variables" {
+  var readers = []
+  for i in range(0, 3) {
+    var total = i
+    readers = readers.append(_ -> (i, total))
+    total = total * 10
+  }
+  expect readers.map(f -> f(0)) == [(0, 0), (1, 10), (2, 20)]
+  var i = 0
+  var more = []
+  while i < 3, max 3 {
+    let here = i
+    more = more.append(_ -> here * 100 + i)
+    i = i + 1
+  }
+  expect more.map(f -> f(0)) == [3, 103, 203]
+}
+
+test "lambdas outlive the block that made them" {
+  expect make_counter(4)(0) == 5
+  expect nest(100)(2)(3) == 126
+  expect [1, 2].map(x -> { if x == 1 { return 7 }
+    let y = x * 2
+    y
+  }) == [7, 4]
+  let outer = [1, 2].map(x -> [10, 20].map(y -> x * y))
+  expect outer == [[10, 20], [20, 40]]
+}
+
+test "functions and methods as values" {
+  expect [3, 1, 2].fold(0, max) == 3
+  expect [1, 2].map(fib) == [1, 1]
+  let push = [1, 2].append
+  expect push(3) == [1, 2, 3]
+  expect push(4) == [1, 2, 4]
+  expect [[1], [1, 2]].map(xs -> xs.count) == [1, 2]
+}
+
+test "list methods" {
+  let xs = [3, 1, 2]
+  expect xs.sort() == [1, 2, 3]
+  expect xs.reverse() == [2, 1, 3]
+  expect xs.slice(1, 99) == [1, 2]
+  expect xs.slice(-5, 1) == [3]
+  expect xs.slice(2, 1) == []
+  expect xs.slice(9, 10) == []
+  expect [].slice(0, 0) == []
+  expect xs.filter(x -> x > 1) == [3, 2]
+  expect xs.sum() == 6
+  expect xs.contains(2) && !xs.contains(5)
+  expect xs.any(x -> x == 1) && !xs.all(x -> x == 1)
+  expect [].any(x -> 1 / 0 == 1) == false
+  expect [].all(x -> 1 / 0 == 1) == true
+  expect ["a", "b", "c"].join(", ") == "a, b, c"
+  expect [].join(", ") == ""
+  expect [1].append(2).append(3).set(0, 9).drop_last() == [9, 2]
+  expect [].drop_last() == []
+  expect [1].append(2, why: 3) == [1, 2]
+  expect [1, 2] + [3] == [1, 2, 3]
+  expect "héy".chars() == ["h", "é", "y"]
+  expect range(3, 3) == []
+  expect range(-2, 2) == [-2, -1, 0, 1]
+}
+
+test "sorting" {
+  expect [(2, "b"), (1, "z"), (2, "a")].sort() == [(1, "z"), (2, "a"), (2, "b")]
+  expect [[1, 2], [1], []].sort() == [[], [1], [1, 2]]
+  expect [true, false].sort() == [false, true]
+  expect ["b", "B", "a", ""].sort() == ["", "B", "a", "b"]
+  let words = ["ccc", "a", "bb", "c", "aa", "b"]
+  expect words.sort_by(w -> w.count) == ["a", "c", "b", "bb", "aa", "ccc"]
+  let many = range(0, 1000).map(i -> i * 7919 % 1000)
+  expect many.sort() == range(0, 1000)
+  expect many.sort_by(n -> -n) == range(0, 1000).reverse()
+  expect range(0, 300).sort_by(n -> n % 3).slice(98, 103) == [294, 297, 1, 4, 7]
+  expect (range(50, 200) + range(0, 50) + range(200, 230)).sort() == range(0, 230)
+}
+
+test "a big list built in place" {
+  var xs = []
+  for i in range(0, 200000) { xs = xs.append(i) }
+  for i in range(0, 200000) { xs[i] = xs[i] + 1 }
+  expect xs.sum() == 20000100000
+}
+
+// MARK: Records, enums, match, dicts and sets
+
+type Pair { left: Int, right: Int }
+type Nested { name: String, pair: Pair, tags: List<String> }
+type Own { count: Int, f: Int }
+enum Expression { num(Int), plus(Expression, Expression), neg(Expression), zero }
+
+// `start` and `http` are only the test host when nothing here has that name.
+fn from(start: Int) -> Int {
+  let http = Own { count: start + 1, f: 0 }
+  http.count
+}
+
+// A builtin wins over a case with its name.
+enum Extreme { min }
+fn low() -> Int { min(1, 2) }
+fn low_value() -> Int { 2 }
+
+fn evaluate(e: Expression) -> Int {
+  match e {
+    num(n) -> n
+    plus(zero, b) -> evaluate(b)
+    plus(a, b) -> evaluate(a) + evaluate(b)
+    neg(neg(inner)) -> evaluate(inner)
+    neg(a) -> -evaluate(a)
+    zero -> 0
+  }
+}
+
+fn name_of(x: Int) -> String {
+  match x {
+    -1 -> "minus one"
+    0 -> "zero"
+    "a ?" -> "a string"
+    true -> "yes"
+    (1, _) -> "a pair"
+    some((a, "b")) -> "some b"
+    other -> "something else"
+  }
+}
+
+fn add_all(words: List<String>) -> Option<Int> {
+  var total = 0
+  for w in words { total = total + (100 + w.to_int()?) }
+  some(total)
+}
+
+fn checked(s: String) -> Result<Int, String> {
+  let n = [1, 2, s.to_int().or_err("bad: " + s)?]
+  if n[2] < 0 { return err("negative") }
+  ok(n.sum())
+}
+
+fn describe(o: Option<Int>) -> String {
+  if let some(n) = o { "got " + n.to_string() } else if let none = o { "nothing" } else { "other" }
+}
+
+test "records" {
+  let p = Pair { right: 2, left: 1 }
+  expect p == Pair { left: 1, right: 2 }
+  expect p.with(left: 5) == Pair { left: 5, right: 2 }
+  expect p.with(left: 5, right: 6, left: 7) == Pair { left: 7, right: 6 }
+  expect p.with() == p
+  expect p.left == 1
+  let n = Nested { name: "n", pair: p, tags: ["a"] }
+  expect n.with(pair: n.pair.with(left: 9)).pair.left == 9
+  expect n.pair.left == 1
+  // The first of two fields with one name counts, and the second never runs.
+  expect Pair { left: 1, left: 1 / 0, right: 2 } == p
+  let own = Own { count: 7, f: x -> x * 2 }
+  expect own.count == 7
+  expect own.f(4) == 8
+  expect from(4) == 5
+}
+
+test "match" {
+  expect evaluate(plus(plus(zero, num(2)), neg(neg(num(3))))) == 5
+  expect evaluate(neg(plus(num(1), zero))) == -1
+  expect [0, -1, "a ?", true, (1, 5), some((1, "b")), some((1, "c")), zero].map(name_of) == [
+    "zero", "minus one", "a string", "yes", "a pair", "some b", "something else", "something else",
+  ]
+  let pairs = [(1, 2), (3, 4)].map(p -> match p { (a, b) -> a * b })
+  expect pairs == [2, 12]
+  let readers = [some(1), none].map(o -> match o {
+    some(n) -> _ -> n
+    none -> _ -> 0
+  })
+  expect readers.map(f -> f(0)) == [1, 0]
+}
+
+test "? leaves an expression half done" {
+  expect add_all(["1", "2"]) == some(203)
+  expect add_all(["1", "x", "2"]) == none
+  expect checked("4") == ok(7)
+  expect checked("x") == err("bad: x")
+  expect checked("-4") == err("negative")
+  expect [some(1), none].map(o -> { some(o? + 1) }) == [some(2), none]
+}
+
+test "names" {
+  expect low() + low_value() == 3
+}
+
+test "if let" {
+  expect describe(some(3)) == "got 3"
+  expect describe(none) == "nothing"
+  expect describe(ok(3)) == "other"
+  expect (if let some(x) = none { x }) == {}
+}
+
+test "Option and Result" {
+  expect some(1).or(2) == 1
+  expect none.or(2) == 2
+  expect ok(1).or(2) == 1
+  expect err(1).or(2) == 2
+  expect some(1).or_err("e") == ok(1)
+  expect none.or_err("e") == err("e")
+  expect [1, 2].map(some) == [some(1), some(2)]
+  expect some != ok
+  expect some == some
+}
+
+test "dicts" {
+  let d = dict().set("b", 1).set("a", 2).set("b", 3)
+  expect d.entries() == [("b", 3), ("a", 2)]
+  expect d.keys() == ["b", "a"]
+  expect d.values() == [3, 2]
+  expect d.count == 2
+  expect d.get("a") == some(2)
+  expect d.get("c") == none
+  expect d.remove("b").set("b", 4).keys() == ["a", "b"]
+  expect d.remove("zzz") == d
+  expect d.count == 2
+  expect d == dict().set("a", 2).set("b", 3)
+  var e = d
+  e = e.set("c", 1)
+  e = e.remove("b")
+  expect (d.count, e.keys()) == (2, ["a", "c"])
+  expect dict().set(1, "i").set("1", "s").set([1], "l").set((1, 2), "t").get("1") == some("s")
+  expect dict().set(some(1), 1).get(some(1)) == some(1)
+}
+
+test "a key is the same when it prints the same" {
+  let ab = dict().set("a", 1).set("b", 2)
+  let ba = dict().set("b", 2).set("a", 1)
+  expect ab == ba
+  expect dict().set(ab, 1).has(ba) == false
+  expect set().add(ab).add(ba).count == 2
+  // Every function prints as <fn>, so they are all one key, and the last one set is kept.
+  let fns = dict().set(x -> x + 1, "first").set(x -> x + 2, "second")
+  expect fns.count == 1
+  expect fns.keys()[0](10) == 12
+  expect fns.values() == ["second"]
+}
+
+test "sets" {
+  let s = set().add(2).add(1).add(2)
+  expect s.items() == [2, 1]
+  expect s.has(1) && !s.has(3)
+  expect s.remove(2).items() == [1]
+  expect s == set().add(1).add(2)
+  expect s.count == 2
+}
+
+// Mixes the bytes of each decoded list into one number, with 255 in front of each.
+fn decoded_checksum(lists: List<List<Int>>) -> Int {
+  lists.fold(0, (sum, xs) -> ([255] + xs.decode_utf8().bytes()).fold(sum, (n, b) -> (n * 31 + b) % 1000003))
+}
+
+test "bytes" {
+  expect "".bytes() == []
+  expect "aé€😀\n".bytes() == [97, 195, 169, 226, 130, 172, 240, 159, 152, 128, 10]
+  expect "héllo".bytes().slice(0, 3).decode_utf8() == "hé"
+  expect "e\n".bytes().count == 2
+}
+
+test "decode_utf8" {
+  expect [].decode_utf8() == ""
+  expect [97, 195, 169, 226, 130, 172, 240, 159, 152, 128, 10].decode_utf8() == "aé€😀\n"
+  expect [97, 0, 98].decode_utf8().bytes() == [97, 0, 98]
+  expect [97, 13, 10, 98].decode_utf8().bytes() == [97, 13, 10, 98]
+  expect [244, 143, 191, 191].decode_utf8().bytes() == [244, 143, 191, 191]
+}
+
+test "decode_utf8 repairs what isn't UTF-8" {
+  let bad = "�"
+  expect bad.bytes() == [239, 191, 189]
+  // An unfinished character is one replacement, also before another character.
+  expect [226, 130].decode_utf8() == bad
+  expect [240, 159, 152, 97].decode_utf8() == bad + "a"
+  // A stray byte, an overlong form, a surrogate and a value past U+10FFFF are one for each byte.
+  expect [128, 255].decode_utf8() == bad + bad
+  expect [192, 175].decode_utf8() == bad + bad
+  expect [224, 159, 191].decode_utf8() == bad + bad + bad
+  expect [237, 160, 128].decode_utf8() == bad + bad + bad
+  expect [240, 143, 191, 191].decode_utf8() == bad + bad + bad + bad
+  expect [244, 144, 128, 128].decode_utf8() == bad + bad + bad + bad
+}
+
+// The numbers come from Python's decoder, over bytes on both sides of every boundary in UTF-8.
+test "decode_utf8 on every mix of these bytes" {
+  let any = [65, 127, 128, 143, 144, 159, 160, 191, 193, 194, 223, 224, 225, 237, 239, 240, 241, 244, 245]
+  let pairs = any.fold([], (all, a) -> all + any.map(b -> [a, b]))
+  var triples = []
+  for pair in pairs { for c in any { triples = triples.append(pair.append(c)) } }
+  expect decoded_checksum(triples) == 723573
+  let next = [65, 128, 143, 144, 159, 160, 191]
+  var fours = []
+  for a in [240, 241, 243, 244] {
+    for b in next { for c in next { for d in next { fours = fours.append([a, b, c, d]) } } }
+  }
+  expect decoded_checksum(fours) == 186548
+}
+
+test "Strings and Ints" {
+  expect "Hello, World 42".lower() == "hello, world 42"
+  expect "héllo wörld".slice(1, 8) == "éllo wö"
+  expect "abc".slice(-4, 2) == "ab"
+  expect "abc".slice(2, 1) == ""
+  expect "a1Z".is_alnum() && !"a b".is_alnum() && !"".is_alnum()
+  expect ["42", "-7", "+5", "", "-", "4x", " 4", "9223372036854775807", "9223372036854775808", "-9223372036854775808"].map(s -> s.to_int())
+    == [some(42), some(-7), some(5), none, none, none, none, some(9223372036854775807), none, some(-9223372036854775807 - 1)]
+  expect (-12).to_string() == "-12"
+  expect [1, 2].first() == some(1)
+  expect [].last() == none
+  expect [1, 2].at(-1) == none
+}
+
+test "a long chain is built, compared and freed" {
+  var chain = zero
+  for i in range(0, 50000) { chain = plus(num(i), chain) }
+  var other = zero
+  for i in range(0, 50000) { other = plus(num(i), other) }
+  expect (chain == other) == true
+}
+
+test "a big dict built in place" {
+  var d = dict()
+  for i in range(0, 50000) { d = d.set(i, i) }
+  for i in range(0, 50000) { d = d.set(i, d.get(i).or(0) + 1) }
+  expect d.values().sum() == 1250025000
+  for i in range(0, 100) { d = d.remove(i * 3) }
+  expect d.count == 49900
+  expect (d.has(3), d.has(4), d.get(49999)) == (false, true, some(50000))
+}

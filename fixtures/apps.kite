@@ -1,0 +1,198 @@
+// Every test in this file passes, with the interpreter and as a compiled program. They cover
+// the test host for app cores. It runs with leak detection. A failed update may leave what it
+// held in memory, so the updates that fail here hold only Ints. The others are in rollback.kite.
+
+// The names below are also names in the host, to show that they don't clash.
+type State { state: Int, send: List<Int>, get: String, pending: Option<Int> }
+type Shadow { then: Int, respond: Int, state: Int }
+
+enum Action {
+  idle
+  post(Int)
+  send(Int)
+  respond(List<Int>)
+  http
+  start(Int)
+  ask(String)
+  pair(Int, Int)
+  become(Int)
+  broken
+  on(Result<String, HttpError>)
+}
+
+fn get(n: Int) -> Int { n + 1 }
+fn start_value() -> Int { 3 }
+fn http_get() -> Int { 4 }
+fn app_update() -> Int { 5 }
+
+fn initial() -> State { State { state: 0, send: [], get: "", pending: none } }
+
+fn update(s: State, action: Action) -> Next<State, Action> {
+  match action {
+    idle -> s
+    post(n) -> s.with(state: n)
+    send(n) -> s.with(send: s.send.append(n)).then(
+      http.get("/one", on: respond), http.post("/log", (n, "x")), http.post("/two", [n], on: post), http.get("/log"),
+    )
+    respond(xs) -> s.with(send: s.send + xs)
+    http -> s.with(get: "http")
+    start(n) -> s.with(get: "start", state: n)
+    ask(text) -> s.then(http.get("/ask/" + text, on: answer -> pair(text.count, answer)))
+    pair(a, b) -> s.with(state: a * 100 + b)
+    become(n) -> n
+    broken -> 1 / 0
+    on(ok(text)) -> s.with(get: text)
+    on(err(e)) -> s.with(get: e.message, state: e.status)
+  }
+}
+
+test "names that look like the host's" {
+  expect get(1) + start_value() + http_get() + app_update() == 14
+  let s = Shadow { then: 1, respond: 2, state: 3 }
+  expect (s.then, s.respond, s.state) == (1, 2, 3)
+  expect s.with(then: 9).then == 9
+  let update = x -> x
+  let app = start(initial())
+  app.send(post(8))
+  expect app.state.state == 8
+  expect update(1) == 1
+  expect match http { http -> "a case", _ -> "the module" } == "the module"
+}
+
+test "effects are values" {
+  let effect = http.get("/a", on: post)
+  expect effect == http.get("/a")
+  expect http.get("/a") == effect
+  expect effect == http.get("/a", on: post)
+  expect effect != http.get("/a", on: send)
+  expect effect != http.get("/b")
+  expect http.post("/a", 1) != http.post("/a", 2)
+  expect http.post("/a", 1) != http.get("/a")
+  expect http.get("/a", on: x -> x) != http.get("/a", on: x -> x)
+  expect http.get("/a", on: send, on: post) == effect
+  expect http.get(on: post, "/a") == effect
+  expect http == http
+  expect http.get != http.get
+  let request = http.post
+  expect request("/a", [1]) == http.post("/a", [1])
+  expect [effect].contains(http.get("/a")) == true
+  // As a key, an effect is what it prints as, so the `on:` counts.
+  expect set().add(effect).add(http.get("/a")).count == 2
+}
+
+test "Next is a value" {
+  let a = http.get("/a")
+  let b = http.post("/b", 1)
+  expect 5.then(a, b) == 5.then(a).then(b)
+  expect 5.then(a, b) != 5.then(b, a)
+  expect 5.then(a) != 6.then(a)
+  expect 5.then() != 5
+  expect 5.then(a, on: 1) == 5.then(a)
+  let next = [1].then(a)
+  let more = next.then(b)
+  expect next == [1].then(a)
+  expect more == [1].then(a, b)
+  let method = next.then
+  expect method(b) == more
+  expect a.then(b) == a.then(b)
+  expect {}.then(a) == {}.then(a)
+}
+
+test "start and app are values" {
+  let apps = [1, 2].map(start)
+  expect apps[0] == apps[0]
+  expect apps[0] != apps[1]
+  expect apps.map(app -> app.state) == [1, 2]
+  expect start([1]) != start([1])
+  let app = start(initial())
+  let act = app.send
+  act(post(1))
+  [2, 3].map(n -> app.send(post(n)))
+  expect app.state.state == 3
+  expect app.send(idle) == {}
+}
+
+test "effects are checked in order and answered oldest first" {
+  let app = start(initial())
+  app.send(send(1))
+  app.send(send(2))
+  app.expect_effect(http.get("/one"))
+  app.expect_effect(http.post("/log", (1, "x")))
+  app.expect_effect(http.post("/two", [1], on: post))
+  app.respond([10])
+  expect app.state.send == [1, 2, 10]
+  app.expect_effect(http.get("/log"))
+  app.expect_effect(http.get("/one", on: respond))
+  app.respond(7)
+  expect app.state.state == 7
+  app.expect_effect(http.post("/log", (2, "x")))
+  app.respond([20])
+  expect app.state.send == [1, 2, 10, 20]
+  app.expect_effect(http.post("/two", [2]))
+  app.expect_effect(http.get("/log"))
+  app.respond(9)
+  expect app.state.state == 9
+}
+
+test "on: can be a lambda" {
+  let app = start(initial())
+  app.send(ask("abc"))
+  app.send(ask("de"))
+  app.expect_effect(http.get("/ask/abc"))
+  app.expect_effect(http.get("/ask/de"))
+  app.respond(5)
+  expect app.state.state == 305
+  app.respond(6)
+  expect app.state.state == 206
+}
+
+test "answers are Results" {
+  let app = start(initial())
+  app.send(on(ok("text")))
+  expect app.state.get == "text"
+  app.send(on(err(HttpError { status: 404, message: "gone" })))
+  expect (app.state.get, app.state.state) == ("gone", 404)
+}
+
+test "an earlier state doesn't change" {
+  let app = start(initial())
+  app.send(respond([1]))
+  let before = app.state
+  app.send(respond([2]))
+  expect before.send == [1]
+  expect app.state.send == [1, 2]
+  app.send(become(5))
+  expect app.state == 5
+}
+
+test "a failed update leaves the app as it was" {
+  let app = start(4)
+  app.send(broken)
+  app.send(broken)
+  app.expect_failure("division by zero")
+  app.expect_failure("update(broken) failed and was rolled back")
+  app.send(become(6))
+  expect app.state == 6
+}
+
+test "an app can hold itself" {
+  let app = start(initial())
+  app.send(become(app))
+  expect app.state == app
+  let a = start(1)
+  let b = start([a])
+  a.send(become([b, x -> a]))
+  expect a.state[0].state == [a]
+}
+
+test "two apps are apart" {
+  let a = start(initial())
+  let b = start(initial())
+  a.send(ask("a"))
+  b.send(ask("bb"))
+  b.expect_effect(http.get("/ask/bb"))
+  a.expect_effect(http.get("/ask/a"))
+  b.respond(1)
+  a.respond(2)
+  expect (a.state.state, b.state.state) == (102, 201)
+}

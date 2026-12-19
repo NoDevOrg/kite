@@ -1,0 +1,1128 @@
+// Kite's parser, written in Kite. Sources/kite/Parser.swift is the reference. ./bootstrap-check.sh
+// requires `dump_ast` to give the bytes that `kite dump-ast` prints. This file continues
+// lexer.kite.
+//
+// Statements need no separators: an expression ends where the next token can't continue it, and a
+// `(` only continues a call when it sits on the same line. A parsing function takes the parser and
+// the index of its first token, and returns what it read and the index of the token after it. Every
+// loop moves that index forward by at least one token each time round, so the number of tokens caps
+// it.
+
+// The syntax tree. `checker.kite` and `emitter.kite` read these types.
+
+type Loc { line: Int, col: Int }
+
+enum Expr {
+  ex_int(Int)
+  ex_string(String)
+  ex_bool(Bool)
+  ex_name(String, Loc)
+  ex_list(List<Expr>)
+  ex_record(String, List<(String, Expr)>, Loc)
+  ex_field(Expr, String, Loc)
+  ex_call(Expr, List<Arg>, Loc)
+  // The operator, its left side and its right side. `-x` is `0 - x`.
+  ex_binary(String, Expr, Expr, Loc)
+  ex_not(Expr, Loc)
+  ex_match(Expr, List<Arm>, Loc)
+  ex_if(Expr, Expr, Option<Expr>, Loc)
+  // `if let pattern = subject { then } else { otherwise }`
+  ex_if_let(Pattern, Expr, Expr, Option<Expr>, Loc)
+  ex_index(Expr, Expr, Loc)
+  ex_lambda(List<String>, Expr, Loc)
+  ex_block(List<Stmt>)
+  ex_tuple(List<Expr>)
+  ex_propagate(Expr, Loc)
+}
+
+type Arg { label: Option<String>, value: Expr }
+type Arm { pattern: Pattern, body: Expr }
+
+enum Pattern {
+  pat_wildcard
+  // A bare name. It matches a case without a payload if one has that name, and binds otherwise.
+  pat_bind(String, Loc)
+  pat_variant(String, List<Pattern>, Loc)
+  pat_int(Int)
+  pat_string(String)
+  pat_bool(Bool)
+  pat_tuple(List<Pattern>, Loc)
+}
+
+enum Stmt {
+  st_let(Pattern, Expr, Loc)
+  st_var(Pattern, Expr, Loc)
+  // `name = value`, or `name[i][j] = value` when the list of indexes isn't empty.
+  st_assign(String, List<Expr>, Expr, Loc)
+  st_for(Pattern, Expr, List<Stmt>, Loc)
+  // The condition, the cap and the body.
+  st_while(Expr, Expr, List<Stmt>, Loc)
+  st_break(Loc)
+  st_continue(Loc)
+  st_return(Expr, Loc)
+  st_expr(Expr)
+  st_expect(Expect)
+}
+
+type Expect {
+  actual: Expr
+  expected: Option<Expr>
+  // True for a comparison or a logical operation other than `==`, which has to be true.
+  asserts: Bool
+  // The actual expression as written.
+  source: String
+  // The byte offset just past the actual expression, and the bytes of ` == expected`.
+  insert_at: Int
+  replace: Option<(Int, Int)>
+  indent: String
+  loc: Loc
+}
+
+// The name of a type and its arguments. A tuple type is one name, as written.
+type TypeAnnotation { base: String, arguments: List<TypeAnnotation>, loc: Loc }
+type TypeDecl { name: String, fields: List<String>, field_types: List<TypeAnnotation>, generic: Bool, loc: Loc }
+type EnumCase { name: String, payloads: List<TypeAnnotation>, loc: Loc }
+type EnumDecl { name: String, cases: List<EnumCase>, generic: Bool, loc: Loc }
+type FnDecl {
+  name: String
+  params: List<String>
+  parameter_types: List<TypeAnnotation>
+  result_type: TypeAnnotation
+  body: List<Stmt>
+  loc: Loc
+}
+type TestDecl { name: String, body: List<Stmt>, loc: Loc }
+type Program { types: List<TypeDecl>, enums: List<EnumDecl>, fns: List<FnDecl>, tests: List<TestDecl> }
+
+type Parser { src: List<Int>, tokens: List<Token> }
+
+// The tree of `source`, or the first error.
+fn parse(source: String) -> Result<Program, SourceError> {
+  parse_program(Parser { src: source.bytes(), tokens: lex(source)? })
+}
+
+// Tokens
+
+// Whether token `i` is the symbol or the word `text`.
+fn parse_at(p: Parser, i: Int, text: String) -> Bool {
+  let t = p.tokens[i]
+  t.text == text && t.kind != tok_string && t.kind != tok_eof
+}
+
+// The token `ahead` after token `i`, or the end of the file.
+fn parse_peek(p: Parser, i: Int, ahead: Int) -> Token {
+  p.tokens[min(i + ahead, p.tokens.count - 1)]
+}
+
+// The index after token `i` if that is `text`, and `i` if not.
+fn parse_skip(p: Parser, i: Int, text: String) -> Int { if parse_at(p, i, text) { i + 1 } else { i } }
+
+// The index after token `i`, which has to be `text`.
+fn parse_need(p: Parser, i: Int, text: String) -> Result<Int, SourceError> {
+  if parse_at(p, i, text) { return ok(i + 1) }
+  parse_fail(p, i, "expected '" + text + "' but found " + parse_describe(p.tokens[i]))
+}
+
+fn parse_fail(p: Parser, i: Int, message: String) -> Result<Int, SourceError> {
+  let t = p.tokens[i]
+  err(SourceError { message: message, line: t.line, col: t.col })
+}
+
+fn parse_describe(t: Token) -> String {
+  match t.kind {
+    tok_eof -> "end of file"
+    tok_string -> "\"" + t.text + "\""
+    _ -> "'" + t.text + "'"
+  }
+}
+
+fn parse_loc(p: Parser, i: Int) -> Loc {
+  let t = p.tokens[i]
+  Loc { line: t.line, col: t.col }
+}
+
+// The source from the start of token `first` to the end of token `last`.
+fn parse_source(p: Parser, first: Int, last: Int) -> String {
+  p.src.slice(p.tokens[first].start, p.tokens[last].end).decode_utf8()
+}
+
+fn parse_is_keyword(text: String) -> Bool {
+  match text {
+    "type" -> true, "enum" -> true, "fn" -> true, "test" -> true, "let" -> true, "var" -> true
+    "match" -> true, "if" -> true, "else" -> true, "true" -> true, "false" -> true, "expect" -> true
+    "for" -> true, "in" -> true, "while" -> true, "break" -> true, "continue" -> true, "return" -> true
+    _ -> false
+  }
+}
+
+fn parse_name(p: Parser, i: Int) -> Result<(String, Int), SourceError> {
+  let t = p.tokens[i]
+  if t.kind == tok_ident && !parse_is_keyword(t.text) { return ok((t.text, i + 1)) }
+  parse_fail(p, i, "expected a name but found " + parse_describe(t))
+}
+
+fn parse_type_name(p: Parser, i: Int) -> Result<(String, Int), SourceError> {
+  let t = p.tokens[i]
+  if t.kind == tok_type { return ok((t.text, i + 1)) }
+  parse_fail(p, i, "expected a type name but found " + parse_describe(t))
+}
+
+// The value of token `i`, which is a number.
+fn parse_integer(p: Parser, i: Int) -> Result<Int, SourceError> {
+  let text = p.tokens[i].text
+  match text.to_int() {
+    some(n) -> ok(n)
+    none -> parse_fail(p, i, "integer literal " + text + " is too large")
+  }
+}
+
+// Declarations
+
+fn parse_program(p: Parser) -> Result<Program, SourceError> {
+  var types = []
+  var enums = []
+  var fns = []
+  var tests = []
+  var i = 0
+  while p.tokens[i].kind != tok_eof, max p.tokens.count {
+    if parse_at(p, i, "type") {
+      let (decl, end) = parse_type(p, i)?
+      types = types.append(decl)
+      i = end
+    } else if parse_at(p, i, "enum") {
+      let (decl, end) = parse_enum(p, i)?
+      enums = enums.append(decl)
+      i = end
+    } else if parse_at(p, i, "fn") {
+      let (decl, end) = parse_fn(p, i)?
+      fns = fns.append(decl)
+      i = end
+    } else if parse_at(p, i, "test") {
+      let (decl, end) = parse_test(p, i)?
+      tests = tests.append(decl)
+      i = end
+    } else {
+      let found = parse_describe(p.tokens[i])
+      return parse_fail(p, i, "expected 'type', 'enum', 'fn' or 'test' but found " + found)
+    }
+  }
+  ok(Program { types: types, enums: enums, fns: fns, tests: tests })
+}
+
+fn parse_annotation(p: Parser, start: Int) -> Result<(TypeAnnotation, Int), SourceError> {
+  let loc = parse_loc(p, start)
+  if parse_at(p, start, "(") {
+    let (_, close) = parse_annotations(p, start + 1)?
+    let end = parse_need(p, close, ")")?
+    return ok((TypeAnnotation { base: parse_source(p, start, close), arguments: [], loc: loc }, end))
+  }
+  let (name, after) = parse_type_name(p, start)?
+  if !parse_at(p, after, "<") {
+    return ok((TypeAnnotation { base: name, arguments: [], loc: loc }, after))
+  }
+  let (arguments, close) = parse_annotations(p, after + 1)?
+  let end = parse_need(p, close, ">")?
+  ok((TypeAnnotation { base: name, arguments: arguments, loc: loc }, end))
+}
+
+// One or more annotations with commas between them.
+fn parse_annotations(p: Parser, start: Int) -> Result<(List<TypeAnnotation>, Int), SourceError> {
+  var items = []
+  var i = start
+  var more = true
+  while more, max p.tokens.count {
+    let (item, end) = parse_annotation(p, i)?
+    items = items.append(item)
+    more = parse_at(p, end, ",")
+    i = parse_skip(p, end, ",")
+  }
+  ok((items, i))
+}
+
+// The index after `<A, B>`, or `start` if there is none.
+fn parse_generics(p: Parser, start: Int) -> Result<Int, SourceError> {
+  if !parse_at(p, start, "<") { return ok(start) }
+  var i = start
+  var more = true
+  while more, max p.tokens.count {
+    // The first time round `i` is at the `<`, and after that at a comma.
+    let (_, end) = parse_type_name(p, i + 1)?
+    more = parse_at(p, end, ",")
+    i = end
+  }
+  parse_need(p, i, ">")
+}
+
+fn parse_type(p: Parser, start: Int) -> Result<(TypeDecl, Int), SourceError> {
+  let (name, after) = parse_type_name(p, start + 1)?
+  let open = parse_generics(p, after)?
+  var i = parse_need(p, open, "{")?
+  var fields = []
+  var types = []
+  while !parse_at(p, i, "}"), max p.tokens.count {
+    let (field, colon) = parse_name(p, i)?
+    let (annotation, end) = parse_annotation(p, parse_need(p, colon, ":")?)?
+    fields = fields.append(field)
+    types = types.append(annotation)
+    i = parse_skip(p, end, ",")
+  }
+  let generic = open != after
+  let loc = parse_loc(p, start)
+  ok((TypeDecl { name: name, fields: fields, field_types: types, generic: generic, loc: loc }, i + 1))
+}
+
+fn parse_enum(p: Parser, start: Int) -> Result<(EnumDecl, Int), SourceError> {
+  let (name, after) = parse_type_name(p, start + 1)?
+  let open = parse_generics(p, after)?
+  var i = parse_need(p, open, "{")?
+  var cases = []
+  while !parse_at(p, i, "}"), max p.tokens.count {
+    let (case, end) = parse_case(p, i)?
+    cases = cases.append(case)
+    i = parse_skip(p, end, ",")
+  }
+  ok((EnumDecl { name: name, cases: cases, generic: open != after, loc: parse_loc(p, start) }, i + 1))
+}
+
+fn parse_case(p: Parser, start: Int) -> Result<(EnumCase, Int), SourceError> {
+  let loc = parse_loc(p, start)
+  let (name, after) = parse_name(p, start)?
+  if !parse_at(p, after, "(") { return ok((EnumCase { name: name, payloads: [], loc: loc }, after)) }
+  var payloads = []
+  var i = after + 1
+  var more = !parse_at(p, i, ")")
+  while more, max p.tokens.count {
+    // A payload's label. As in the Swift parser, a string that holds a colon counts as a colon.
+    if p.tokens[i].kind == tok_ident && parse_peek(p, i, 1).text == ":" { i = i + 2 }
+    let (payload, end) = parse_annotation(p, i)?
+    payloads = payloads.append(payload)
+    i = parse_skip(p, end, ",")
+    more = i != end && !parse_at(p, i, ")")
+  }
+  ok((EnumCase { name: name, payloads: payloads, loc: loc }, parse_need(p, i, ")")?))
+}
+
+fn parse_fn(p: Parser, start: Int) -> Result<(FnDecl, Int), SourceError> {
+  let (name, after) = parse_name(p, start + 1)?
+  var i = parse_need(p, after, "(")?
+  var params = []
+  var types = []
+  var more = !parse_at(p, i, ")")
+  while more, max p.tokens.count {
+    let (param, colon) = parse_name(p, i)?
+    let (annotation, end) = parse_annotation(p, parse_need(p, colon, ":")?)?
+    params = params.append(param)
+    types = types.append(annotation)
+    i = parse_skip(p, end, ",")
+    more = i != end && !parse_at(p, i, ")")
+  }
+  let arrow = parse_need(p, i, ")")?
+  let (result, open) = parse_annotation(p, parse_need(p, arrow, "->")?)?
+  let (body, end) = parse_block(p, open)?
+  let loc = parse_loc(p, start)
+  ok((FnDecl { name: name, params: params, parameter_types: types, result_type: result, body: body, loc: loc }, end))
+}
+
+fn parse_test(p: Parser, start: Int) -> Result<(TestDecl, Int), SourceError> {
+  let name = p.tokens[start + 1]
+  if name.kind != tok_string { return parse_fail(p, start + 1, "expected the test's name as a string") }
+  let (body, end) = parse_block(p, start + 2)?
+  ok((TestDecl { name: name.text, body: body, loc: parse_loc(p, start) }, end))
+}
+
+// Statements
+
+fn parse_block(p: Parser, start: Int) -> Result<(List<Stmt>, Int), SourceError> {
+  var i = parse_need(p, start, "{")?
+  var stmts = []
+  while !parse_at(p, i, "}"), max p.tokens.count {
+    if p.tokens[i].kind == tok_eof { return parse_fail(p, i, "expected '}' but found end of file") }
+    let (stmt, end) = parse_statement(p, i)?
+    stmts = stmts.append(stmt)
+    i = end
+  }
+  ok((stmts, i + 1))
+}
+
+fn parse_statement(p: Parser, start: Int) -> Result<(Stmt, Int), SourceError> {
+  let t = p.tokens[start]
+  if t.kind != tok_ident { return parse_assignment(p, start) }
+  let loc = parse_loc(p, start)
+  match t.text {
+    "let" -> {
+      let (pattern, value, end) = parse_binding(p, start + 1)?
+      ok((st_let(pattern, value, loc), end))
+    }
+    "var" -> {
+      let (pattern, value, end) = parse_binding(p, start + 1)?
+      ok((st_var(pattern, value, loc), end))
+    }
+    "for" -> {
+      let (pattern, after) = parse_pattern(p, start + 1)?
+      let (items, open) = parse_expr(p, parse_need(p, after, "in")?)?
+      let (body, end) = parse_block(p, open)?
+      ok((st_for(pattern, items, body, loc), end))
+    }
+    "while" -> {
+      let (condition, comma) = parse_expr(p, start + 1)?
+      let word = parse_skip(p, comma, ",")
+      if word == comma || !parse_at(p, word, "max") {
+        return parse_fail(p, word, "a while loop needs a cap on its iterations: while condition, max 1000 { ... }")
+      }
+      let (cap, open) = parse_expr(p, word + 1)?
+      let (body, end) = parse_block(p, open)?
+      ok((st_while(condition, cap, body, loc), end))
+    }
+    "break" -> ok((st_break(loc), start + 1))
+    "continue" -> ok((st_continue(loc), start + 1))
+    "return" -> {
+      let (value, end) = parse_expr(p, start + 1)?
+      ok((st_return(value, loc), end))
+    }
+    "expect" -> parse_expect(p, start)
+    _ -> parse_assignment(p, start)
+  }
+}
+
+// `pattern = value`
+fn parse_binding(p: Parser, start: Int) -> Result<(Pattern, Expr, Int), SourceError> {
+  let (pattern, after) = parse_pattern(p, start)?
+  let (value, end) = parse_expr(p, parse_need(p, after, "=")?)?
+  ok((pattern, value, end))
+}
+
+// An expression, or an assignment to one.
+fn parse_assignment(p: Parser, start: Int) -> Result<(Stmt, Int), SourceError> {
+  let (target, i) = parse_expr(p, start)?
+  if parse_at(p, i, "+=") || parse_at(p, i, "-=") || parse_at(p, i, "*=") {
+    let op = p.tokens[i].text
+    let shown = parse_source(p, start, i - 1)
+    let plain = if op == "+=" { "+" } else if op == "-=" { "-" } else { "*" }
+    return parse_fail(p, i, "kite has no '" + op + "'; write " + shown + " = " + shown + " " + plain + " value")
+  }
+  if !parse_at(p, i, "=") { return ok((st_expr(target), i)) }
+  var base = target
+  var indexes = []
+  var indexed = true
+  while indexed, max p.tokens.count {
+    match base {
+      ex_index(inner, index, _) -> {
+        indexes = indexes.append(index)
+        base = inner
+      }
+      _ -> { indexed = false }
+    }
+  }
+  match base {
+    ex_name(name, _) -> {
+      let (value, end) = parse_expr(p, i + 1)?
+      ok((st_assign(name, indexes.reverse(), value, parse_loc(p, start)), end))
+    }
+    ex_field(record, field, _) -> {
+      let name = match record {
+        ex_name(found, _) -> found
+        _ -> "x"
+      }
+      let copy = name + " = " + name + ".with(" + field + ": value)"
+      parse_fail(p, i, "fields can't be assigned; build a new record with " + copy)
+    }
+    _ -> parse_fail(p, i, "only a var, or an index of one like xs[i], can be assigned")
+  }
+}
+
+// `expect a == b` compares two values. `expect a < b`, `expect a && b`, `expect a != b` and
+// `expect !a` assert a Bool. Anything else is a snapshot of one value.
+fn parse_expect(p: Parser, start: Int) -> Result<(Stmt, Int), SourceError> {
+  let (whole, end) = parse_expr(p, start + 1)?
+  // The index of the `==` that splits the expression, or 0.
+  let split = match whole {
+    ex_binary("==", _, _, loc) -> parse_split(p, start + 1, end, loc)
+    _ -> 0
+  }
+  let last = if split == 0 { end - 1 } else { split - 1 }
+  let insert_at = p.tokens[last].end
+  let asserts = match whole {
+    // `expect (a == b)` has no split to record at, so it asserts like any other Bool.
+    ex_binary(op, _, _, _) -> split == 0 && ["==", "||", "&&", "!=", "<", ">", "<=", ">="].contains(op)
+    ex_not(_, _) -> true
+    _ -> false
+  }
+  let (actual, expected) = match whole {
+    ex_binary(_, left, right, _) -> if split == 0 { (whole, none) } else { (left, some(right)) }
+    _ -> (whole, none)
+  }
+  ok((st_expect(Expect {
+    actual: actual
+    expected: expected
+    asserts: asserts
+    source: parse_source(p, start + 1, last)
+    insert_at: insert_at
+    replace: if split == 0 { none } else { some((insert_at, p.tokens[end - 1].end)) }
+    indent: parse_indent(p.src, p.tokens[start].start)
+    loc: parse_loc(p, start)
+  }), end))
+}
+
+// The index of the `==` at `loc` if it's outside any bracket, looking from `first` up to `end`, and
+// 0 if not. Token 0 is never inside an `expect`.
+fn parse_split(p: Parser, first: Int, end: Int, loc: Loc) -> Int {
+  var depth = 0
+  for i in range(first, end) {
+    let t = p.tokens[i]
+    if t.kind == tok_symbol {
+      match t.text {
+        "(" -> { depth = depth + 1 }
+        "[" -> { depth = depth + 1 }
+        "{" -> { depth = depth + 1 }
+        ")" -> { depth = depth - 1 }
+        "]" -> { depth = depth - 1 }
+        "}" -> { depth = depth - 1 }
+        "==" -> { if depth == 0 && parse_loc(p, i) == loc { return i } }
+        _ -> {}
+      }
+    }
+  }
+  0
+}
+
+// The spaces and tabs that start the line of the byte at `offset`.
+fn parse_indent(src: List<Int>, offset: Int) -> String {
+  var start = offset
+  while start > 0 && src[start - 1] != 10, max offset { start = start - 1 }
+  var end = start
+  while src[end] == 32 || src[end] == 9, max src.count { end = end + 1 }
+  src.slice(start, end).decode_utf8()
+}
+
+// Expressions
+
+fn parse_expr(p: Parser, start: Int) -> Result<(Expr, Int), SourceError> { parse_binary(p, start, 1) }
+
+// How tightly token `i` binds as a binary operator, from 1 to 6, or 0 if it isn't one.
+fn parse_level(p: Parser, i: Int) -> Int {
+  let t = p.tokens[i]
+  if t.kind != tok_symbol { return 0 }
+  match t.text {
+    "||" -> 1
+    "&&" -> 2
+    "==" -> 3, "!=" -> 3
+    "<" -> 4, ">" -> 4, "<=" -> 4, ">=" -> 4
+    "+" -> 5, "-" -> 5
+    "*" -> 6, "/" -> 6, "%" -> 6
+    _ -> 0
+  }
+}
+
+// Operands joined by operators of level `lowest` or higher. The Swift parser has a call for each
+// level instead. This one finds the same tree with fewer calls, and calls can nest only 100,000 deep.
+fn parse_binary(p: Parser, start: Int, lowest: Int) -> Result<(Expr, Int), SourceError> {
+  let (first, after) = parse_unary(p, start)?
+  var left = first
+  var i = after
+  var level = parse_level(p, i)
+  while level >= lowest, max p.tokens.count {
+    // An operator of the same level ends the right side, so equal levels group to the left.
+    let (right, end) = parse_binary(p, i + 1, level + 1)?
+    left = ex_binary(p.tokens[i].text, left, right, parse_loc(p, i))
+    i = end
+    level = parse_level(p, i)
+  }
+  ok((left, i))
+}
+
+fn parse_unary(p: Parser, start: Int) -> Result<(Expr, Int), SourceError> {
+  var i = start
+  while parse_at(p, i, "!") || parse_at(p, i, "-"), max p.tokens.count { i = i + 1 }
+  let (operand, end) = parse_postfix(p, i)?
+  var out = operand
+  // The operator next to the operand applies first.
+  while i > start, max p.tokens.count {
+    i = i - 1
+    let loc = parse_loc(p, i)
+    out = if parse_at(p, i, "!") { ex_not(out, loc) } else { ex_binary("-", ex_int(0), out, loc) }
+  }
+  ok((out, end))
+}
+
+fn parse_postfix(p: Parser, start: Int) -> Result<(Expr, Int), SourceError> {
+  let (first, after) = parse_primary(p, start)?
+  var out = first
+  var i = after
+  var more = true
+  while more, max p.tokens.count {
+    let loc = parse_loc(p, i)
+    if parse_at(p, i, ".") {
+      let name = p.tokens[i + 1]
+      if name.kind != tok_ident && name.kind != tok_int {
+        return parse_fail(p, i + 1, "expected a field or method name after '.'")
+      }
+      out = ex_field(out, name.text, loc)
+      i = i + 2
+    } else if parse_at(p, i, "?") {
+      out = ex_propagate(out, loc)
+      i = i + 1
+    } else if loc.line == p.tokens[i - 1].line && parse_at(p, i, "[") {
+      let (index, close) = parse_expr(p, i + 1)?
+      out = ex_index(out, index, loc)
+      i = parse_need(p, close, "]")?
+    } else if loc.line == p.tokens[i - 1].line && parse_at(p, i, "(") {
+      let (args, end) = parse_args(p, i + 1)?
+      out = ex_call(out, args, loc)
+      i = end
+    } else {
+      more = false
+    }
+  }
+  ok((out, i))
+}
+
+// The arguments of a call, from the one after its `(`.
+fn parse_args(p: Parser, start: Int) -> Result<(List<Arg>, Int), SourceError> {
+  var args = []
+  var i = start
+  var more = !parse_at(p, i, ")")
+  while more, max p.tokens.count {
+    let labeled = p.tokens[i].kind == tok_ident && parse_at(p, i + 1, ":")
+    let label = if labeled { some(p.tokens[i].text) } else { none }
+    let (value, end) = parse_expr(p, if labeled { i + 2 } else { i })?
+    args = args.append(Arg { label: label, value: value })
+    i = parse_skip(p, end, ",")
+    more = i != end && !parse_at(p, i, ")")
+  }
+  ok((args, parse_need(p, i, ")")?))
+}
+
+fn parse_primary(p: Parser, start: Int) -> Result<(Expr, Int), SourceError> {
+  let t = p.tokens[start]
+  match t.kind {
+    tok_int -> ok((ex_int(parse_integer(p, start)?), start + 1))
+    tok_string -> ok((ex_string(t.text), start + 1))
+    tok_type -> parse_record(p, start)
+    tok_ident -> match t.text {
+      "true" -> ok((ex_bool(true), start + 1))
+      "false" -> ok((ex_bool(false), start + 1))
+      "match" -> parse_match(p, start)
+      "if" -> parse_if(p, start)
+      _ -> {
+        let (name, after) = parse_name(p, start)?
+        if !parse_at(p, after, "->") { return ok((ex_name(name, parse_loc(p, start)), after)) }
+        let (body, end) = parse_expr(p, after + 1)?
+        ok((ex_lambda([name], body, parse_loc(p, start)), end))
+      }
+    }
+    tok_symbol -> match t.text {
+      "(" -> if parse_at_lambda(p, start) { parse_lambda(p, start) } else { parse_group(p, start) }
+      "[" -> {
+        let (items, close) = parse_items(p, start + 1, "]")?
+        ok((ex_list(items), parse_need(p, close, "]")?))
+      }
+      "{" -> {
+        let (stmts, end) = parse_block(p, start)?
+        ok((ex_block(stmts), end))
+      }
+      _ -> parse_fail(p, start, "expected an expression but found " + parse_describe(t))
+    }
+    tok_eof -> parse_fail(p, start, "expected an expression but found end of file")
+  }
+}
+
+// Whether `(a, b) ->` starts here: names in parentheses and then an arrow.
+fn parse_at_lambda(p: Parser, start: Int) -> Bool {
+  var i = start + 1
+  while p.tokens[i].kind == tok_ident && parse_at(p, i + 1, ","), max p.tokens.count { i = i + 2 }
+  p.tokens[i].kind == tok_ident && parse_at(p, i + 1, ")") && parse_at(p, i + 2, "->")
+}
+
+fn parse_lambda(p: Parser, start: Int) -> Result<(Expr, Int), SourceError> {
+  var params = []
+  var i = start
+  var more = true
+  while more, max p.tokens.count {
+    // The first time round `i` is at the `(`, and after that at a comma.
+    let (param, end) = parse_name(p, i + 1)?
+    params = params.append(param)
+    more = parse_at(p, end, ",")
+    i = end
+  }
+  let arrow = parse_need(p, i, ")")?
+  let (body, end) = parse_expr(p, parse_need(p, arrow, "->")?)?
+  ok((ex_lambda(params, body, parse_loc(p, start)), end))
+}
+
+// `(a)`, which is `a`, or the tuple `(a, b)`.
+fn parse_group(p: Parser, start: Int) -> Result<(Expr, Int), SourceError> {
+  let (first, after) = parse_expr(p, start + 1)?
+  if !parse_at(p, after, ",") { return ok((first, parse_need(p, after, ")")?)) }
+  var items = [first]
+  var i = after
+  while parse_at(p, i, ","), max p.tokens.count {
+    let (item, end) = parse_expr(p, i + 1)?
+    items = items.append(item)
+    i = end
+  }
+  ok((ex_tuple(items), parse_need(p, i, ")")?))
+}
+
+// Expressions with commas between them, up to `close` or to a missing comma.
+fn parse_items(p: Parser, start: Int, close: String) -> Result<(List<Expr>, Int), SourceError> {
+  var items = []
+  var i = start
+  var more = !parse_at(p, i, close)
+  while more, max p.tokens.count {
+    let (item, end) = parse_expr(p, i)?
+    items = items.append(item)
+    i = parse_skip(p, end, ",")
+    more = i != end && !parse_at(p, i, close)
+  }
+  ok((items, i))
+}
+
+fn parse_record(p: Parser, start: Int) -> Result<(Expr, Int), SourceError> {
+  let name = p.tokens[start].text
+  if !parse_at(p, start + 1, "{") {
+    let message = "'" + name + "' is a type; build a value with " + name + " { field: value }"
+    return parse_fail(p, start, message)
+  }
+  var fields = []
+  var i = start + 2
+  while !parse_at(p, i, "}"), max p.tokens.count {
+    let (field, colon) = parse_name(p, i)?
+    let (value, end) = parse_expr(p, parse_need(p, colon, ":")?)?
+    fields = fields.append((field, value))
+    i = parse_skip(p, end, ",")
+  }
+  ok((ex_record(name, fields, parse_loc(p, start)), i + 1))
+}
+
+fn parse_match(p: Parser, start: Int) -> Result<(Expr, Int), SourceError> {
+  let (subject, open) = parse_expr(p, start + 1)?
+  var arms = []
+  var i = parse_need(p, open, "{")?
+  while !parse_at(p, i, "}"), max p.tokens.count {
+    let (pattern, arrow) = parse_pattern(p, i)?
+    let (body, end) = parse_expr(p, parse_need(p, arrow, "->")?)?
+    arms = arms.append(Arm { pattern: pattern, body: body })
+    i = parse_skip(p, end, ",")
+  }
+  ok((ex_match(subject, arms, parse_loc(p, start)), i + 1))
+}
+
+fn parse_if(p: Parser, start: Int) -> Result<(Expr, Int), SourceError> {
+  let loc = parse_loc(p, start)
+  if parse_at(p, start + 1, "let") {
+    let (pattern, subject, open) = parse_binding(p, start + 2)?
+    let (then, after) = parse_block(p, open)?
+    let (otherwise, end) = parse_else(p, after)?
+    return ok((ex_if_let(pattern, subject, ex_block(then), otherwise, loc), end))
+  }
+  let (condition, open) = parse_expr(p, start + 1)?
+  let (then, after) = parse_block(p, open)?
+  let (otherwise, end) = parse_else(p, after)?
+  ok((ex_if(condition, ex_block(then), otherwise, loc), end))
+}
+
+fn parse_else(p: Parser, start: Int) -> Result<(Option<Expr>, Int), SourceError> {
+  if !parse_at(p, start, "else") { return ok((none, start)) }
+  if parse_at(p, start + 1, "if") {
+    let (otherwise, end) = parse_if(p, start + 1)?
+    return ok((some(otherwise), end))
+  }
+  let (stmts, end) = parse_block(p, start + 1)?
+  ok((some(ex_block(stmts)), end))
+}
+
+// Patterns
+
+fn parse_pattern(p: Parser, start: Int) -> Result<(Pattern, Int), SourceError> {
+  let t = p.tokens[start]
+  let loc = parse_loc(p, start)
+  match t.kind {
+    tok_int -> ok((pat_int(parse_integer(p, start)?), start + 1))
+    tok_string -> ok((pat_string(t.text), start + 1))
+    tok_ident -> match t.text {
+      "true" -> ok((pat_bool(true), start + 1))
+      "false" -> ok((pat_bool(false), start + 1))
+      "_" -> ok((pat_wildcard, start + 1))
+      _ -> {
+        let (name, after) = parse_name(p, start)?
+        if !parse_at(p, after, "(") { return ok((pat_bind(name, loc), after)) }
+        let (items, close) = parse_patterns(p, after + 1)?
+        ok((pat_variant(name, items, loc), parse_need(p, close, ")")?))
+      }
+    }
+    _ -> {
+      if parse_at(p, start, "-") && p.tokens[start + 1].kind == tok_int {
+        return ok((pat_int(0 - parse_integer(p, start + 1)?), start + 2))
+      }
+      if !parse_at(p, start, "(") {
+        return parse_fail(p, start, "expected a pattern but found " + parse_describe(t))
+      }
+      // Unlike a case, a tuple needs an item, and has none after its last comma.
+      let (first, after) = parse_pattern(p, start + 1)?
+      var items = [first]
+      var i = after
+      while parse_at(p, i, ","), max p.tokens.count {
+        let (item, end) = parse_pattern(p, i + 1)?
+        items = items.append(item)
+        i = end
+      }
+      let end = parse_need(p, i, ")")?
+      ok((if items.count == 1 { first } else { pat_tuple(items, loc) }, end))
+    }
+  }
+}
+
+// The patterns inside a case, up to its `)` or to a missing comma.
+fn parse_patterns(p: Parser, start: Int) -> Result<(List<Pattern>, Int), SourceError> {
+  var items = []
+  var i = start
+  var more = !parse_at(p, i, ")")
+  while more, max p.tokens.count {
+    let (item, end) = parse_pattern(p, i)?
+    items = items.append(item)
+    i = parse_skip(p, end, ",")
+    more = i != end && !parse_at(p, i, ")")
+  }
+  ok((items, i))
+}
+
+// The dump
+
+// What the dump has still to print: a line and what goes below it, or a part of the tree.
+enum AstItem {
+  ast_line(String, List<AstItem>)
+  ast_type(TypeAnnotation)
+  ast_stmt(Stmt)
+  ast_expr(Expr)
+  ast_pattern(Pattern)
+}
+
+// One line per item of the tree: `<depth> <kind> <line>:<col> <fields>`. The error is the line that
+// `kite check` prints.
+fn dump_ast(path: String, source: String) -> Result<String, String> {
+  match parse(source) {
+    // No token adds more than three lines. One that does is `expect`, with its source and its indent.
+    ok(program) -> ok(parse_dump(program, 3 * source.bytes().count + 1))
+    err(e) -> err(source_error_line(path, e))
+  }
+}
+
+// The tree can be deeper than calls can nest, so the items still to print are in a list, the next one
+// last. Each round prints one of the dump's lines, and `cap` is at least the number of those.
+fn parse_dump(program: Program, cap: Int) -> String {
+  var waiting = [(0, parse_dump_program(program))]
+  var lines = []
+  while waiting.count > 0, max cap {
+    let (depth, item) = waiting[waiting.count - 1]
+    waiting = waiting.drop_last()
+    let (text, below) = parse_dump_item(item)
+    lines = lines.append(depth.to_string() + " " + text + "\n")
+    for next in below.reverse() { waiting = waiting.append((depth + 1, next)) }
+  }
+  lines.join("")
+}
+
+fn parse_dump_program(program: Program) -> AstItem {
+  let counts = [
+    "program types=" + program.types.count.to_string(), "enums=" + program.enums.count.to_string(),
+    "fns=" + program.fns.count.to_string(), "tests=" + program.tests.count.to_string(),
+  ]
+  let types = program.types.map(t -> {
+    let fields = parse_dump_typed("field ", t.fields, t.field_types)
+    ast_line("type " + parse_place(t.loc) + " " + t.name + " generic=" + parse_bool(t.generic), fields)
+  })
+  let enums = program.enums.map(e -> {
+    let cases = e.cases.map(c -> ast_line("case " + parse_place(c.loc) + " " + c.name, c.payloads.map(ast_type)))
+    ast_line("enum " + parse_place(e.loc) + " " + e.name + " generic=" + parse_bool(e.generic), cases)
+  })
+  let fns = program.fns.map(f -> {
+    let result = ast_line("result", [ast_type(f.result_type)])
+    let params = parse_dump_typed("param ", f.params, f.parameter_types)
+    ast_line("fn " + parse_place(f.loc) + " " + f.name, params + [result, parse_dump_body(f.body)])
+  })
+  let tests = program.tests.map(t ->
+    ast_line("test " + parse_place(t.loc) + " " + lex_escape(t.name), t.body.map(ast_stmt)))
+  ast_line(counts.join(" "), types + enums + fns + tests)
+}
+
+// Names with their annotations.
+fn parse_dump_typed(kind: String, names: List<String>, types: List<TypeAnnotation>) -> List<AstItem> {
+  names.enumerated().map((pair) -> ast_line(kind + pair.1, [ast_type(types[pair.0])]))
+}
+
+fn parse_dump_body(stmts: List<Stmt>) -> AstItem { ast_line("body", stmts.map(ast_stmt)) }
+
+// Each of these returns the text of an item's own line, and the items below it.
+
+fn parse_dump_item(item: AstItem) -> (String, List<AstItem>) {
+  match item {
+    ast_line(text, below) -> (text, below)
+    ast_type(annotation) -> parse_dump_type(annotation)
+    ast_stmt(stmt) -> parse_dump_stmt(stmt)
+    ast_expr(expr) -> parse_dump_expr(expr)
+    ast_pattern(pattern) -> parse_dump_pattern(pattern)
+  }
+}
+
+fn parse_dump_type(t: TypeAnnotation) -> (String, List<AstItem>) {
+  ("annotation " + parse_place(t.loc) + " " + lex_escape(t.base), t.arguments.map(ast_type))
+}
+
+fn parse_dump_stmt(stmt: Stmt) -> (String, List<AstItem>) {
+  match stmt {
+    st_let(pattern, value, loc) -> ("st_let " + parse_place(loc), [ast_pattern(pattern), ast_expr(value)])
+    st_var(pattern, value, loc) -> ("st_var " + parse_place(loc), [ast_pattern(pattern), ast_expr(value)])
+    st_assign(name, indexes, value, loc) ->
+      ("st_assign " + parse_place(loc) + " " + name, indexes.append(value).map(ast_expr))
+    st_for(pattern, items, body, loc) ->
+      ("st_for " + parse_place(loc), [ast_pattern(pattern), ast_expr(items), parse_dump_body(body)])
+    st_while(condition, cap, body, loc) ->
+      ("st_while " + parse_place(loc), [ast_expr(condition), ast_expr(cap), parse_dump_body(body)])
+    st_break(loc) -> ("st_break " + parse_place(loc), [])
+    st_continue(loc) -> ("st_continue " + parse_place(loc), [])
+    st_return(value, loc) -> ("st_return " + parse_place(loc), [ast_expr(value)])
+    st_expr(value) -> ("st_expr", [ast_expr(value)])
+    st_expect(x) -> {
+      let replace = match x.replace {
+        some((from, to)) -> from.to_string() + ".." + to.to_string()
+        none -> "none"
+      }
+      let place = parse_place(x.loc) + " asserts=" + parse_bool(x.asserts)
+      let texts = [ast_line("source " + lex_escape(x.source), []), ast_line("indent " + lex_escape(x.indent), [])]
+      let values = [ast_expr(x.actual)] + parse_dump_option(x.expected)
+      ("st_expect " + place + " insert=" + x.insert_at.to_string() + " replace=" + replace, texts + values)
+    }
+  }
+}
+
+fn parse_dump_expr(expr: Expr) -> (String, List<AstItem>) {
+  match expr {
+    ex_int(n) -> ("ex_int " + n.to_string(), [])
+    ex_string(text) -> ("ex_string " + lex_escape(text), [])
+    ex_bool(b) -> ("ex_bool " + parse_bool(b), [])
+    ex_name(name, loc) -> ("ex_name " + parse_place(loc) + " " + name, [])
+    ex_list(items) -> ("ex_list", items.map(ast_expr))
+    ex_record(name, fields, loc) -> {
+      let values = fields.map((field) -> ast_line("field " + field.0, [ast_expr(field.1)]))
+      ("ex_record " + parse_place(loc) + " " + name, values)
+    }
+    ex_field(object, name, loc) -> ("ex_field " + parse_place(loc) + " " + name, [ast_expr(object)])
+    ex_call(callee, args, loc) -> {
+      let values = args.map(a -> {
+        let label = match a.label {
+          some(name) -> " " + name
+          none -> ""
+        }
+        ast_line("arg" + label, [ast_expr(a.value)])
+      })
+      ("ex_call " + parse_place(loc), [ast_expr(callee)] + values)
+    }
+    ex_binary(op, left, right, loc) ->
+      ("ex_binary " + parse_place(loc) + " " + op, [ast_expr(left), ast_expr(right)])
+    ex_not(operand, loc) -> ("ex_not " + parse_place(loc), [ast_expr(operand)])
+    ex_match(subject, arms, loc) -> {
+      let shown = arms.map(a -> ast_line("arm", [ast_pattern(a.pattern), ast_expr(a.body)]))
+      ("ex_match " + parse_place(loc), [ast_expr(subject)] + shown)
+    }
+    ex_if(condition, then, otherwise, loc) ->
+      ("ex_if " + parse_place(loc), [ast_expr(condition), ast_expr(then)] + parse_dump_option(otherwise))
+    ex_if_let(pattern, subject, then, otherwise, loc) -> {
+      let always = [ast_pattern(pattern), ast_expr(subject), ast_expr(then)]
+      ("ex_if_let " + parse_place(loc), always + parse_dump_option(otherwise))
+    }
+    ex_index(base, index, loc) -> ("ex_index " + parse_place(loc), [ast_expr(base), ast_expr(index)])
+    ex_lambda(params, body, loc) -> ("ex_lambda " + parse_place(loc) + " " + params.join(","), [ast_expr(body)])
+    ex_block(stmts) -> ("ex_block", stmts.map(ast_stmt))
+    ex_tuple(items) -> ("ex_tuple", items.map(ast_expr))
+    ex_propagate(operand, loc) -> ("ex_propagate " + parse_place(loc), [ast_expr(operand)])
+  }
+}
+
+fn parse_dump_pattern(pattern: Pattern) -> (String, List<AstItem>) {
+  match pattern {
+    pat_wildcard -> ("pat_wildcard", [])
+    pat_bind(name, loc) -> ("pat_bind " + parse_place(loc) + " " + name, [])
+    pat_variant(name, items, loc) -> ("pat_variant " + parse_place(loc) + " " + name, items.map(ast_pattern))
+    pat_int(n) -> ("pat_int " + n.to_string(), [])
+    pat_string(text) -> ("pat_string " + lex_escape(text), [])
+    pat_bool(b) -> ("pat_bool " + parse_bool(b), [])
+    pat_tuple(items, loc) -> ("pat_tuple " + parse_place(loc), items.map(ast_pattern))
+  }
+}
+
+fn parse_dump_option(expr: Option<Expr>) -> List<AstItem> {
+  match expr {
+    some(e) -> [ast_expr(e)]
+    none -> []
+  }
+}
+
+fn parse_place(loc: Loc) -> String { loc.line.to_string() + ":" + loc.col.to_string() }
+fn parse_bool(b: Bool) -> String { if b { "true" } else { "false" } }
+
+// What the tests look at.
+
+// The statements of a test with the body `source`, each as `(line (line below) ...)`, or the error as
+// `line:col message`. The body starts at 2:1.
+fn parse_shown(source: String) -> String {
+  match parse("test \"\" {\n" + source + "\n}") {
+    ok(program) -> program.tests[0].body.map(s -> parse_shape(ast_stmt(s))).join(" ")
+    err(e) -> parse_error_shown(e)
+  }
+}
+
+fn parse_shape(item: AstItem) -> String {
+  let (text, below) = parse_dump_item(item)
+  "(" + ([text] + below.map(parse_shape)).join(" ") + ")"
+}
+
+// The error of a whole file, or an empty String.
+fn parse_error(source: String) -> String {
+  match parse(source) {
+    ok(_) -> ""
+    err(e) -> parse_error_shown(e)
+  }
+}
+
+fn parse_error_shown(e: SourceError) -> String {
+  e.line.to_string() + ":" + e.col.to_string() + " " + e.message
+}
+
+test "parser: the dump of a file" {
+  let source = "test \"a b\" { }\ntype P<T> { x: (Int, T), y: List<T> }\nfn f(p: P) -> Int { p.x }"
+  expect dump_ast("a.kite", source) == ok([
+    "0 program types=1 enums=0 fns=1 tests=1",
+    "1 type 2:1 P generic=true",
+    "2 field x",
+    "3 annotation 2:16 (Int, T)",
+    "2 field y",
+    "3 annotation 2:29 List",
+    "4 annotation 2:34 T",
+    "1 fn 3:1 f",
+    "2 param p",
+    "3 annotation 3:9 P",
+    "2 result",
+    "3 annotation 3:15 Int",
+    "2 body",
+    "3 st_expr",
+    "4 ex_field 3:22 x",
+    "5 ex_name 3:21 p",
+    "1 test 1:1 a b",
+    "",
+  ].join("\n"))
+  expect dump_ast("a.kite", "") == ok("0 program types=0 enums=0 fns=0 tests=0\n")
+}
+
+test "parser: an error is one line with the path, and lexing errors come first" {
+  expect dump_ast("a.kite", "fn") == err("a.kite:1:3: error: expected a name but found end of file\n")
+  expect dump_ast("a.kite", "fn fn ;") == err("a.kite:1:7: error: unexpected character ';'\n")
+}
+
+test "parser: enums" {
+  let decl = parse("enum E { a, b(Int, n: E) c(\":\": Int) }")
+  expect decl == err(SourceError { message: "expected a type name but found \":\"", line: 1, col: 28 })
+  let program = parse("enum E<A, B> { a, b(Int, n: E) c(x \":\" Int,) }").or("")
+  let cases = program.enums[0].cases
+  expect cases.map(c -> (c.name, c.payloads.map(t -> t.base), c.loc.col)) ==
+    [("a", [], 16), ("b", ["Int", "E"], 19), ("c", ["Int"], 32)]
+  expect program.enums[0].generic
+    && program.enums[0].loc == Loc { line: 1, col: 1 }
+}
+
+test "parser: operators group by how tightly they bind" {
+  expect parse_shown("1 + 2 * 3 - 4") ==
+    "(st_expr (ex_binary 2:11 - (ex_binary 2:3 + (ex_int 1) (ex_binary 2:7 * (ex_int 2) (ex_int 3))) (ex_int 4)))"
+  expect parse_shown("1 < 2 == 3 && 4 || 5") ==
+    "(st_expr (ex_binary 2:17 || (ex_binary 2:12 && (ex_binary 2:7 == (ex_binary 2:3 < (ex_int 1) (ex_int 2)) " +
+      "(ex_int 3)) (ex_int 4)) (ex_int 5)))"
+  expect parse_shown("!-x.y") ==
+    "(st_expr (ex_not 2:1 (ex_binary 2:2 - (ex_int 0) (ex_field 2:4 y (ex_name 2:3 x)))))"
+  expect parse_shown("1 + x -> x == 2") ==
+    "(st_expr (ex_binary 2:3 + (ex_int 1) (ex_lambda 2:5 x (ex_binary 2:12 == (ex_name 2:10 x) (ex_int 2)))))"
+}
+
+test "parser: what continues on the next line" {
+  expect parse_shown("f\n(1)") == "(st_expr (ex_name 2:1 f)) (st_expr (ex_int 1))"
+  expect parse_shown("f\n[1]") == "(st_expr (ex_name 2:1 f)) (st_expr (ex_list (ex_int 1)))"
+  expect parse_shown("f\n.g\n?") == "(st_expr (ex_propagate 4:1 (ex_field 3:1 g (ex_name 2:1 f))))"
+  expect parse_shown("f\n-1") == "(st_expr (ex_binary 3:1 - (ex_name 2:1 f) (ex_int 1)))"
+  expect parse_shown("for x in a {}\n-1") ==
+    "(st_for 2:1 (pat_bind 2:5 x) (ex_name 2:10 a) (body)) (st_expr (ex_binary 3:1 - (ex_int 0) (ex_int 1)))"
+}
+
+test "parser: calls, indexes and fields" {
+  expect parse_shown("f(1, in: 2,)[i].0") ==
+    "(st_expr (ex_field 2:16 0 (ex_index 2:13 (ex_call 2:2 (ex_name 2:1 f) (arg (ex_int 1)) (arg in (ex_int 2))) " +
+      "(ex_name 2:14 i))))"
+  expect parse_shown("f(\"a\\n\")") == "(st_expr (ex_call 2:2 (ex_name 2:1 f) (arg (ex_string a\\x0a))))"
+}
+
+test "parser: lambdas, tuples and lists" {
+  expect parse_shown("(a, b) -> x -> {}") == "(st_expr (ex_lambda 2:1 a,b (ex_lambda 2:11 x (ex_block))))"
+  expect parse_shown("((a), (b, true))") ==
+    "(st_expr (ex_tuple (ex_name 2:3 a) (ex_tuple (ex_name 2:8 b) (ex_bool true))))"
+  expect parse_shown("(let) -> 1") == "2:2 expected a name but found 'let'"
+  expect parse_shown("[1, 2,]") == "(st_expr (ex_list (ex_int 1) (ex_int 2)))"
+  expect parse_shown("(1, 2,)") == "2:7 expected an expression but found ')'"
+}
+
+test "parser: records, matches and patterns" {
+  expect parse_shown("P { a: 1 b: 2 }") ==
+    "(st_expr (ex_record 2:1 P (field a (ex_int 1)) (field b (ex_int 2))))"
+  expect parse_shown("match x { some((a, _)) -> 1, -2 -> 3, (\"s\") -> 4 true -> 5 e() -> 6 }") ==
+    "(st_expr (ex_match 2:1 (ex_name 2:7 x) (arm (pat_variant 2:11 some (pat_tuple 2:16 (pat_bind 2:17 a) " +
+      "(pat_wildcard))) (ex_int 1)) (arm (pat_int -2) (ex_int 3)) (arm (pat_string s) (ex_int 4)) (arm (pat_bool " +
+      "true) (ex_int 5)) (arm (pat_variant 2:60 e) (ex_int 6))))"
+  expect parse_shown("match 1 { 9223372036854775808 -> 1 }") == "2:11 integer literal 9223372036854775808 is too large"
+}
+
+test "parser: if" {
+  expect parse_shown("if a {} else if let some(b) = c { d } else { 1 }") ==
+    "(st_expr (ex_if 2:1 (ex_name 2:4 a) (ex_block) (ex_if_let 2:14 (pat_variant 2:21 some (pat_bind 2:26 b)) " +
+      "(ex_name 2:31 c) (ex_block (st_expr (ex_name 2:35 d))) (ex_block (st_expr (ex_int 1))))))"
+  expect parse_shown("if a {}") == "(st_expr (ex_if 2:1 (ex_name 2:4 a) (ex_block)))"
+}
+
+test "parser: statements" {
+  expect parse_shown("let a = 1 var (b, c) = 2") ==
+    "(st_let 2:1 (pat_bind 2:5 a) (ex_int 1)) (st_var 2:11 (pat_tuple 2:15 (pat_bind 2:16 b) (pat_bind 2:19 c)) " +
+      "(ex_int 2))"
+  expect parse_shown("a = 1 a[i][j] = 2") ==
+    "(st_assign 2:1 a (ex_int 1)) (st_assign 2:7 a (ex_name 2:9 i) (ex_name 2:12 j) (ex_int 2))"
+  expect parse_shown("while a, max 3 { break continue return 1 }") ==
+    "(st_while 2:1 (ex_name 2:7 a) (ex_int 3) (body (st_break 2:18) (st_continue 2:24) (st_return 2:33 (ex_int 1))))"
+  expect parse_shown("while a { }") ==
+    "2:9 a while loop needs a cap on its iterations: while condition, max 1000 { ... }"
+  expect parse_shown("a[0] += 1") == "2:6 kite has no '+='; write a[0] = a[0] + value"
+  expect parse_shown("a.b[0] = 1") == "2:8 fields can't be assigned; build a new record with a = a.with(b: value)"
+  expect parse_shown("f().b = 1") == "2:7 fields can't be assigned; build a new record with x = x.with(b: value)"
+  expect parse_shown("1 = 1") == "2:3 only a var, or an index of one like xs[i], can be assigned"
+}
+
+test "parser: expect" {
+  expect parse_shown("\t expect a == b == c") ==
+    "(st_expect 2:3 asserts=false insert=25 replace=25..30 (source a == b) (indent \\x09 ) (ex_binary 2:12 == " +
+      "(ex_name 2:10 a) (ex_name 2:15 b)) (ex_name 2:20 c))"
+  expect parse_shown("expect (a == b)") ==
+    "(st_expect 2:1 asserts=true insert=25 replace=none (source (a == b)) (indent ) (ex_binary 2:11 == (ex_name " +
+      "2:9 a) (ex_name 2:14 b)))"
+  expect parse_shown("expect a == if b == c {} else {}") ==
+    "(st_expect 2:1 asserts=false insert=18 replace=18..42 (source a) (indent ) (ex_name 2:8 a) (ex_if 2:13 " +
+      "(ex_binary 2:18 == (ex_name 2:16 b) (ex_name 2:21 c)) (ex_block) (ex_block)))"
+  expect parse_shown("expect !a") ==
+    "(st_expect 2:1 asserts=true insert=19 replace=none (source !a) (indent ) (ex_not 2:8 (ex_name 2:9 a)))"
+  expect parse_shown("expect a + 1") ==
+    "(st_expect 2:1 asserts=false insert=22 replace=none (source a + 1) (indent ) (ex_binary 2:10 + (ex_name 2:8 " +
+      "a) (ex_int 1)))"
+}
+
+test "parser: declarations that end too soon" {
+  expect parse_error("1") == "1:1 expected 'type', 'enum', 'fn' or 'test' but found '1'"
+  expect parse_error("test t {}") == "1:6 expected the test's name as a string"
+  expect parse_error("fn f() -> Int {\n") == "2:1 expected '}' but found end of file"
+  expect parse_error("type T<a> {}") == "1:8 expected a type name but found 'a'"
+  expect parse_error("type T { a Int }") == "1:12 expected ':' but found 'Int'"
+  expect parse_error("fn f() -> Int { x.\"a\" }") == "1:19 expected a field or method name after '.'"
+  expect parse_error("fn f() -> Int { let = 1 }") == "1:21 expected a pattern but found '='"
+  expect parse_error("fn f() -> Int { T }") == "1:17 'T' is a type; build a value with T { field: value }"
+}

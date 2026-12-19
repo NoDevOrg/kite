@@ -1,0 +1,23 @@
+// This test fails. Its updates reach the recursion and item limits and are rolled back, and it
+// ends without checking all of them. It is apart from limits.kite because the interpreter runs
+// it twenty times slower after that file's big dicts.
+
+type Grow { depth: Int, size: Int }
+
+fn down(n: Int) -> Int { if n == 0 { 0 } else { down(n - 1) } }
+
+fn update(state: Int, by: Grow) -> Int {
+  if by.depth > 0 { return state + down(by.depth) + 1 }
+  range(0, 999999).append(1).append(2)
+}
+
+test "updates past the recursion limit" {
+  let app = start(0)
+  app.send(Grow { depth: 200000, size: 0 })
+  // This one just fits, so the failed one gave its depth back.
+  app.send(Grow { depth: 99990, size: 0 })
+  app.send(Grow { depth: 200000, size: 0 })
+  app.send(Grow { depth: 0, size: 0 })
+  app.expect_failure("recursion is deeper than 100000 calls")
+  expect app.state == 1
+}
