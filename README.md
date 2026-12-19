@@ -35,6 +35,7 @@ Kite is an early spike. Expect the language to change without notice.
 
 - **The interpreter runs the whole language.** `kite check` and `kite test` cover everything in [REFERENCE.md](REFERENCE.md), including app cores with effects and rollback.
 - **Whole programs compile to C.** `kite emit-program` turns a file and its tests into C that prints the same report as `kite test`, app cores included. Compiled programs have no step or memory budget.
+- **The lexer is also written in Kite.** [compiler/lexer.kite](compiler/lexer.kite) compiles to C and gives the same tokens as the Swift one. The `kite` command still uses the Swift lexer.
 - **The typed compiler covers a small part of it.** `kite emit-c` turns pure functions over Int, Bool, enums, flat records and one borrowed list into C, with typed Swift and TypeScript callers. The same C builds as a native object and as WebAssembly. It has no strings, multiplication, division or effects yet.
 - **No app can host a core yet.** Effects and rollback exist only in the test host, and budgets only in the interpreter.
 - **Type annotations are parsed and not checked.** A misspelled field fails when the test runs it.
@@ -116,6 +117,58 @@ To compare them on 80 other random functions and another random app core, build 
 
 ```sh
 python3 tools/randomcheck.py "$(mktemp -d)/random.kite" 80 2
+```
+
+### Call a compiled function from C
+
+A C program can call any top-level function that takes Strings and returns a String, or a `Result` of two Strings. Build the runtime with `-DKITE_NO_MAIN` to leave out the `main` that runs the tests. Save this as `/tmp/shout.kite`:
+
+```
+fn shout(text: String) -> String { text + "!" }
+```
+
+And this as `/tmp/main.c`:
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include "kite.h"
+
+extern KFn kv_shout;
+
+int main(void) {
+  KText argument = {"hello", 5}, result;
+  KStatus status = k_call_strings(&kv_shout, &argument, 1, &result);
+  fprintf(status == K_TRAPPED ? stderr : stdout, "%s\n", result.bytes);
+  free(result.bytes);
+  return status == K_RETURNED ? 0 : 1;
+}
+```
+
+```sh
+.build/release/kite emit-program /tmp/shout.kite > /tmp/shout.c
+clang -std=c11 -O2 -pthread -DKITE_NO_MAIN -I runtime /tmp/shout.c /tmp/main.c runtime/kite.c -o /tmp/shout
+/tmp/shout
+```
+
+It prints `hello!`. The status is `K_RETURNED` for a String or an `ok`, and `K_RETURNED_ERR` for an `err`. After a trap it is `K_TRAPPED`, and the result is the message with its place in the Kite source. Only one call can run at a time. [runtime/kite.h](runtime/kite.h) has the rest.
+
+## The compiler in Kite
+
+The aim is a Kite that builds with only a C compiler. So the compiler is being rewritten in Kite, one part at a time, and each part has to print the same bytes as its Swift counterpart. The lexer is the first. It is a pure function from the source to a list of tokens, and [compiler/main.c](compiler/main.c) reads the file and prints the result.
+
+```sh
+.build/release/kite emit-program compiler/lexer.kite > /tmp/lexer.c
+clang -std=c11 -O2 -pthread -DKITE_NO_MAIN -I runtime /tmp/lexer.c compiler/main.c runtime/kite.c -o /tmp/lexer
+/tmp/lexer examples/todos.kite
+```
+
+`kite dump-tokens examples/todos.kite` prints the same from the Swift lexer. [bootstrap-check.sh](bootstrap-check.sh) compares the two on every `.kite` file in the repository, on files that don't lex and on random edits. The compiled lexer stops with a message when its source or its output is over 1,000,000 bytes, which is the most a String can hold. The Swift lexer has no such limit. The [design](docs/specs/2026-12-19-kite-lexer-design.md) has the token format and the conventions for the parts that follow.
+
+To compare them on 10,000 other random edits, build both and run
+
+```sh
+python3 tools/lexcheck.py /tmp/lexer random 10000 2
 ```
 
 ## Compile a rule and generate bindings

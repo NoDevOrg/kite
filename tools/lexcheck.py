@@ -195,6 +195,7 @@ def edge_cases():
         ("text that isn't ASCII", 'a "é€😀" // ñ 😀\n"e\u0301"b'.encode()),
         ("every byte in a string", in_strings),
         ("every byte in a comment", b"".join(b"//" + bytes([b]) + b"\na" for b in range(256))),
+        ("every pair of symbols", b"".join(b"%c%c\n" % p for p in itertools.product(SYMBOLS, repeat=2)) + b"&&||&&&&"),
         ("escapes between broken characters", b'"\xe2\x82\\n\xac\\t\xf0\x9f\\\\\x98\x80\\"\xc3"'),
         ("three bytes from each class", triples),
         ("four bytes from each class", fours),

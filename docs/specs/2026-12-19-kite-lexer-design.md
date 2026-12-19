@@ -109,6 +109,44 @@ A List or String holds at most 1,000,000 items, and every value the Kite lexer m
 
 `program-check.sh` covers the two members in `fixtures/programs.kite` and `fixtures/failures.kite`.
 
+## Checked
+
+Run on 2026-12-19 on Linux (aarch64) with Swift 6.4.1 and its clang 21. CI runs the same scripts on macOS and on Linux x86-64.
+
+| Check | Result | What it doesn't cover |
+|---|---|---|
+| `./check.sh` | exit 0 | |
+| Files | 27 files with 51,308 tokens give the same dump, also with the sanitizers | Files with errors |
+| Errors | 433 sources print the same error, which is also the one written in `lexcheck.py` | Sources with more than one error. Both lexers stop at the first |
+| Edges | 24 inputs, 1,024 short ones and 2 unreadable paths give the same result | Paths that aren't UTF-8 |
+| Limits | 3 inputs over 1,000,000 trap with a message and exit with 3 | |
+| Interpreter | 27 files and 177 errors give the Swift dump under the default budgets. The largest file takes between 1,000,000 and 2,500,000 of the 10,000,000 steps | Sources that aren't valid UTF-8, since the interpreter can't hold them |
+| The lexer's own tests | 11 pass in both | |
+| Random edits, seed 1 in the script, with the sanitizers | 400 agree. 142 lexed | |
+| Random edits, seeds 2 to 6, by hand | 200,000 agree. 71,776 lexed, 11,232 of them with a repaired character. 27,544 ended in an unterminated string, 18,105 in an unknown escape and 82,575 in an unexpected character | Not part of `check.sh`. Everything after the first error of an edit |
+| Random edits, seed 7, with the sanitizers, by hand | 20,000 agree | The same |
+| Calls from C | 43 calls behave as written in `calls.c`, 27 of them also with the sanitizers | Calls from two threads at once, which aren't allowed |
+| `decode_utf8` | 6,859 lists of three bytes and 1,372 of four give the checksum of Python's decoder, in both | |
+| `randomcheck.py`, seeds 1 to 100, by hand | 40,000 tests agree | Text that isn't ASCII |
+
+The compiled lexer takes 77 ms for the 27 files, one process for each, and `kite dump-tokens` takes 139 ms. The largest file, 24 KB, takes 11 ms in both. Starting the process takes 0.4 ms of that for the compiled lexer and 5 ms for Swift. These are the best of 15 runs.
+
+Each of these was changed once in a copy of the repository. `bootstrap-check.sh` exited 1 every time, and 0 on an unchanged copy. The script stops at the first group that fails, so the other groups ran alone too.
+
+| Change | What failed |
+|---|---|
+| The Kite lexer has no `<=` | its own tests, files, random edits and the interpreter. The edges missed it, so they now have every pair of symbols |
+| The column of a token is one too small | its own tests and every group but limits |
+| The column of an unknown escape is one too small | its own tests, errors, random edits and the interpreter |
+| `unterminated text` instead of `unterminated string` | its own tests, errors, edges, random edits and the interpreter |
+| `decode_utf8` in the C runtime repairs an unfinished character byte by byte | edges, on 3 inputs. The 400 random edits didn't find it |
+| `bytes()` in the C runtime reads bytes as signed | the compiled tests and every group but the interpreter's |
+| The script expects 28 files | the file count |
+| The driver exits with 0 after an error | errors, edges and random edits |
+| The driver doesn't exit with 3 after a trap | limits |
+| A call from C doesn't take its own reference to the function | the calls and every group but limits and the interpreter's |
+| A call from C doesn't free what the function returned | the leak check |
+
 ## Not in this change
 
 - The parser, the checker and the emitter in Kite.
