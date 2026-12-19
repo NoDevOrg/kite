@@ -18,11 +18,18 @@ enum RunValue {
   val_string(String, Int, Int)
   val_list(List<RunValue>, Int)
   val_tuple(List<RunValue>, Int)
+  // A type, its fields and their values.
+  val_record(String, List<String>, List<RunValue>, Int)
+  // By the printed key, the key and the value. In a Set the value is unit.
+  val_dict(Dict<String, (RunValue, RunValue)>, Int)
+  val_set(Dict<String, (RunValue, RunValue)>, Int)
+  // What `x.then()` gives. It prints like `x` and isn't equal to it.
+  val_next(RunValue, Int)
   // A case, and what it holds.
   val_variant(String, List<RunValue>, Int)
   // A case that still needs this many values.
   val_constructor(String, Int)
-  val_closure(RunClosure, Int)
+  val_closure(RunClosure)
   val_builtin(String)
   // A method that isn't called yet, and what it belongs to.
   val_method(RunValue, String, Int)
@@ -34,7 +41,14 @@ enum RunValue {
 
 // A function and what it captured, the innermost variable first. A name can be there more than once, because
 // a cell that is still empty doesn't count.
-type RunClosure { params: List<String>, body: Expr, names: List<String>, values: List<RunValue>, scopes: RunScopes }
+type RunClosure {
+  params: List<String>
+  body: Expr
+  names: List<String>
+  values: List<RunValue>
+  scopes: RunScopes
+  id: Int
+}
 
 // What a function or a test needs to know about its variables. `early` has the names that a scope declares
 // after one of its lambdas has read them. The scope makes their cells when it opens. `shared` has the names
@@ -48,6 +62,7 @@ type RunProgram {
   globals: Dict<String, RunValue>
   limits: RunLimits
   cases: Dict<String, (String, Int)>
+  types: Dict<String, List<String>>
   // For the place of each lambda, the names that it or a lambda inside it reads, without its parameters.
   captures: Dict<Int, List<String>>
   // Whether a call has a label.
@@ -70,12 +85,20 @@ type RunDone { value: RunValue, error: String, items: Int, grown: Bool, large: B
 // What a call has to restore. `nodes`, `vals`, `loops` and `counts` are the sizes of those lists.
 type RunCall { closure: RunClosure, base: Int, nodes: Int, vals: Int, loops: Int, counts: Int }
 
+// What a test can reach: its size in items of 48 bytes, and the cells among it.
+type RunLive { size: Int, cells: Set<Int> }
+
+// What one walk over a function or a test finds. `captures` has the names that each lambda reads, by the
+// lambda's place. `labeled` says whether a call has a label, and `hosted` whether the names of an app core
+// come up.
+type RunFound { scopes: RunScopes, captures: List<(Int, List<String>)>, labeled: Bool, hosted: Bool }
+
 // The sizes that `break` and `continue` go back to.
 type RunLoop { nodes: Int, vals: Int, counts: Int }
 
 // What `kite test` prints. `form` is `text`, `quiet` or `json`, and the limits are numbers. It's `ok` if
 // every test passes. The text ends where the time goes, and the JSON has a NUL there. An empty error means
-// that the program needs an interpreter that can do more.
+// that the program uses an app core, which this interpreter can't run.
 fn dump_tests(path: String, source: String, form: String, failures: String, steps: String, memory: String, items: String) -> Result<String, String> {
   let own = match parse(source) {
     ok(program) -> program
@@ -92,8 +115,9 @@ fn dump_tests(path: String, source: String, form: String, failures: String, step
     items: items.to_int().or(1000000)
   }
   let (c, _) = check_declarations(program, size)
-  if !run_supported(program, size) { return err("") }
-  let results = run_tests(c, program, limits, size)
+  let (p, bodies, hosted) = run_prepare(c, program, limits, size)
+  if hosted && run_uses_app(program, size) { return err("") }
+  let results = run_tests(p, program.tests, bodies)
   let text = if form == "json" { run_json(path, results) } else { run_text(path, form == "quiet", limits.failures, results) }
   if results.all(result -> result.message == "") { ok(text) } else { err(text) }
 }
@@ -102,35 +126,40 @@ fn run_diagnostics(path: String, form: String, found: List<SourceError>) -> Stri
   if form == "json" { check_json(path, found) } else { found.map(e -> source_error_line(path, e)).join("") }
 }
 
-fn run_tests(c: Checker, program: Program, limits: RunLimits, size: Int) -> List<RunResult> {
+// What the tests share, the body of each test, and whether the names of an app core come up.
+fn run_prepare(c: Checker, program: Program, limits: RunLimits, size: Int) -> (RunProgram, List<RunClosure>, Bool) {
   var captures = dict()
   var labels = false
+  var hosted = false
   var globals = run_globals(c)
-  for f in program.fns {
-    let (scopes, found, labeled) = run_find_scopes(c, f.body, size)
-    for (place, names) in found { captures = captures.set(place, names) }
-    labels = labels || labeled
-    let closure = RunClosure { params: f.params, body: ex_block(f.body), names: [], values: [], scopes: scopes }
-    globals = globals.set(f.name, val_closure(closure, 0))
-  }
   var bodies = []
-  for t in program.tests {
-    let (scopes, found, labeled) = run_find_scopes(c, t.body, size)
-    for (place, names) in found { captures = captures.set(place, names) }
-    labels = labels || labeled
-    bodies = bodies.append(RunClosure { params: [], body: ex_block(t.body), names: [], values: [], scopes: scopes })
+  for (i, body) in (program.fns.map(f -> f.body) + program.tests.map(t -> t.body)).enumerated() {
+    let found = run_find_scopes(c, body, size)
+    for (place, names) in found.captures { captures = captures.set(place, names) }
+    labels = labels || found.labeled
+    hosted = hosted || found.hosted
+    let params = if i < program.fns.count { program.fns[i].params } else { [] }
+    let closure = RunClosure { params: params, body: ex_block(body), names: [], values: [], scopes: found.scopes, id: 0 }
+    if i < program.fns.count { globals = globals.set(program.fns[i].name, val_closure(closure)) } else { bodies = bodies.append(closure) }
   }
+  // The builtins win over cases and functions.
+  for name in ["range", "dict", "set", "min", "max", "abs"] { globals = globals.set(name, val_builtin(name)) }
   let p = RunProgram {
     globals: globals
     limits: limits
     cases: c.cases
+    types: c.types
     captures: captures
     labels: labels
     methods: run_methods()
   }
+  (p, bodies, hosted)
+}
+
+fn run_tests(p: RunProgram, tests: List<TestDecl>, bodies: List<RunClosure>) -> List<RunResult> {
   var meter = RunMeter { last: Loc { line: 1, col: 1 }, unsampled: 0 }
   var results = []
-  for (i, t) in program.tests.enumerated() {
+  for (i, t) in tests.enumerated() {
     let (result, after) = run_test(p, t, bodies[i], meter)
     results = results.append(result)
     meter = after
@@ -138,13 +167,11 @@ fn run_tests(c: Checker, program: Program, limits: RunLimits, size: Int) -> List
   results
 }
 
-// The cases and the builtins. A builtin wins over a case with its name.
 fn run_globals(c: Checker) -> Dict<String, RunValue> {
   var globals = dict()
   for (name, (_, arity)) in c.cases.entries() {
     globals = globals.set(name, if arity == 0 { val_variant(name, [], 0) } else { val_constructor(name, arity) })
   }
-  for name in ["range", "dict", "set", "min", "max", "abs"] { globals = globals.set(name, val_builtin(name)) }
   globals
 }
 
@@ -177,11 +204,11 @@ enum RunWalk {
 // A place as one number.
 fn run_place(loc: Loc) -> Int { loc.line * 4294967296 + loc.col }
 
-// Walks a function or a test in the order of the source. Also returns the names that each lambda reads, by the
-// lambda's place, and whether a call has a label.
-fn run_find_scopes(c: Checker, body: List<Stmt>, size: Int) -> (RunScopes, List<(Int, List<String>)>, Bool) {
+// Walks a function or a test in the order of the source.
+fn run_find_scopes(c: Checker, body: List<Stmt>, size: Int) -> RunFound {
   var waiting = [do_block(body)]
   var labeled = false
+  var hosted = false
   var captures = []
   var assigned = set()
   var early = set()
@@ -240,7 +267,10 @@ fn run_find_scopes(c: Checker, body: List<Stmt>, size: Int) -> (RunScopes, List<
       }
       do_expr(expr) -> {
         match expr {
-          ex_name(name, _) -> { if starts.count > 0 { names = names.append(name) } }
+          ex_name(name, _) -> {
+            if starts.count > 0 { names = names.append(name) }
+            hosted = hosted || name == "start" || name == "http"
+          }
           ex_lambda(params, inner, loc) -> {
             starts = starts.append(names.count)
             below = [do_expr(inner), do_lambda(run_place(loc), params)]
@@ -258,7 +288,8 @@ fn run_find_scopes(c: Checker, body: List<Stmt>, size: Int) -> (RunScopes, List<
   }
   var shared = set()
   for name in assigned.items() { if reads.has(name) { shared = shared.add(name) } }
-  (RunScopes { early: early, shared: shared, plain: early.count + shared.count == 0 }, captures, labeled)
+  let scopes = RunScopes { early: early, shared: shared, plain: early.count + shared.count == 0 }
+  RunFound { scopes: scopes, captures: captures, labeled: labeled, hosted: hosted }
 }
 
 // The expressions right inside one that isn't a block, a lambda or a call.
@@ -330,8 +361,12 @@ fn run_names(c: Dict<String, (String, Int)>, pattern: Pattern) -> List<String> {
 //
 // `mode` says what comes next: 0 starts `expr`, 1 gives `value` to what waits for it, 2 starts statement
 // `index` of `block`, 3 calls the function below the last `argc` values of `vals`, 4 returns `value` from the
-// current call, 5 changes a variable in place, 6 goes on with a method that calls a function, and -1 ends the
-// test.
+// current call, 5 changes a variable in place, 6 goes on with a method that calls a function, 7 counts the
+// memory and goes on with `after`, and -1 ends the test.
+//
+// `built` is the size of everything that was built, in items of 48 bytes. Once it reaches `wall`, the count
+// finds out how much of that the test can still reach. A value that may be large adds to `built` before it is
+// made, and waits in `pending` if it doesn't fit.
 fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (RunResult, RunMeter) {
   let step_limit = p.limits.steps
   let item_limit = p.limits.items
@@ -339,8 +374,14 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
   var last = meter.last
   var unsampled = meter.unsampled
   var steps = 0
-  // The numbers of values, which count up with what was built.
   var built = 1
+  // 1 MB is 21845 items and a bit. A small limit still leaves room for a small test, as in Swift, which doesn't
+  // look at the memory of one.
+  let memory_limit = p.limits.memory * 21845
+  let slack = max(memory_limit / 4, 4096)
+  var wall = max(memory_limit, slack)
+  var pending = 0
+  var after = 0
   // The number at the bottom stands for the end of the test.
   var nodes = [ex_int(0)]
   var ats = [0]
@@ -491,11 +532,37 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
               i = i + 1
             }
           }
-          built = built + found.count + 1
-          let made = RunClosure { params: params, body: inner, names: known, values: found, scopes: closure.scopes }
-          value = val_closure(made, built)
+          built = built + found.count + 5
+          let made = RunClosure { params: params, body: inner, names: known, values: found, scopes: closure.scopes, id: built }
+          value = val_closure(made)
         }
-        _ -> {}
+        ex_match(subject, _, _) -> {
+          nodes = nodes.append(expr)
+          ats = ats.append(slots.count * 4294967296)
+          expr = subject
+          mode = 0
+        }
+        ex_if_let(_, subject, _, _, _) -> {
+          nodes = nodes.append(expr)
+          ats = ats.append(slots.count * 4294967296)
+          expr = subject
+          mode = 0
+        }
+        ex_propagate(operand, _) -> {
+          nodes = nodes.append(expr)
+          ats = ats.append(slots.count * 4294967296)
+          expr = operand
+          mode = 0
+        }
+        ex_record(name, given, _) -> {
+          let fields = p.types.get(name).or([])
+          if fields.count == 0 { value = val_record(name, [], [], 0) } else {
+            nodes = nodes.append(expr)
+            ats = ats.append(slots.count * 4294967296)
+            expr = run_given(given, fields[0])
+            mode = 0
+          }
+        }
       }
     } else if mode == 1 {
       let top = nodes.count - 1
@@ -506,6 +573,10 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
       let height = at / 4294967296
       let phase = at % 4294967296
       while slots.count > height, max slots.count {
+        if !closure.scopes.plain {
+          // A lambda may still hold the cell, so the next count decides what becomes of it.
+          match slots[slots.count - 1] { val_cell(n) -> { built = built + run_cost(cells[n]) }, _ -> {} }
+        }
         slots = slots.drop_last()
         names = names.drop_last()
       }
@@ -776,8 +847,20 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
             }
           } else {
             let left = vals[vals.count - 1]
+            if op == "+" {
+              let cost = run_cost(left) + run_cost(value)
+              if built + cost > wall {
+                nodes = nodes.append(node)
+                ats = ats.append(at)
+                if cost >= 16384 { last = loc }
+                pending = cost
+                after = 1
+                mode = 7
+                continue
+              }
+              built = built + cost
+            }
             vals = vals.drop_last()
-            if op == "+" { built = built + run_cost(left) + run_cost(value) }
             let done = run_operate(op, left, value, item_limit, built)
             if done.large { last = loc }
             if done.items > 0 {
@@ -950,11 +1033,83 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
             }
           }
         }
+        ex_match(_, arms, loc) -> {
+          mode = -1
+          for arm in arms {
+            match run_match(p.cases, arm.pattern, value) {
+              some(found) -> {
+                for (name, item) in found {
+                  names = names.append(name)
+                  slots = slots.append(item)
+                }
+                expr = arm.body
+                mode = 0
+                break
+              }
+              none -> {}
+            }
+          }
+          if mode < 0 {
+            wrong = "no arm matched " + run_render(value)
+            place = loc
+          }
+        }
+        ex_if_let(pattern, _, then, otherwise, _) -> {
+          match run_match(p.cases, pattern, value) {
+            some(found) -> {
+              for (name, item) in found {
+                names = names.append(name)
+                slots = slots.append(item)
+              }
+              expr = then
+              mode = 0
+            }
+            none -> {
+              match otherwise {
+                some(other) -> {
+                  expr = other
+                  mode = 0
+                }
+                none -> { value = val_unit }
+              }
+            }
+          }
+        }
+        ex_record(name, given, _) -> {
+          let fields = p.types.get(name).or([])
+          vals = vals.append(value)
+          if phase + 1 < fields.count {
+            nodes = nodes.append(node)
+            ats = ats.append(at + 1)
+            expr = run_given(given, fields[phase + 1])
+            mode = 0
+          } else {
+            let first = vals.count - fields.count
+            built = built + fields.count + 1
+            value = val_record(name, fields, vals.slice(first, vals.count), built)
+            while vals.count > first, max vals.count { vals = vals.drop_last() }
+          }
+        }
+        ex_propagate(_, loc) -> {
+          let (tag, held) = match value { val_variant(tag, held, _) -> (tag, held), _ -> ("", []) }
+          if held.count == 1 && (tag == "ok" || tag == "some") { value = held[0] }
+          else if held.count == 1 && tag == "err" || held.count == 0 && tag == "none" { mode = 4 }
+          else {
+            wrong = "? needs a Result or an Option, got " + run_render(value)
+            place = loc
+            mode = -1
+          }
+        }
         // The end of the test.
         _ -> { mode = -1 }
       }
     } else if mode == 2 {
       value = val_unit
+      if built > wall {
+        after = 2
+        mode = 7
+        continue
+      }
       let stmts = match block { ex_block(list) -> list, _ -> [] }
       if index == stmts.count {
         mode = 1
@@ -1026,6 +1181,19 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
       let first = vals.count - argc
       var args = vals.slice(first, vals.count)
       let function = vals[first - 1]
+      let cost = match function {
+        val_method(receiver, name, _) -> run_method_cost(receiver, name, args, item_limit)
+        val_builtin(name) -> run_builtin_cost(name, args, item_limit)
+        _ -> 0
+      }
+      if built + cost > wall {
+        if cost >= 16384 { last = run_loc(calling) }
+        pending = cost
+        after = 3
+        mode = 7
+        continue
+      }
+      built = built + cost
       while vals.count >= first, max vals.count { vals = vals.drop_last() }
       value = val_unit
       let loc = run_loc(calling)
@@ -1039,7 +1207,7 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
       }
       mode = 1
       match function {
-        val_closure(callee, _) -> {
+        val_closure(callee) -> {
           if labeled.count > 0 {
             wrong = "functions take positional arguments; drop the labels"
           } else if argc != callee.params.count {
@@ -1088,7 +1256,6 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
               mode = 6
             }
           } else {
-            built = built + run_method_cost(receiver, name, args)
             let done = run_method(receiver, name, args, labeled, item_limit, built)
             if done.large { last = loc }
             if done.items > 0 {
@@ -1110,7 +1277,6 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
           }
         }
         val_builtin(name) -> {
-          built = built + run_builtin_cost(name, args, item_limit)
           let done = run_builtin(name, args, labeled.count, item_limit, built)
           if done.large { last = loc }
           if done.items > 0 {
@@ -1122,6 +1288,12 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
           }
           value = done.value
           wrong = done.error
+        }
+        val_constructor(name, arity) -> {
+          if labeled.count > 0 || args.count != arity { wrong = name + " takes " + arity.to_string() + " value(s)" } else {
+            built = built + arity + 1
+            value = val_variant(name, args, built)
+          }
         }
         _ -> { wrong = run_render(function) + " is not a function" }
       }
@@ -1212,8 +1384,29 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
             }
             target = val_list(items, built)
           }
+        } else if run_has_entries(target, method) {
+          wrong = run_entry_error(target, method, args, item_limit)
+          if wrong == "" {
+            let keyed = match target { val_dict(_, _) -> true, _ -> false }
+            var entries = match target { val_dict(held, _) -> held, val_set(held, _) -> held, _ -> dict() }
+            target = val_unit
+            let key = run_key(args[0])
+            built = built + 1
+            if method == "remove" { entries = entries.remove(key) } else {
+              if !entries.has(key) {
+                built = built + 3
+                unsampled = unsampled + 1
+                if unsampled >= 65536 {
+                  unsampled = 0
+                  last = run_loc(e)
+                }
+              }
+              entries = entries.set(key, (args[0], if keyed { args[1] } else { val_unit }))
+            }
+            target = if keyed { val_dict(entries, built) } else { val_set(entries, built) }
+          }
         } else {
-          built = built + run_method_cost(target, method, args)
+          built = built + run_method_cost(target, method, args, item_limit)
           let done = run_method(target, method, args, [], item_limit, built)
           target = done.value
           wrong = done.error
@@ -1225,6 +1418,19 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
         }
       }
       if cell >= 0 { cells[cell] = target } else { slots[i] = target }
+    } else if mode == 7 {
+      let live = run_live(vals, slots, value, calls.map(call -> call.closure).append(closure), cells, memory_limit)
+      if live.size + pending > memory_limit {
+        wrong = "test " + run_quote(t.name) + " needed more than " + p.limits.memory.to_string() + " MB of memory (--max-memory)"
+        place = last
+        mode = -1
+      } else {
+        for n in range(0, cells.count) { if !live.cells.has(n) { cells[n] = val_unit } }
+        while cells.count > 0 && !live.cells.has(cells.count - 1), max cells.count { cells = cells.drop_last() }
+        wall = built + max(memory_limit - live.size, slack)
+        pending = 0
+        mode = after
+      }
     } else {
       // A method that calls a function for each item: 0 is `map`, 1 `filter`, 2 `any`, 3 `all`, 4 `fold` and
       // 5 `sort_by`. `vals` has the list, the function, the result so far of a `fold`, and then the results.
@@ -1272,6 +1478,99 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
     }
   }
   (RunResult { name: t.name, message: wrong, loc: place }, RunMeter { last: last, unsampled: unsampled })
+}
+
+// The first expression that a record literal gives for a field.
+fn run_given(given: List<(String, Expr)>, name: String) -> Expr {
+  for (field, value) in given { if field == name { return value } }
+  ex_block([])
+}
+
+// Counts what a test can reach, up to a bit more than `limit`. A value that holds others is an item and one
+// for each of those, and three for each entry of a Dict or a Set. A lambda is four more, about what it takes in
+// Swift. Values with one number are one value.
+fn run_live(vals: List<RunValue>, slots: List<RunValue>, value: RunValue, closures: List<RunClosure>, cells: List<RunValue>, limit: Int) -> RunLive {
+  var size = 0
+  var seen = set()
+  var found = set()
+  var waiting = [vals, slots, [value], closures.map(closure -> val_closure(closure))]
+  // Every round looks at what one value holds.
+  while waiting.count > 0 && size <= limit, max 9223372036854775807 {
+    let items = waiting[waiting.count - 1]
+    waiting = waiting.drop_last()
+    for item in items {
+      var id = 0
+      var cost = 0
+      var held = []
+      match item {
+        val_int(_) -> {}
+        val_bool(_) -> {}
+        val_string(_, bytes, number) -> {
+          if bytes >= 48 {
+            id = number
+            cost = bytes / 48
+          }
+        }
+        val_list(inner, number) -> {
+          id = number
+          held = inner
+        }
+        val_tuple(inner, number) -> {
+          id = number
+          held = inner
+        }
+        val_record(_, _, inner, number) -> {
+          id = number
+          held = inner
+        }
+        val_variant(_, inner, number) -> {
+          id = number
+          held = inner
+        }
+        val_closure(closure) -> {
+          id = closure.id
+          held = closure.values
+          cost = 4
+        }
+        val_dict(entries, number) -> {
+          id = number
+          if !seen.has(number) {
+            held = entries.values().map((entry) -> entry.0) + entries.values().map((entry) -> entry.1)
+            cost = entries.count
+          }
+        }
+        val_set(entries, number) -> {
+          id = number
+          if !seen.has(number) {
+            held = entries.values().map((entry) -> entry.0)
+            cost = 2 * entries.count
+          }
+        }
+        val_method(receiver, _, number) -> {
+          id = number
+          held = [receiver]
+        }
+        val_next(state, number) -> {
+          id = number
+          held = [state]
+        }
+        val_cell(n) -> {
+          if !found.has(n) {
+            found = found.add(n)
+            size = size + 1
+            waiting = waiting.append([cells[n]])
+          }
+        }
+        _ -> {}
+      }
+      if id > 0 && !seen.has(id) {
+        seen = seen.add(id)
+        size = size + cost + held.count + 1
+        if held.count > 0 { waiting = waiting.append(held) }
+      }
+    }
+  }
+  RunLive { size: size, cells: found }
 }
 
 fn run_loc(expr: Expr) -> Loc { match expr { ex_call(_, _, loc) -> loc, _ -> Loc { line: 1, col: 1 } } }
@@ -1423,6 +1722,11 @@ fn run_cost(value: RunValue) -> Int {
   match value {
     val_list(items, _) -> items.count + 1
     val_string(_, size, _) -> size / 48 + 1
+    val_dict(entries, _) -> 3 * entries.count + 1
+    val_set(entries, _) -> 3 * entries.count + 1
+    val_record(_, _, held, _) -> held.count + 1
+    val_tuple(held, _) -> held.count + 1
+    val_variant(_, held, _) -> held.count + 1
     _ -> 1
   }
 }
@@ -1517,6 +1821,7 @@ fn run_index_error(container: RunValue, key: RunValue) -> String {
       _ -> "a list index must be an Int, got " + run_render(key)
     }
     val_string(_, _, _) -> "Strings can't be indexed; index their characters with s.chars()[i]"
+    val_dict(_, _) -> "Dicts can't be indexed; d.get(key) returns an Option"
     val_tuple(_, _) -> "tuples can't be indexed; read fields with t.0, t.1"
     _ -> run_render(container) + " can't be indexed"
   }
@@ -1534,6 +1839,14 @@ fn run_field(value: RunValue, name: String, methods: Set<String>, id: Int) -> Ru
           return run_fail("a " + items.count.to_string() + "-tuple has no field ." + name)
         }
         none -> {}
+      }
+    }
+    val_dict(entries, _) -> { if name == "count" { return run_give(val_int(entries.count)) } }
+    val_set(entries, _) -> { if name == "count" { return run_give(val_int(entries.count)) } }
+    val_record(kind, fields, held, _) -> {
+      for (i, field) in fields.enumerated() { if field == name { return run_give(held[i]) } }
+      if !methods.has(name) {
+        return run_fail(kind + " has no field '" + name + "'; its fields are " + fields.join(", "))
       }
     }
     _ -> {}
@@ -1568,6 +1881,13 @@ fn run_builtin_cost(name: String, args: List<RunValue>, limit: Int) -> Int {
 }
 
 fn run_builtin(name: String, args: List<RunValue>, labels: Int, limit: Int, id: Int) -> RunDone {
+  if name == "dict" || name == "set" {
+    if labels > 0 || args.count > 0 {
+      let hint = if name == "dict" { "add entries with .set(key, value)" } else { "add items with .add(item)" }
+      return run_fail(name + "() takes no arguments; " + hint)
+    }
+    return run_give(if name == "dict" { val_dict(dict(), 0) } else { val_set(dict(), 0) })
+  }
   let ints = args.map(arg -> match arg { val_int(n) -> some(n), _ -> none })
   let arity = if name == "abs" { 1 } else { 2 }
   if labels > 0 || args.count != arity || ints.contains(none) {
@@ -1610,19 +1930,40 @@ fn run_calls_back(receiver: RunValue, name: String) -> Int {
   }
 }
 
-// What a method may build, in items of 48 bytes. It's also more than the number of values that it makes.
-fn run_method_cost(receiver: RunValue, name: String, args: List<RunValue>) -> Int {
+// What a method may build, in items of 48 bytes. It's also more than the number of values that it makes. A
+// result that's past the limit on items is never built, so it costs nothing.
+fn run_method_cost(receiver: RunValue, name: String, args: List<RunValue>, limit: Int) -> Int {
   match receiver {
     val_list(items, _) -> match name {
-      "append" -> items.count + 2
+      "append" -> if items.count >= limit { 1 } else { items.count + 2 }
       "set" -> items.count + 1
       "drop_last" -> items.count + 1
       "reverse" -> items.count + 1
       "sort" -> items.count + 1
       "slice" -> items.count + 1
       "enumerated" -> 4 * items.count + 1
-      _ -> 3
+      "join" -> {
+        var size = match args.first() { some(val_string(_, more, _)) -> more * items.count, _ -> 0 }
+        for item in items { match item { val_string(_, more, _) -> { size = size + more }, _ -> {} } }
+        if size > limit { 1 } else { size / 48 + 1 }
+      }
+      _ -> items.count / 48 + 3
     }
+    val_string(_, size, _) -> match name {
+      "chars" -> size + 1
+      "bytes" -> if size > limit { 1 } else { size + 1 }
+      _ -> size / 48 + 1
+    }
+    val_dict(entries, _) -> match name {
+      "get" -> 2
+      "has" -> 1
+      "set" -> if run_entry_error(receiver, name, args, limit) != "" { 1 } else { 3 * entries.count + 4 }
+      _ -> 4 * entries.count + 4
+    }
+    val_set(entries, _) ->
+      if name == "has" || name == "add" && run_entry_error(receiver, name, args, limit) != "" { 1 }
+      else { 3 * entries.count + 4 }
+    val_record(_, _, held, _) -> held.count + 2
     _ -> 3
   }
 }
@@ -1630,8 +1971,25 @@ fn run_method_cost(receiver: RunValue, name: String, args: List<RunValue>) -> In
 // `limit` is how many items a value can hold, and `id` is the number for a new value. The numbers just below
 // it are free too, as many as the method costs.
 fn run_method(receiver: RunValue, name: String, args: List<RunValue>, labeled: List<(String, RunValue)>, limit: Int, id: Int) -> RunDone {
+  if name == "then" {
+    if args.count > 0 { return run_fail("then takes effects like http.get(url, on: action), not " + run_render(args[0])) }
+    return run_give(val_next(match receiver { val_next(state, _) -> state, _ -> receiver }, id))
+  }
+  let labels = labeled.count
   let done = match receiver {
-    val_list(items, _) -> run_list_method(items, name, args, labeled.count, limit, id)
+    val_list(items, _) -> run_list_method(items, name, args, labels, limit, id)
+    val_string(text, size, _) -> run_string_method(text, size, name, args, labels, limit, id)
+    val_record(kind, fields, held, _) -> if name == "with" { some(run_with(kind, fields, held, args, labeled, id)) } else { none }
+    val_variant(_, _, _) -> if name == "or" || name == "or_err" { some(run_or(receiver, name, args, labels, id)) } else { none }
+    val_dict(entries, _) -> run_entry_method(receiver, entries, name, args, labels, limit, id)
+    val_set(entries, _) -> run_entry_method(receiver, entries, name, args, labels, limit, id)
+    val_int(n) -> {
+      if name != "to_string" { none } else {
+        let message = run_count_error(name, args, labels, 0)
+        let digits = n.to_string()
+        some(if message != "" { run_fail(message) } else { run_give(val_string(digits, digits.bytes().count, id)) })
+      }
+    }
     _ -> none
   }
   match done {
@@ -1659,6 +2017,144 @@ fn run_change_error(count: Int, name: String, args: List<RunValue>, limit: Int) 
     }
     _ -> if args.count != 0 { "drop_last takes no arguments" } else { "" }
   }
+}
+
+fn run_string_method(text: String, size: Int, name: String, args: List<RunValue>, labels: Int, limit: Int, id: Int) -> Option<RunDone> {
+  if name == "slice" {
+    let count = text.count
+    return some(match run_bounds(args, labels, count) {
+      ok((low, high)) -> {
+        let part = text.slice(low, high)
+        // In a String of one-byte characters, places and bytes are the same.
+        run_give(val_string(part, if size == count { high - low } else { part.bytes().count }, id))
+      }
+      err(message) -> run_fail(message)
+    })
+  }
+  let known = match name {
+    "chars" -> true
+    "bytes" -> true
+    "lower" -> true
+    "is_alnum" -> true
+    "to_int" -> true
+    _ -> false
+  }
+  if !known { return none }
+  let message = run_count_error(name, args, labels, 0)
+  if message != "" { return some(run_fail(message)) }
+  some(match name {
+    "chars" -> {
+      let chars = text.chars()
+      let plain = chars.count == size
+      let items = chars.map(char -> val_string(char, if plain { 1 } else { char.bytes().count }, 0))
+      run_count(val_list(items, id), size)
+    }
+    "bytes" -> {
+      if size > limit { return some(run_fail(run_too_many("this list", size, limit))) }
+      run_count(val_list(text.bytes().map(b -> val_int(b)), id), size).with(large: size >= 16384)
+    }
+    "lower" -> {
+      let low = text.lower()
+      run_give(val_string(low, low.bytes().count, id))
+    }
+    "is_alnum" -> run_give(val_bool(text.is_alnum()))
+    _ -> run_give(run_some(match text.to_int() { some(n) -> some(val_int(n)), none -> none }, id))
+  })
+}
+
+// `record.with(field: value)`. The last of two values for a field counts.
+fn run_with(kind: String, fields: List<String>, held: List<RunValue>, args: List<RunValue>, labeled: List<(String, RunValue)>, id: Int) -> RunDone {
+  if args.count > 0 { return run_fail("with takes labeled values: " + kind + ".with(field: value)") }
+  var values = held
+  for (label, value) in labeled {
+    var at = -1
+    for (i, field) in fields.enumerated() { if at < 0 && field == label { at = i } }
+    if at < 0 { return run_fail(kind + " has no field '" + label + "'") }
+    values[at] = value
+  }
+  run_give(val_record(kind, fields, values, id))
+}
+
+// `or` and `or_err`, which only Options and Results have.
+fn run_or(receiver: RunValue, name: String, args: List<RunValue>, labels: Int, id: Int) -> RunDone {
+  let message = run_count_error(name, args, labels, 1)
+  if message != "" { return run_fail(message) }
+  let (tag, held) = match receiver { val_variant(tag, held, _) -> (tag, held), _ -> ("", []) }
+  if name == "or" {
+    if held.count == 1 && (tag == "some" || tag == "ok") { return run_give(held[0]) }
+    if held.count == 0 && tag == "none" || held.count == 1 && tag == "err" { return run_give(args[0]) }
+    return run_fail("or works on an Option or a Result, not " + run_render(receiver))
+  }
+  if held.count == 1 && tag == "some" { return run_give(val_variant("ok", held, id)) }
+  if held.count == 0 && tag == "none" { return run_give(val_variant("err", args, id)) }
+  run_fail("or_err turns an Option into a Result, not " + run_render(receiver))
+}
+
+// Dicts and Sets
+
+// The printed form of a key. The text for a String has no quote at its end, so it's no other value's.
+fn run_key(key: RunValue) -> String {
+  match key {
+    val_int(n) -> n.to_string()
+    val_string(text, _, _) -> "\"" + text
+    val_next(state, _) -> match state { val_string(text, _, _) -> "\"" + text, _ -> run_render(state) }
+    _ -> run_render(key)
+  }
+}
+
+// Whether the method changes the entries of a Dict or a Set.
+fn run_has_entries(target: RunValue, name: String) -> Bool {
+  match target {
+    val_dict(_, _) -> name == "set" || name == "remove"
+    val_set(_, _) -> name == "add" || name == "remove"
+    _ -> false
+  }
+}
+
+// The message for such a method, or nothing.
+fn run_entry_error(target: RunValue, name: String, args: List<RunValue>, limit: Int) -> String {
+  let (entries, what) = match target { val_dict(held, _) -> (held, "dict"), val_set(held, _) -> (held, "set"), _ -> (dict(), "") }
+  if args.count != (if name == "set" { 2 } else { 1 }) {
+    return name + " takes " + if name == "set" { "(key, value)" } else if what == "dict" { "one key" } else { "one item" }
+  }
+  if name == "remove" || entries.count < limit || entries.has(run_key(args[0])) { return "" }
+  run_too_many("this " + what, entries.count + 1, limit)
+}
+
+// Nothing if a Dict or a Set has no such method.
+fn run_entry_method(receiver: RunValue, entries: Dict<String, (RunValue, RunValue)>, name: String, args: List<RunValue>, labels: Int, limit: Int, id: Int) -> Option<RunDone> {
+  let keyed = match receiver { val_dict(_, _) -> true, _ -> false }
+  if run_has_entries(receiver, name) {
+    let message = run_entry_error(receiver, name, args, limit)
+    if message != "" { return some(run_fail(message)) }
+    let key = run_key(args[0])
+    let changed = if name == "remove" { entries.remove(key) } else { entries.set(key, (args[0], if keyed { args[1] } else { val_unit })) }
+    let grown = changed.count > entries.count
+    return some(run_give(if keyed { val_dict(changed, id) } else { val_set(changed, id) }).with(grown: grown))
+  }
+  let takes = match name {
+    "has" -> 1
+    "get" -> if keyed { 1 } else { -1 }
+    "keys" -> if keyed { 0 } else { -1 }
+    "values" -> if keyed { 0 } else { -1 }
+    "entries" -> if keyed { 0 } else { -1 }
+    "items" -> if keyed { -1 } else { 0 }
+    _ -> -1
+  }
+  if takes < 0 { return none }
+  let message = run_count_error(name, args, labels, takes)
+  if message != "" { return some(run_fail(message)) }
+  let held = if takes == 0 { entries.values() } else { [] }
+  some(run_give(match name {
+    "has" -> val_bool(entries.has(run_key(args[0])))
+    "get" -> match entries.get(run_key(args[0])) {
+      some((_, value)) -> val_variant("some", [value], id)
+      none -> val_variant("none", [], 0)
+    }
+    "values" -> val_list(held.map((entry) -> entry.1), id)
+    "entries" -> val_list(held.enumerated().map((item) -> val_tuple([item.1.0, item.1.1], id - 1 - item.0)), id)
+    _ -> val_list(held.map((entry) -> entry.0), id)
+  }))
 }
 
 fn run_some(value: Option<RunValue>, id: Int) -> RunValue {
@@ -2034,6 +2530,33 @@ fn run_equal(a: RunValue, b: RunValue) -> Bool {
         }
         _ -> false
       }
+      val_record(x, fields, xs, _) -> match right {
+        val_record(y, names, ys, _) -> {
+          inner = xs
+          other = ys
+          x == y && fields == names
+        }
+        _ -> false
+      }
+      val_dict(xs, _) -> match right {
+        val_dict(ys, _) -> {
+          let keys = xs.keys()
+          inner = xs.values().map((entry) -> entry.1)
+          // A key that's missing is an empty cell here, which is never equal.
+          other = keys.map(key -> match ys.get(key) { some((_, value)) -> value, none -> val_empty })
+          xs.count == ys.count
+        }
+        _ -> false
+      }
+      val_set(xs, _) -> match right { val_set(ys, _) -> xs.count == ys.count && xs.keys().all(key -> ys.has(key)), _ -> false }
+      val_next(x, _) -> match right {
+        val_next(y, _) -> {
+          inner = [x]
+          other = [y]
+          true
+        }
+        _ -> false
+      }
       val_constructor(x, _) -> match right { val_constructor(y, _) -> x == y, _ -> false }
       _ -> false
     }
@@ -2088,7 +2611,35 @@ fn run_render(value: RunValue) -> String {
             }
           }
           val_constructor(name, _) -> { out = out.append(name) }
-          val_closure(_, _) -> { out = out.append("<fn>") }
+          val_closure(_) -> { out = out.append("<fn>") }
+          val_next(state, _) -> { waiting = waiting.append(do_render(state)) }
+          val_record(name, fields, held, _) -> {
+            out = out.append(name + if held.count > 0 { " { " } else { " {}" })
+            if held.count > 0 { waiting = waiting.append(do_text(" }")) }
+            for back in range(0, held.count) {
+              let i = held.count - 1 - back
+              waiting = waiting.append(do_render(held[i]))
+              waiting = waiting.append(do_text((if i > 0 { ", " } else { "" }) + fields[i] + ": "))
+            }
+          }
+          val_dict(entries, _) -> {
+            out = out.append("dict()")
+            for (key, item) in entries.values().reverse() {
+              waiting = waiting.append(do_text(")"))
+              waiting = waiting.append(do_render(item))
+              waiting = waiting.append(do_text(", "))
+              waiting = waiting.append(do_render(key))
+              waiting = waiting.append(do_text(".set("))
+            }
+          }
+          val_set(entries, _) -> {
+            out = out.append("set()")
+            for (key, _) in entries.values().reverse() {
+              waiting = waiting.append(do_text(")"))
+              waiting = waiting.append(do_render(key))
+              waiting = waiting.append(do_text(".add("))
+            }
+          }
           val_builtin(name) -> { out = out.append("<" + name + ">") }
           val_method(_, name, _) -> { out = out.append("<method " + name + ">") }
           val_cell(_) -> {}
@@ -2121,7 +2672,7 @@ fn run_quote(text: String) -> String {
   out.append(34).decode_utf8()
 }
 
-// Like `run_render`, but a list that would go past `width` has a line for each item. `column` is where the value
+// Like `run_render`, but a list or a record that would go past `width` has a line for each item. `column` is where the value
 // starts.
 fn run_pretty(value: RunValue, indent: String, column: Int, width: Int) -> String {
   var out = []
@@ -2146,6 +2697,16 @@ fn run_pretty(value: RunValue, indent: String, column: Int, width: Int) -> Strin
                 lines = lines.append(do_text(",\n"))
               }
               if items.count == 0 { [] } else { [do_text("[\n")] + lines + [do_text(around + "]")] }
+            }
+            val_record(name, fields, held, _) -> {
+              var lines = []
+              for (i, item) in held.enumerated() {
+                let label = inner + fields[i] + ": "
+                lines = lines.append(do_text(label))
+                lines = lines.append(do_pretty(item, inner, label.count))
+                lines = lines.append(do_text(",\n"))
+              }
+              if held.count == 0 { [] } else { [do_text(name + " {\n")] + lines + [do_text(around + "}")] }
             }
             val_variant(name, held, _) ->
               if held.count != 1 { [] } else {
@@ -2310,37 +2871,29 @@ fn run_json(path: String, results: List<RunResult>) -> String {
   ].join("\n")
 }
 
-// Whether this interpreter can run the program.
-fn run_supported(program: Program, size: Int) -> Bool {
+// Whether the program uses the global `start` or `http`. Nothing else makes an app or an effect. The walk is the
+// checker's, because it knows which names are variables.
+fn run_uses_app(program: Program, size: Int) -> Bool {
   var waiting = program.tests.map(t -> ck_stmts(t.body, 0, check_scope(false))) +
-    program.fns.map(f -> ck_stmts(f.body, 0, check_scope(true)))
-  let c = Checker { types: dict(), enums: dict(), cases: dict(), globals: set(), size: size }
+    program.fns.map(f -> ck_stmts(f.body, 0, check_declare(check_scope(true), f.params, false)))
+  let (c, _) = check_declarations(program, size)
+  // The same cap as in `check`.
   while waiting.count > 0, max 3 * size + 1 {
     let item = waiting[waiting.count - 1]
     waiting = waiting.drop_last()
-    let (able, (below, _)) = match item {
-      ck_stmts(stmts, i, scope) -> {
-        let able = match stmts.at(i) {
-          _ -> true
-        }
-        (able, check_stmts(c, stmts, i, scope))
-      }
+    let (below, _) = match item {
+      ck_stmts(stmts, i, scope) -> check_stmts(c, stmts, i, scope)
       ck_expr(expr, scope) -> {
-        let able = match expr {
-          ex_name(name, _) -> scope.names.has(name) || !["start", "http", "dict", "set"].contains(name)
-          ex_record(_, _, _) -> false
-          ex_match(_, _, _) -> false
-          ex_if_let(_, _, _, _, _) -> false
-          ex_propagate(_, _) -> false
-          _ -> true
+        match expr {
+          ex_name(name, _) -> { if (name == "start" || name == "http") && !scope.names.has(name) { return true } }
+          _ -> {}
         }
-        (able, check_expr(c, expr, scope))
+        check_expr(c, expr, scope)
       }
     }
-    if !able { return false }
     for next in below { waiting = waiting.append(next) }
   }
-  true
+  false
 }
 
 // What the tests look at: the report without its last line, which has the time.

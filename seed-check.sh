@@ -67,7 +67,7 @@ fixed_point() {
 
 # Every .kite file in the checkout. The six with errors continue another file. Change the numbers when you
 # add or remove a file.
-files=31 clean=25 errors=483
+files=31 clean=25 errors=489
 check_files() {
   (cd "$root" && find . \( -name .git -o -name .build -o -name build \) -prune -o -name '*.kite' -type f -print) > files.txt
   seen=0 good=0 bad=0
