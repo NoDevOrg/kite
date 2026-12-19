@@ -35,8 +35,8 @@ Kite is an early spike. Expect the language to change without notice.
 
 - **The interpreter runs the whole language.** `kite check` and `kite test` cover everything in [REFERENCE.md](REFERENCE.md), including app cores with effects and rollback.
 - **Whole programs compile to C.** `kite emit-program` turns a file and its tests into C that prints the same report as `kite test`, app cores included. Compiled programs have no step or memory budget.
-- **The compiler to C is also written in Kite, and compiles itself.** [compiler/](compiler/) gives the same tokens, syntax tree, diagnostics and C as the Swift code. The C it prints for itself is committed, so a C compiler is enough to build a `kite` with `check`, `test` and `emit-program`.
-- **`kite test` is also written in Kite, without app cores.** It gives the same reports, under the same budgets. Testing an app core, `--record`, `--max-update-steps`, `kite watch` and the typed compiler need the Swift build for now.
+- **The compiler to C is also written in Kite, and compiles itself.** [compiler/](compiler/) gives the same tokens, syntax tree, diagnostics and C as the Swift code. The C it prints for itself is committed, so a C compiler is enough to build a `kite` with `check`, `test`, `watch` and `emit-program`.
+- **`kite test` is also written in Kite.** It gives the same reports as the Swift one, with app cores, under the same budgets, and `--record` writes the same bytes. Only the typed compiler still needs the Swift build.
 - **The typed compiler covers a small part of it.** `kite emit-c` turns pure functions over Int, Bool, enums, flat records and one borrowed list into C, with typed Swift and TypeScript callers. The same C builds as a native object and as WebAssembly. It has no strings, multiplication, division or effects yet.
 - **No app can host a core yet.** Effects and rollback exist only in the test host, and budgets only in the interpreter.
 - **Type annotations are parsed and not checked.** A misspelled field fails when the test runs it.
@@ -50,9 +50,7 @@ There are two builds of `kite`.
 |---|---|---|
 | Needs | GCC or Clang | Swift 6.2 or later |
 | `check`, `emit-program`, `dump-tokens`, `dump-ast` | yes | yes |
-| `kite test` with `--json`, `--quiet`, `--max-failures` and the budgets | yes | yes |
-| Test a file with an app core | compile the C from `emit-program` and run it | `kite test` |
-| `kite test` with `--record` or `--max-update-steps`, `kite watch` | no | yes |
+| `test` with all its flags, `watch` | yes | yes |
 | `emit-c`, `emit-header`, `emit-swift`, `emit-ts` | no | yes |
 
 ### From the seed, with a C compiler
@@ -62,13 +60,13 @@ There are two builds of `kite`.
 ```sh
 ./build.sh
 build/kite check examples/todos.kite
-build/kite test examples/algorithms.kite
+build/kite test examples/todos.kite
 build/kite emit-program examples/todos.kite > /tmp/todos.c
 cc -std=gnu11 -O2 -pthread -I runtime /tmp/todos.c runtime/kite.c -o /tmp/todos
 /tmp/todos
 ```
 
-The last command runs the tests in `todos.kite`, which has an app core. `kite test` from this build refuses such a file with a message and exits with 2. `build.sh` writes `build/kite` unless you name another file, so `./build.sh ~/.local/bin/kite` installs it. `CC` and `CFLAGS` choose the compiler and its flags. `CC` can have arguments, so the pinned Zig cross-compiles:
+The last command runs the tests of `todos.kite` as a compiled program and prints the same report as `build/kite test`. `build.sh` writes `build/kite` unless you name another file, so `./build.sh ~/.local/bin/kite` installs it. `CC` and `CFLAGS` choose the compiler and its flags. `CC` can have arguments, so the pinned Zig cross-compiles:
 
 ```sh
 mise install
@@ -101,7 +99,7 @@ mise install
 ./check.sh
 ```
 
-`./check.sh lexer parser checker` checks only those parts of the compiler in Kite, `./check.sh emitter` only the emitter, `./check.sh interpreter interpreter-files-{1,2,3}` only `kite test`. Add `-sanitized` to the name of a part to run it with the sanitizers. `./seed-check.sh` checks the build from the seed, and `./check.sh programs` everything else. CI runs them as separate jobs.
+`./check.sh lexer parser checker` checks only those parts of the compiler in Kite, `./check.sh emitter` only the emitter, `./check.sh interpreter interpreter-files-{1,2,3}` only `kite test`, and `./check.sh host` its app cores, `--record` and `watch`. Add `-sanitized` to the name of a part to run it with the sanitizers. `./seed-check.sh` checks the build from the seed, and `./check.sh programs` everything else. CI runs them as separate jobs.
 
 `check.sh` tests each example on a temporary copy and fails if a run changed the copy. Only `kite test --record` writes to a source file. Update the counts in [check.sh](check.sh) when you add tests to an example.
 

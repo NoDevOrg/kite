@@ -123,12 +123,12 @@ The driver writes only under `--record` and only when there is an edit.
 
 1. It puts the new source together in memory from the bytes that it read and tested.
 2. It finds the real file behind the path with `realpath`, so a symbolic link stays a link. It has to be a regular file that this user can write. Renaming would replace a read-only file without asking.
-3. It makes a temporary file in the same folder with `mkstemp`, writes, gives it the mode of the original, calls `fsync`, closes it and renames it over the original.
+3. It makes a temporary file in the same folder with `mkstemp`, writes, gives it the owner and the mode of the original, calls `fsync`, closes it and renames it over the original.
 4. It ignores `SIGXFSZ`, which would end it at a limit on the size of files, and goes on after a short write or `EINTR`. If a step fails, it removes the temporary file, prints `PATH: can't write the snapshots: REASON` on stdout, where Swift prints its error, and exits with 1. No report follows, as in Swift. The original is as it was.
 
 Anyone who reads the file sees the old or the new source, and never half of one. If the process is killed, a file named `.kite-XXXXXX` can stay behind.
 
-Not guaranteed: a change that someone else makes to the file while the tests run is overwritten, as in the Swift build, and hard links to the file keep the old source. The new file belongs to the user who runs `kite`, and loses access lists. A `--record` whose tests fail still writes, as in Swift. After a trap in the interpreter itself it writes nothing. The Swift build writes over the file in place, so it can leave half a file. It also works in a folder that it can't write, where this build fails.
+Not guaranteed: a change that someone else makes to the file while the tests run is overwritten, as in the Swift build, and hard links to the file keep the old source. The new file keeps its owner and group where the system lets this user set them, which often only root can, and loses access lists. A `--record` whose tests fail still writes, as in Swift. After a trap in the interpreter itself it writes nothing. The Swift build writes over the file in place, so it can leave half a file. It also works in a folder that it can't write, where this build fails.
 
 ## `watch`
 
@@ -182,6 +182,56 @@ The sentences about app cores, `--record`, `--max-update-steps` and `watch` go a
 - **Random programs.** App cores of `randomcheck.py` in both interpreters and compiled.
 - **Sanitizers.** The app fixtures, rollbacks and recording, with leak detection on Linux.
 - **The seed.** `seed-check.sh` compares `kite test` with every compiled program. Two differ, because compiled programs have no step budget: `language.kite` passes whole, and the update in `app-limits.kite` runs out of steps. Their reports are pinned. It also records a file to pinned bytes, and watches one.
+
+## Checked
+
+On Linux arm64 with 20 cores. CI has its own section below.
+
+**Speed.** The median time that `kite test` reports, of 41 runs or of 5 for the three longest, one at a time. The seed's build is `./build.sh` with GCC 13.
+
+| File | Swift | From the seed | |
+|---|---|---|---|
+| `examples/effects.kite` | 1.1 ms | 1.5 ms | 1.3x |
+| `examples/todos.kite` | 0.7 ms | 1.4 ms | 2.2x |
+| `examples/language.kite` | 92 ms | 366 ms | 4.0x |
+| `fixtures/apps.kite` | 2.1 ms | 4.1 ms | 1.9x |
+| `fixtures/rollback.kite` | 2.3 ms | 3.7 ms | 1.6x |
+| `fixtures/app-failures.kite` | 2.4 ms | 8.9 ms | 3.7x |
+| `fixtures/app-limits.kite` | 1,242 ms | 925 ms | 0.7x |
+| the trial core `cart.kite` | 2.4 ms | 7.5 ms | 3.2x |
+| the trial core `search.kite` | 1.2 ms | 3.3 ms | 2.8x |
+
+The interpreter was 1.7 to 4 times as slow as Swift's before this change, so nothing was profiled.
+
+**Random programs.** 80 programs with 32,000 tests, each with an app core, gave the same report in both interpreters and compiled. Both interpreters also agreed under 640 random small budgets and left the same bytes after `--record`. `bootstrap-check.sh host` runs 6 programs with 1,800 tests.
+
+**Each check broken once.** Each line is one change in a copy of the repository. All of them compile, and `./bootstrap-check.sh host` exited with 1 for each but the last, where `./bootstrap-check.sh emitter` did. The groups of `testcheck.py`, and `watchcheck.py`, failed when run by themselves.
+
+| Change | Fails | `seed-check.sh` |
+|---|---|---|
+| an effect matches without its body | record, errors | exits with 1 |
+| an effect without `on:` doesn't match one with it | rollback, updates, record, names | exits with 1 |
+| `respond` answers the newest checked effect | record | exits with 1 |
+| a rollback changes the state | rollback, updates, record | exits with 1 |
+| a rollback keeps the effects that the update had ready | rollback, record | passes |
+| an update's steps count for the test only | rollback, updates, record | exits with 1 |
+| no check for failed updates at the end of a test | rollback, updates, record, errors | exits with 1 |
+| another text for `http has no 'N'` | record, errors | exits with 1 |
+| one more space before a recorded value's lines | record | exits with 1 |
+| an edit starts one byte early | record, writes | exits with 1 |
+| one snapshot too many in the report | record | exits with 1 |
+| a plain run writes | rollback, writes, errors, names, watch | exits with 1 |
+| `watch` records | watch | exits with 1 |
+| no new seed | the emitter's part | exits with 1 |
+
+`record` finds so much because it also runs every tracked file but `app-limits.kite`. Two more groups, `files` and `random`, weren't run by themselves here.
+
+**What the checks don't cover.** A full disk is stood in for by a limit on the size of files. Nobody pulled the plug after a `rename`. Access lists, hard links and files of another owner are untested. `watch` runs on the local file systems of the machines, not on a network one. The width at which a value with characters of several code points wraps differs from Swift's, as allowed, and isn't compared.
+
+## Found and not fixed
+
+- A String with a carriage return and a newline in it is recorded as those two raw characters, in both builds. A literal can't span lines, so the file no longer parses. Kite has no escape for a carriage return, so this needs a change to the language.
+- The Swift build writes over the file in place.
 
 ## Not in this change
 

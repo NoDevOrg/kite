@@ -10,16 +10,17 @@ Kite is a small language for app logic. A program is one `.kite` file of `type`,
     --record                       # write missing and wrong expected values into the file
     --max-failures N               # show N failures in full, then group the rest (default 20)
     --json                         # every result as JSON, for tools
+./kite watch file.kite             # run the tests again after each change to the file
 ./kite emit-program file.kite      # print the program and its tests as C, to compile with runtime/kite.c
 ./kite dump-tokens file.kite       # print the file's tokens, one per line
 ./kite dump-ast file.kite          # print the file's syntax tree, one node per line
 ```
 
-There are two builds of `kite`. The one built with Swift does everything here. The one built from the seed with only a C compiler has no `--record`, and its `test` refuses a file that uses an app core. For such a file, compile the output of `emit-program` and run it.
+There are two builds of `kite`. One is built with Swift, and one from the seed with only a C compiler. Both do everything on this page.
 
 `emit-program` compiles everything on this page. Compiled programs have no step or memory budget, so an update that only the step budget would stop keeps running.
 
-Text that isn't ASCII is the one thing on which the builds differ. `kite test` from the Swift build counts a character as a reader sees it, so an `e` followed by a combining accent is one. It also treats two spellings of one character as equal, and `lower()` and `is_alnum()` know all of Unicode. `kite test` from the seed and compiled programs count Unicode code points, compare Strings byte by byte, and know only ASCII in `lower()` and `is_alnum()`.
+Text that isn't ASCII is the one thing on which the builds differ. `kite test` from the Swift build counts a character as a reader sees it, so an `e` followed by a combining accent is one. It also treats two spellings of one character as equal, and `lower()` and `is_alnum()` know all of Unicode. `kite test` from the seed and compiled programs count Unicode code points, compare Strings byte by byte, and know only ASCII in `lower()` and `is_alnum()`. That includes the text that `app.expect_failure` looks for.
 
 ## Syntax rules
 
@@ -185,7 +186,7 @@ test "parse_age rejects words" {
 
 - `expect a == b` fails the test with a diff when `a != b`. The first failing `expect` stops its test.
 - `expect a < b`, `expect a != b`, `expect a && b`, `expect a || b` and `expect !a` fail the test when the expression is false. A failed comparison prints both sides.
-- `expect a` with no operator has nothing to compare with, so it fails and prints the value of `a`. Write the `== b` yourself. `kite test --record` instead writes each missing value into the file, and replaces each wrong one, so read the diff before you keep it.
+- `expect a` with no operator has nothing to compare with, so it fails and prints the value of `a`. Write the `== b` yourself. `kite test --record` instead writes each missing value into the file, and replaces each wrong one, so read the diff before you keep it. An `expect` that runs more than once, in a loop or in a function that several tests call, gets the value of its first run. If it later gives another value, the test fails with `gives different values, and --record can write only one`.
 - A trap fails only its own test, and the rest still run. Past `--max-failures`, failures are grouped by the function an `expect` called or the place a trap fired.
 
 ## App cores (not needed for algorithms)

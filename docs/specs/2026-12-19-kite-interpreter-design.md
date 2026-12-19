@@ -1,5 +1,7 @@
 # The interpreter and `kite test` in Kite
 
+**Later change.** [App cores, `--record` and `watch` in Kite](2026-12-19-kite-test-host-design.md) adds what this page leaves out. Since then `kite test` from the seed refuses nothing, so decisions 2 and 8, the two rows about a sentence on stderr, and the checks for refused files no longer hold. `dump_tests` has two more parameters. The rest still describes the code.
+
 ## Why
 
 The aim is a Kite that builds and runs without Swift. A C compiler is enough to build a `kite` with `check` and `emit-program` from [the seed](2026-12-19-kite-seed-design.md). Running tests still needs the Swift build, or a C compiler for each change to a test. `kite test` is the loop that people and agents work in: no compile step, a budget for each test, and a report. This change writes the interpreter and the test runner in Kite, for everything except app cores. The next change adds those, `--record` and `watch`.
