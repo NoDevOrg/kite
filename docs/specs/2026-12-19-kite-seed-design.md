@@ -17,7 +17,7 @@ The aim is a Kite that builds and runs without Swift. The [emitter](2026-12-19-k
 2. **The seed is `seed/compiler.c` (my call).** It is what `emit-program` prints, byte for byte, for the joined source under the path `compiler.kite`. The name says what it is, because `runtime/kite.c` already exists. `.gitattributes` marks it as generated and stops git from changing its line ends. The emitter already prints a header comment.
 3. **`seed/join.sh <folder>` is the only place with the order of the parts and the path (coordinator for one place, my call for the script).** It writes `<folder>/compiler.kite`. Everything that compiles the compiler runs in that folder and passes the path `compiler.kite`. `bootstrap-check.sh` uses it too.
 4. **`seed/update.sh [kite]` regenerates the seed (coordinator).** See "Changing the compiler".
-5. **`build.sh [output]` builds `kite` (my call for the form).** It is a POSIX shell script, because a Makefile would need one more tool. It honours `CC`, with arguments in it, and `CFLAGS`, and writes `build/kite` unless told otherwise. `./build.sh ~/.local/bin/kite` installs it. `install.sh` still installs the Swift build.
+5. **`build.sh [output] [compiler.c]` builds `kite` (my call for the form).** The second argument is for the other scripts. It is a POSIX shell script, because a Makefile would need one more tool. It honours `CC`, with arguments in it, and `CFLAGS`, and writes `build/kite` unless told otherwise. `./build.sh ~/.local/bin/kite` installs it. `install.sh` still installs the Swift build.
 6. **The binary names what it can't do (coordinator).** `test`, `watch`, `emit-c`, `emit-header`, `emit-swift` and `emit-ts` print one sentence on stderr and exit with 2.
 7. **GCC and Clang, `-std=gnu11` (coordinator).** See "What the C needs".
 8. **`seed-check.sh` needs a C compiler and a POSIX shell (coordinator for the contents, my call for `sh`).** Without Python it skips one step and says so. With `--no-swift` it first fails if there is a Swift on the machine.
@@ -80,7 +80,7 @@ An edit that changes no byte of the C, such as a comment at the end of a line, l
 - `kite check`, `check --json` and `emit-program` on small sources with one error each from the lexer, the parser and the checker, with the whole output and the status pinned
 - the five examples, the fixtures and generated sources of `program-check.sh`, the two trial cores and the compiler's own tests, each compiled, run, and compared with pinned counts and exit status, and then all reports with the checksum
 - one sentence and status 2 for each command that needs Swift
-- `tools/algocheck.py` with `KITE` set to the new binary, and `CC` to its compiler. The tool ignored the exit status of the program it runs, and now requires the one that fits the report
+- `tools/algocheck.py` with `KITE` set to the new binary, and `CC` and `CFLAGS` to its compiler and flags. The tool ignored the exit status of the program it runs, and now requires the one that fits the report
 
 The generated sources move to `tools/small-programs.sh`, which both scripts run.
 
@@ -95,7 +95,7 @@ The generated sources move to `tools/small-programs.sh`, which both scripts run.
 | What | Who reports it | Exit |
 |---|---|---|
 | the C compiler fails or doesn't exist | `build.sh` passes its message and status on | not 0 |
-| more than one argument | `build.sh`, `seed/update.sh`, `seed/join.sh`, usage | 2 |
+| more than two arguments for `build.sh`, more than one for `seed/update.sh`, not exactly one for `seed/join.sh` | the script, with its usage | 2 |
 | the seed doesn't build, or can't compile `compiler/` | `seed/update.sh`, `seed-check.sh`, with the command that starts from Swift | 1 |
 | no agreement after five rounds | `seed/update.sh` | 1 |
 | the seed differs | `bootstrap-check.sh`, `seed-check.sh`, with the command | 1 |

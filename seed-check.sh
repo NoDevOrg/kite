@@ -104,6 +104,14 @@ check_messages() {
   echo 'test "x" { ( }' > parser.kite
   printf 'fn f(a: Int) -> Int { b }\ntest "x" { expect f(1) == nope }\n' > checker.kite
   says 1 "lexer.kite:1:12: error: unterminated string" "" "$kite" check lexer.kite
+  says 1 '[
+  {
+    "col" : 12,
+    "file" : "lexer.kite",
+    "line" : 1,
+    "message" : "unterminated string"
+  }
+]' "" "$kite" check lexer.kite --json
   says 1 "parser.kite:1:14: error: expected an expression but found '}'" "" "$kite" check parser.kite
   says 1 "checker.kite:1:23: error: unknown name 'b'; did you mean 'a'?
 checker.kite:2:27: error: unknown name 'nope'; did you mean 'none'?
