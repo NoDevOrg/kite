@@ -130,6 +130,10 @@ Inside a compiled module, an enum case can carry one Int, Bool or payload-free e
 
 Use concrete `Option<T>` or `Result<T, E>` annotations with the same scalar payloads. A function's return type or the parameter at a call supplies the type for `some`, `none`, `ok` and `err`, including inside branches. A match subject like `some(1)` has no such context. Pass it through a typed function first.
 
+## Example apps
+
+[examples/apps](examples/apps/README.md) has iOS, macOS, Android, Linux and web apps whose checkout button the compiled rule decides.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
