@@ -12,7 +12,7 @@ Kite is a small language for app logic. A program is one `.kite` file of `type`,
 ./kite emit-program file.kite      # print the program and its tests as C, to compile with runtime/kite.c
 ```
 
-`emit-program` compiles everything on this page except app cores. Compiled programs have no step or memory budget. They count Strings in Unicode code points, and their `lower()` and `is_alnum()` know only ASCII.
+`emit-program` compiles everything on this page. Compiled programs have no step or memory budget, so an update that only the step budget would stop keeps running. They count Strings in Unicode code points, and their `lower()` and `is_alnum()` know only ASCII.
 
 ## Syntax rules
 

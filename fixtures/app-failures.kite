@@ -1,0 +1,297 @@
+// Every test in this file fails, with the same message and place in the interpreter and as a
+// compiled program. There is a test for each message of the test host that needs an `update`.
+// The others are in failures.kite.
+
+type State { items: List<Int>, label: String }
+
+enum Action {
+  ask(Int)
+  ask_three
+  ask_lambda
+  ask_number
+  log(String)
+  answered(Result<Int, String>)
+  two(Int, Int)
+  crash(Int)
+  bad_then(Int)
+  leave_app(Int)
+  send_bad(State)
+}
+
+fn initial() -> State { State { items: [1], label: "start" } }
+
+fn update(s: State, action: Action) -> Next<State, Action> {
+  match action {
+    ask(n) -> s.then(http.get("/items/" + n.to_string(), on: answered))
+    ask_three -> s.then(http.get("/a", on: two), http.get("/b", on: x -> x), http.get("/c", on: 5))
+    ask_lambda -> s.then(http.get("/b", on: x -> 1 / x))
+    ask_number -> s.then(http.get("/c", on: 5))
+    log(text) -> s.then(http.post("/log", text))
+    answered(ok(n)) -> s.with(items: [s.items[n]])
+    answered(err(e)) -> s.with(label: e)
+    two(a, b) -> s
+    crash(n) -> s.with(items: [1 / n])
+    bad_then(n) -> s.then(http.get("/"), n)
+    leave_app(n) -> {
+      let app = start(initial())
+      app.send(ask(n))
+      s
+    }
+    send_bad(app) -> {
+      app.send()
+      s
+    }
+  }
+}
+
+// MARK: expect_effect
+
+test "a different kind of effect" {
+  let app = start(initial())
+  app.send(ask(1))
+  app.expect_effect(http.post("/items/1", 1))
+}
+test "a different url" {
+  let app = start(initial())
+  app.send(ask(1))
+  app.expect_effect(http.get("/items/2"))
+}
+test "a different body" {
+  let app = start(initial())
+  app.send(log("a \"b\""))
+  app.expect_effect(http.post("/log", "b"))
+}
+test "a different on:" {
+  let app = start(initial())
+  app.send(ask(1))
+  app.expect_effect(http.get("/items/1", on: ask))
+}
+test "a lambda for on: never matches" {
+  let app = start(initial())
+  app.send(ask(1))
+  app.expect_effect(http.get("/items/1", on: x -> answered(x)))
+}
+test "effects out of order" {
+  let app = start(initial())
+  app.send(ask(1))
+  app.send(log("x"))
+  app.expect_effect(http.post("/log", "x"))
+}
+test "no effects at all" {
+  let app = start(initial())
+  app.expect_effect(http.get("/items/1", on: answered))
+}
+test "every effect is checked" {
+  let app = start(initial())
+  app.send(ask(1))
+  app.expect_effect(http.get("/items/1"))
+  app.expect_effect(http.get("/items/1"))
+}
+test "an effect without on: is done once it's checked" {
+  let app = start(initial())
+  app.send(log("x"))
+  app.expect_effect(http.post("/log", "x"))
+  app.expect_effect(http.post("/log", "x"))
+}
+test "expect_effect takes one argument" {
+  let app = start(initial())
+  app.expect_effect()
+}
+test "expect_effect takes no labels" {
+  let app = start(initial())
+  app.expect_effect(http.get("/"), on: answered)
+}
+test "expect_effect takes an effect, also when nothing is pending" {
+  let app = start(initial())
+  app.expect_effect("/items")
+}
+
+// MARK: respond
+
+test "respond with nothing sent" {
+  let app = start(initial())
+  app.respond(ok(1))
+}
+test "respond before a check" {
+  let app = start(initial())
+  app.send(ask(1))
+  app.respond(ok(1))
+}
+test "respond to an effect without on:" {
+  let app = start(initial())
+  app.send(log("x"))
+  app.expect_effect(http.post("/log", "x"))
+  app.respond(ok(1))
+}
+test "respond twice" {
+  let app = start(initial())
+  app.send(ask(1))
+  app.expect_effect(http.get("/items/1"))
+  app.respond(ok(0))
+  app.respond(ok(0))
+}
+test "respond takes one argument" {
+  let app = start(initial())
+  app.respond()
+}
+test "respond to a case with two values" {
+  let app = start(initial())
+  app.send(ask_three)
+  app.expect_effect(http.get("/a"))
+  app.respond(1)
+}
+test "a trap in the on: lambda is not rolled back" {
+  let app = start(initial())
+  app.send(ask_lambda)
+  app.expect_effect(http.get("/b"))
+  app.respond(0)
+}
+test "respond when on: is not a function" {
+  let app = start(initial())
+  app.send(ask_number)
+  app.expect_effect(http.get("/c"))
+  app.respond(0)
+}
+test "a trap in an update that respond runs" {
+  let app = start(initial())
+  app.send(ask(1))
+  app.expect_effect(http.get("/items/1"))
+  app.respond(ok(7))
+}
+test "a wrong answer reaches the update" {
+  let app = start(initial())
+  app.send(ask(1))
+  app.expect_effect(http.get("/items/1"))
+  app.respond(7)
+}
+
+// MARK: send and failed updates
+
+test "send takes one argument" {
+  let app = start(initial())
+  app.send(ask(1), ask(2))
+}
+test "send takes no labels" {
+  let app = start(initial())
+  app.send(action: ask(1))
+}
+test "send evaluates its argument first" {
+  let app = start(initial())
+  app.send(ask(1 / 0))
+}
+test "a trap in an update that nobody checked" {
+  let app = start(initial())
+  app.send(crash(0))
+}
+test "several failures that nobody checked" {
+  let app = start(initial())
+  app.send(crash(0))
+  app.send(answered(ok(3)))
+  app.send(bad_then(4))
+  app.expect_failure("division by zero")
+}
+test "a failure with a message of several lines" {
+  let app = start(initial().with(items: range(0, 40)))
+  app.send(range(0, 30))
+}
+test "a failure in an app that an update sent to" {
+  let app = start(initial())
+  app.send(send_bad(app))
+}
+test "then takes effects" {
+  let app = start(initial())
+  app.send(bad_then(4))
+  app.expect_failure("something else")
+}
+test "expect_failure after updates that worked" {
+  let app = start(initial())
+  app.send(log("x"))
+  app.expect_failure("a \"quoted\" text")
+}
+test "expect_failure with the wrong text" {
+  let app = start(initial())
+  app.send(crash(0))
+  app.expect_failure("index")
+}
+test "expect_failure looks at the oldest failure only" {
+  let app = start(initial())
+  app.send(crash(0))
+  app.send(answered(ok(3)))
+  app.expect_failure("index")
+}
+test "expect_failure with an empty text" {
+  let app = start(initial())
+  app.send(crash(0))
+  app.expect_failure("")
+}
+test "expect_failure takes a String" {
+  let app = start(initial())
+  app.expect_failure(1)
+}
+test "expect_failure takes one argument" {
+  let app = start(initial())
+  app.expect_failure()
+}
+
+// MARK: The end of the test
+
+test "an effect that nobody checked" {
+  let app = start(initial())
+  app.send(ask(1))
+}
+test "effects left after a check" {
+  let app = start(initial())
+  app.send(log("a"))
+  app.send(ask(1))
+  app.send(ask_three)
+  app.expect_effect(http.post("/log", "a"))
+}
+test "an effect that nobody answered" {
+  let app = start(initial())
+  app.send(ask(1))
+  app.expect_effect(http.get("/items/1"))
+}
+test "effects come before failures" {
+  let app = start(initial())
+  app.send(crash(0))
+  app.send(ask(1))
+}
+test "the first app comes first" {
+  let a = start(initial())
+  let b = start(initial())
+  b.send(ask(1))
+  a.send(crash(0))
+}
+test "an app that an update started" {
+  let app = start(initial())
+  app.send(leave_app(3))
+}
+test "a failing test doesn't report its apps" {
+  let app = start(initial())
+  app.send(ask(1))
+  expect app.state.label == "other"
+}
+
+// MARK: Values of the host
+
+test "an app has one field" {
+  let app = start(initial())
+  app.pending
+}
+test "an app has no other methods" {
+  let app = start(initial())
+  app.append(1)
+}
+test "an app can't be called" {
+  let app = start(initial())
+  app(1)
+}
+test "an app's value" {
+  let app = start(initial())
+  expect [app, app.send]
+}
+test "a state with its effects" {
+  let app = start(initial())
+  app.send(ask(1))
+  expect update(app.state, ask(2)).then(http.post("/log", [app.state], on: x -> x))
+}

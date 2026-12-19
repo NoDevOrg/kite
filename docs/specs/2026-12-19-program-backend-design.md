@@ -1,5 +1,7 @@
 # Whole-program C backend
 
+App cores came in the next change. Its [design](2026-12-19-program-host-design.md) replaces decision 15. It also made the interpreter trap on `abs` of the smallest Int, which crashed it before, so that difference is gone from the list below.
+
 ## Why
 
 Kite's toolchain is written in Swift. The aim is a Kite that builds without Swift, and the first step is a compiler that turns any Kite program into C. `kite emit-c` can't grow into that. It compiles typed, pure functions and callers depend on its exact output. This adds a second mode beside it.
@@ -27,7 +29,7 @@ The steps after this one port the emitter to Kite and require its output to matc
 11. **Code shape (my call).** Each function owns an array of value slots, `V t[N]`, used as a stack. An expression compiles to statements that leave its result in slot `d` and use only the slots above it. Runtime calls take a pointer to the first operand, consume the operands and leave the result there. `return`, `break` and `continue` become `goto`, and the code at the label clears the slots the jump skipped. This keeps reference counts right on early exits without tracking temporaries in the emitter. The failure a trap reports lives in a static, not in a local of the function that called `setjmp`, so `longjmp` can't lose it.
 12. **Scopes (my call).** The interpreter looks names up when a lambda runs, in scopes that may have gained names since the lambda was made. `let f = x -> g(x)` followed by `let g = ...` in the same block calls the new `g`. To match, every name that a statement list declares and some lambda in the same function reads gets a cell. The block creates its cells, empty, on entry. A lambda that reads an empty cell falls back to the next scope out. Parameters and names bound by `match` or `if let` never change, so lambdas copy them. A lambda nested in another captures through it, empty cells included. A loop body is a new block each time round, so it gets new cells.
 13. **Dict and set identity (my call).** An entry stores its key's rendered text and is found by that text, as in `Value.swift`. Two dicts that are equal but were filled in a different order are different keys. Every lambda renders as `<fn>`, so all lambdas are one key. Setting an existing key replaces the stored key and keeps its position.
-14. **Sort (my call).** The runtime ports the comparison order of the sort in Swift 6's standard library. A list that can't be sorted reports the first pair that doesn't compare, so the order decides the message.
+14. **Sort (my call).** The runtime ports the comparison order of the sort in Swift 6's standard library, which sorts fewer than 64 items by insertion alone. A list that can't be sorted reports the first pair that doesn't compare, so the order decides the message.
 15. **Out of scope constructs (my call).** Only `start` creates an app and only `http` creates an effect. `emit-program` rejects either name where it means the builtin, and any `.then`, with the file, line and column on stderr and exit status 1. `app.send` needs no rule, because without `start` there is no app to send to.
 16. **Report path (my call).** The C file records the path given to `emit-program`, so the text report prints the same locations.
 
@@ -69,7 +71,6 @@ The checker already refuses unknown names, bad assignments, misplaced `break`, `
 
 - There are no step or memory budgets, so a program the interpreter stops for either one keeps running.
 - Swift counts grapheme clusters, treats canonically equal strings as equal and knows all of Unicode. The runtime counts code points, compares bytes and changes case only in ASCII. Results differ on combining sequences, on a carriage return followed by a newline, and on non-ASCII letters and digits.
-- `abs` of the smallest Int crashes the interpreter. Compiled, it traps with `integer overflow in abs`.
 - A call that would overrun the 1 GB stack before 100,000 calls traps with `this call ran out of stack`. The interpreter crashes when that happens to it.
 - `r.with(x: 1, y: 2)` with two unknown labels reports the first. The interpreter reports either one, and the choice changes between runs.
 - Memory held when a trap fires is not freed until the program exits.

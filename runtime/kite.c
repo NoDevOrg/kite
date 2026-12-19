@@ -168,6 +168,7 @@ static KObj *dying;
 static bool draining;
 
 static void free_dict(KDict *d);
+static void clear_app(KApp *app);
 
 static void free_object(KObj *obj) {
   switch (obj->kind) {
@@ -176,7 +177,9 @@ static void free_object(KObj *obj) {
   case K_LIST:
   case K_TUPLE:
   case K_RECORD:
-  case K_VARIANT: {
+  case K_VARIANT:
+  case K_EFFECT:
+  case K_NEXT: {
     KData *d = (KData *)obj;
     for (int64_t i = 0; i < d->count; i++) k_drop(&d->items[i]);
     free(d->items);
@@ -184,6 +187,7 @@ static void free_object(KObj *obj) {
   }
   case K_METHOD: k_drop(&((KMethod *)obj)->receiver); break;
   case K_CELL: k_drop(&((KCell *)obj)->value); break;
+  case K_APP: clear_app((KApp *)obj); break;
   case K_FN: k_clear(((KFn *)obj)->captured, 0, ((KFn *)obj)->captures); break;
   default: break;
   }
@@ -224,10 +228,27 @@ static bool same_string(const KStr *a, const KStr *b) {
   return a == b || (a->size == b->size && memcmp(a->bytes, b->bytes, (size_t)a->size) == 0);
 }
 
+// The parts of a call that builtins and methods need.
+typedef struct {
+  const char *name;
+  V *args;
+  int argc;
+  // Labeled arguments follow the positional ones.
+  KName *const *labels;
+  int labeled;
+  int line, col;
+} Call;
+
 struct KBuiltin {
   const char *name;
-  V (*run)(const KBuiltin *self, V *args, int argc, bool labeled, int line, int col);
+  V (*run)(const KBuiltin *self, const Call *c);
 };
+
+// Whether a newline at `i` ends a line. After a carriage return it doesn't, because Swift reads
+// the two as one character, which isn't equal to a newline.
+static bool is_newline(const char *bytes, int64_t i) {
+  return bytes[i] == '\n' && (i == 0 || bytes[i - 1] != '\r');
+}
 
 static void quote(Buffer *out, const KStr *s) {
   add_text(out, "\"");
@@ -235,7 +256,7 @@ static void quote(Buffer *out, const KStr *s) {
     switch (s->bytes[i]) {
     case '"': add_text(out, "\\\""); break;
     case '\\': add_text(out, "\\\\"); break;
-    case '\n': add_text(out, "\\n"); break;
+    case '\n': add_text(out, is_newline(s->bytes, i) ? "\\n" : "\n"); break;
     case '\t': add_text(out, "\\t"); break;
     default: add_bytes(out, &s->bytes[i], 1);
     }
@@ -267,6 +288,28 @@ static void render_items(Buffer *out, const KData *d, const char *open, const ch
   add_text(out, close);
 }
 
+static const V *callback(const KData *effect);
+
+static void render_effect(Buffer *out, const KData *d) {
+  add_text(out, d->effect->name);
+  add_text(out, "(");
+  for (int64_t i = 0; i < d->count; i++) {
+    if (i) add_text(out, ", ");
+    if (&d->items[i] == callback(d)) add_text(out, "on: ");
+    render(out, d->items[i]);
+  }
+  add_text(out, ")");
+}
+
+static void render_next(Buffer *out, const KData *d) {
+  render(out, d->items[0]);
+  for (int64_t i = 1; i < d->count; i++) {
+    add_text(out, ".then(");
+    render(out, d->items[i]);
+    add_text(out, ")");
+  }
+}
+
 // Prints a value as Kite source.
 static void render(Buffer *out, V v) {
   switch (v.kind) {
@@ -296,6 +339,10 @@ static void render(Buffer *out, V v) {
     add_text(out, v.builtin->name);
     add_text(out, ">");
     break;
+  case K_EFFECT: render_effect(out, v.data); break;
+  case K_NEXT: render_next(out, v.data); break;
+  case K_MODULE: add_text(out, "http"); break;
+  case K_APP: add_text(out, "<app>"); break;
   case K_EMPTY:
   case K_MEMBER:
   case K_CELL: break;  // never the value of an expression
@@ -304,7 +351,8 @@ static void render(Buffer *out, V v) {
 
 // MARK: Traps
 
-static jmp_buf test_end;
+// Where a trap goes: the end of the test, or the innermost app.send that is running an update.
+static jmp_buf *trap_target;
 static int depth;
 static char *stack_floor;
 
@@ -316,7 +364,7 @@ typedef struct {
 
 static Outcome outcome;
 
-// Ends the running test. In `format`, %s is a C string, %k a KStr, %b a Buffer, %d an int64_t
+// Ends the running update or test. In `format`, %s is a C string, %k a KStr, %b a Buffer, %d an int64_t
 // and %v a value printed as source.
 _Noreturn static void trap(int line, int col, const char *format, ...) {
   Buffer message = {0};
@@ -345,7 +393,7 @@ _Noreturn static void trap(int line, int col, const char *format, ...) {
   }
   va_end(args);
   outcome = (Outcome){true, line, col, message};
-  longjmp(test_end, 1);
+  longjmp(*trap_target, 1);
 }
 
 static void check_size(int64_t count, const char *what, int line, int col) {
@@ -489,10 +537,15 @@ static KDict *unique_dict(V *slot) {
 
 // MARK: Equality
 
+static bool same_effect(const KData *a, const KData *b);
+
 static bool equal(V a, V b) {
   if (a.kind != b.kind) return false;
   switch (a.kind) {
-  case K_UNIT: return true;
+  case K_UNIT:
+  case K_MODULE: return true;
+  case K_APP: return a.app == b.app;
+  case K_EFFECT: return same_effect(a.data, b.data);
   case K_INT:
   case K_BOOL: return a.i == b.i;
   case K_STR: return same_string(a.str, b.str);
@@ -513,6 +566,7 @@ static bool equal(V a, V b) {
     // fall through
   case K_LIST:
   case K_TUPLE:
+  case K_NEXT:
     if (a.data->count != b.data->count) return false;
     for (int64_t i = 0; i < a.data->count; i++) {
       if (!equal(a.data->items[i], b.data->items[i])) return false;
@@ -704,40 +758,40 @@ void k_set_index(V *variable, V *s, int n, int line, int col) {
 
 // MARK: Builtins
 
-static void need_ints(const KBuiltin *self, int arity, V *args, int argc, bool labeled, int line, int col) {
-  bool ok = argc == arity && !labeled;
-  for (int i = 0; i < argc; i++) ok = ok && args[i].kind == K_INT;
-  if (!ok) trap(line, col, "%s takes %d Int(s)", self->name, (int64_t)arity);
+static void need_ints(const KBuiltin *self, int arity, const Call *c) {
+  bool ok = c->argc == arity && !c->labeled;
+  for (int i = 0; i < c->argc; i++) ok = ok && c->args[i].kind == K_INT;
+  if (!ok) trap(c->line, c->col, "%s takes %d Int(s)", self->name, (int64_t)arity);
 }
 
-static V run_min(const KBuiltin *self, V *args, int argc, bool labeled, int line, int col) {
-  need_ints(self, 2, args, argc, labeled, line, col);
-  return args[1].i < args[0].i ? args[1] : args[0];
+static V run_min(const KBuiltin *self, const Call *c) {
+  need_ints(self, 2, c);
+  return c->args[1].i < c->args[0].i ? c->args[1] : c->args[0];
 }
 
-static V run_max(const KBuiltin *self, V *args, int argc, bool labeled, int line, int col) {
-  need_ints(self, 2, args, argc, labeled, line, col);
-  return args[1].i > args[0].i ? args[1] : args[0];
+static V run_max(const KBuiltin *self, const Call *c) {
+  need_ints(self, 2, c);
+  return c->args[1].i > c->args[0].i ? c->args[1] : c->args[0];
 }
 
-static V run_abs(const KBuiltin *self, V *args, int argc, bool labeled, int line, int col) {
-  need_ints(self, 1, args, argc, labeled, line, col);
-  if (args[0].i == INT64_MIN) trap(line, col, "integer overflow in abs");
-  return k_int(args[0].i < 0 ? -args[0].i : args[0].i);
+static V run_abs(const KBuiltin *self, const Call *c) {
+  need_ints(self, 1, c);
+  if (c->args[0].i == INT64_MIN) trap(c->line, c->col, "integer overflow in abs");
+  return k_int(c->args[0].i < 0 ? -c->args[0].i : c->args[0].i);
 }
 
-static V run_range(const KBuiltin *self, V *args, int argc, bool labeled, int line, int col) {
+static V run_range(const KBuiltin *self, const Call *c) {
   (void)self;
-  if (argc != 2 || labeled || args[0].kind != K_INT || args[1].kind != K_INT) {
-    trap(line, col, "range takes (from, to) and counts from up to, not including, to");
+  if (c->argc != 2 || c->labeled || c->args[0].kind != K_INT || c->args[1].kind != K_INT) {
+    trap(c->line, c->col, "range takes (from, to) and counts from up to, not including, to");
   }
-  int64_t from = args[0].i, to = args[1].i, count;
+  int64_t from = c->args[0].i, to = c->args[1].i, count;
   if (from >= to) return data_value(new_data(K_LIST, 0));
   if (__builtin_sub_overflow(to, from, &count)) count = INT64_MAX;
   if (count > MAX_ITEMS) {
     char what[64];
     snprintf(what, sizeof what, "range(%lld, %lld)", (long long)from, (long long)to);
-    check_size(count, what, line, col);
+    check_size(count, what, c->line, c->col);
   }
   KData *list = new_data(K_LIST, count);
   for (int64_t i = from; i < to; i++) push(list, k_int(i));
@@ -747,15 +801,15 @@ static V run_range(const KBuiltin *self, V *args, int argc, bool labeled, int li
 const KBuiltin k_min = {"min", run_min}, k_max = {"max", run_max}, k_abs = {"abs", run_abs};
 const KBuiltin k_range = {"range", run_range};
 
-static V run_dict(const KBuiltin *self, V *args, int argc, bool labeled, int line, int col) {
-  (void)self, (void)args;
-  if (argc || labeled) trap(line, col, "dict() takes no arguments; add entries with .set(key, value)");
+static V run_dict(const KBuiltin *self, const Call *c) {
+  (void)self;
+  if (c->argc || c->labeled) trap(c->line, c->col, "dict() takes no arguments; add entries with .set(key, value)");
   return new_dict(K_DICT);
 }
 
-static V run_set(const KBuiltin *self, V *args, int argc, bool labeled, int line, int col) {
-  (void)self, (void)args;
-  if (argc || labeled) trap(line, col, "set() takes no arguments; add items with .add(item)");
+static V run_set(const KBuiltin *self, const Call *c) {
+  (void)self;
+  if (c->argc || c->labeled) trap(c->line, c->col, "set() takes no arguments; add items with .add(item)");
   return new_dict(K_SET);
 }
 
@@ -786,6 +840,9 @@ static Method method_of(KName *name) {
 
 static bool parse_int(const char *bytes, int64_t size, int64_t *result);
 
+static const KBuiltin k_http_get, k_http_post;
+static V app_state(const KApp *app);
+
 // Reads a field into `out`. Returns false when `name` is a method, and traps when it's neither.
 static bool read_field(V v, KName *name, V *out, int line, int col) {
   int64_t i;
@@ -803,6 +860,18 @@ static bool read_field(V v, KName *name, V *out, int line, int col) {
       add_text(&fields, type->fields[i]->text);
     }
     trap(line, col, "%s has no field '%s'; its fields are %b", type->name, name->text, &fields);
+  }
+  if (v.kind == K_MODULE) {
+    bool get = strcmp(name->text, "get") == 0;
+    if (!get && strcmp(name->text, "post") != 0) {
+      trap(line, col, "http has no '%s'; it has get and post", name->text);
+    }
+    *out = k_builtin(get ? &k_http_get : &k_http_post);
+    return true;
+  }
+  if (v.kind == K_APP && strcmp(name->text, "state") == 0) {
+    *out = k_dup(app_state(v.app));
+    return true;
   }
   bool count = strcmp(name->text, "count") == 0;
   if ((v.kind == K_DICT || v.kind == K_SET) && count) {
@@ -942,7 +1011,9 @@ static V sorted(KData *items, V *keys, int line, int col) {
   }
   Run runs[64];
   int count = 0;
-  for (int64_t start = 0; start < n; start = runs[count - 1].end) {
+  // Swift sorts a list this short by insertion alone, without looking for a run first.
+  if (n <= shortest) insertion_sort(&s, order, 0, 1, n);
+  for (int64_t start = n <= shortest ? n : 0; start < n; start = runs[count - 1].end) {
     Run run = next_run(&s, order, start, n);
     if (run.end < n && run.end - start < shortest) {
       int64_t end = start + shortest < n ? start + shortest : n;
@@ -970,17 +1041,6 @@ static V sorted(KData *items, V *keys, int line, int col) {
 }
 
 // MARK: Methods
-
-// The parts of a method call that its helpers need.
-typedef struct {
-  const char *name;
-  V *args;
-  int argc;
-  // Labeled arguments follow the positional ones.
-  KName *const *labels;
-  int labeled;
-  int line, col;
-} Call;
 
 static void need_args(const Call *c, int n) {
   static const char *const shapes[] = {"no arguments", "one argument", "two arguments"};
@@ -1137,7 +1197,8 @@ static V list_method(V receiver, Method m, const Call *c) {
     int64_t from, to;
     slice_bounds(c, n, &from, &to);
     KData *out = new_data(K_LIST, to - from);
-    push_copies(out, list->items + from, to - from);
+    // An empty list has no items to point into, and C doesn't allow NULL + 0.
+    if (to > from) push_copies(out, list->items + from, to - from);
     return data_value(out);
   }
   case M_reverse: {
@@ -1288,10 +1349,257 @@ static void with(V *record, const Call *c) {
   }
 }
 
+// MARK: Effects and apps
+
+static V run_http(const KBuiltin *self, const Call *c) {
+  int arity = self == &k_http_get ? 1 : 2;
+  bool ok = c->argc == arity && c->args[0].kind == K_STR;
+  for (int i = 0; i < c->labeled; i++) ok = ok && strcmp(c->labels[i]->text, "on") == 0;
+  if (!ok) {
+    trap(c->line, c->col, "%s takes %s; on: is optional", self->name,
+         arity == 1 ? "(url, on: action)" : "(url, body, on: action)");
+  }
+  KData *effect = new_data(K_EFFECT, arity + 1);
+  effect->effect = self;
+  for (int i = 0; i < arity; i++) push(effect, k_move(&c->args[i]));
+  // The last of two labels with one name counts.
+  if (c->labeled) push(effect, k_move(&c->args[arity + c->labeled - 1]));
+  return data_value(effect);
+}
+
+static const KBuiltin k_http_get = {"http.get", run_http}, k_http_post = {"http.post", run_http};
+
+// The `on:` value of an effect, or NULL.
+static const V *callback(const KData *effect) {
+  int arity = effect->effect == &k_http_get ? 1 : 2;
+  return effect->count > arity ? &effect->items[arity] : NULL;
+}
+
+// An effect without `on:` matches one with any `on:`, so a test can leave it out.
+static bool same_effect(const KData *a, const KData *b) {
+  if (a->effect != b->effect) return false;
+  const V *x = callback(a), *y = callback(b);
+  int64_t arguments = a->count - (x != NULL);
+  for (int64_t i = 0; i < arguments; i++) {
+    if (!equal(a->items[i], b->items[i])) return false;
+  }
+  return !x || !y || equal(*x, *y);
+}
+
+// `value.then(effect, ...)`, which every value but http has. Labeled arguments are ignored.
+static void then(V *s, const Call *c) {
+  for (int i = 0; i < c->argc; i++) {
+    if (c->args[i].kind != K_EFFECT) {
+      trap(c->line, c->col, "then takes effects like http.get(url, on: action), not %v", c->args[i]);
+    }
+  }
+  if (s[0].kind != K_NEXT) build(s, K_NEXT, 1);
+  KData *next = unique_data(&s[0]);
+  for (int i = 0; i < c->argc; i++) push(next, k_move(&c->args[i]));
+}
+
+// A running core inside a test.
+struct KApp {
+  KObj head;
+  V state;
+  V pending;  // a list of the effects the test hasn't finished with, oldest first
+  int64_t asserted;  // how many of them, from the front, expect_effect has checked
+  // Updates that were rolled back, oldest first, until the test checks them.
+  Outcome *failures;
+  int64_t failure_count;
+};
+
+// The apps of the running test, in the order they started. Each holds a reference.
+static KData apps = {.head = {{1}, K_LIST}};
+
+static V app_state(const KApp *app) { return app->state; }
+
+static V run_start(const KBuiltin *self, const Call *c) {
+  (void)self;
+  if (c->argc != 1 || c->labeled) trap(c->line, c->col, "start takes one argument, the initial state");
+  KApp *app = allocate(sizeof *app);
+  *app = (KApp){.head = {{1}, K_APP}, .state = k_move(&c->args[0]), .pending = data_value(new_data(K_LIST, 0))};
+  V value = {.kind = K_APP, .app = app};
+  push(&apps, k_dup(value));
+  return value;
+}
+
+const KBuiltin k_start = {"start", run_start};
+
+// Lets go of everything an app holds.
+static void clear_app(KApp *app) {
+  k_drop(&app->state);
+  k_drop(&app->pending);
+  for (int64_t i = 0; i < app->failure_count; i++) free(app->failures[i].message.bytes);
+  free(app->failures);
+  app->failures = NULL;
+  app->failure_count = 0;
+}
+
+// Ends the test's apps. Clearing them first lets go of apps that hold each other.
+static void end_apps(void) {
+  for (int64_t i = 0; i < apps.count; i++) clear_app(apps.items[i].app);
+  while (apps.count) k_drop(&apps.items[--apps.count]);
+}
+
+// Calls `update` with a trap target of its own. Returns false if it trapped, and leaves the
+// trap in `outcome`. What the update held then stays in memory until the program exits.
+// Nothing here may change a local between setjmp and a trap.
+static bool run_update(V update, V state, V action, V *result, int line, int col) {
+  jmp_buf here, *outer = trap_target;
+  const int outer_depth = depth;
+  if (setjmp(here) == 0) {
+    trap_target = &here;
+    *result = apply(update, 2, k_dup(state), k_dup(action), line, col);
+    trap_target = outer;
+    return true;
+  }
+  trap_target = outer;
+  depth = outer_depth;
+  return false;
+}
+
+// Runs one action. A failed update adds nothing to the app but its failure. It doesn't undo
+// what the update itself sent to this app or to another, as in the interpreter.
+static void send(KApp *app, V action, int line, int col) {
+  V update = k_app_update(), result;
+  if (update.kind == K_EMPTY) trap(line, col, "app.send needs a top-level fn update(state, action)");
+  if (run_update(update, app->state, action, &result, line, col)) {
+    if (result.kind == K_NEXT) {
+      push_copies(app->pending.data, result.data->items + 1, result.data->count - 1);
+      k_set(&app->state, k_dup(result.data->items[0]));
+      k_drop(&result);
+    } else {
+      k_set(&app->state, result);
+    }
+    return;
+  }
+  Outcome failure = outcome;
+  outcome = (Outcome){0};
+  Buffer message = {0};
+  add_text(&message, "update(");
+  render(&message, action);
+  add_text(&message, ") failed and was rolled back: ");
+  add_bytes(&message, failure.message.bytes, failure.message.size);
+  free(failure.message.bytes);
+  failure.message = message;
+  app->failures = resize(app->failures, (size_t)(app->failure_count + 1) * sizeof failure);
+  app->failures[app->failure_count++] = failure;
+}
+
+static void remove_pending(KApp *app, int64_t i) {
+  KData *pending = app->pending.data;
+  k_drop(&pending->items[i]);
+  memmove(&pending->items[i], &pending->items[i + 1], (size_t)(pending->count - i - 1) * sizeof(V));
+  pending->count--;
+}
+
+static void expect_effect(KApp *app, V wanted, int line, int col) {
+  if (wanted.kind != K_EFFECT) trap(line, col, "expect_effect takes an effect, like http.get(\"/todos\")");
+  const KData *pending = app->pending.data;
+  if (app->asserted >= pending->count) {
+    trap(line, col, "expected %v but no unchecked effects are pending", wanted);
+  }
+  V actual = pending->items[app->asserted];
+  if (!same_effect(wanted.data, actual.data)) {
+    trap(line, col, "the next effect doesn't match\n- expected %v\n+ actual   %v", wanted, actual);
+  }
+  // Nothing will answer an effect without `on:`, so the test is done with it.
+  if (callback(actual.data)) app->asserted++;
+  else remove_pending(app, app->asserted);
+}
+
+// Answers the oldest checked effect. It's gone before its `on:` runs, whose traps aren't an
+// update's and aren't rolled back.
+static void respond(KApp *app, V *response, int line, int col) {
+  if (app->asserted == 0) {
+    trap(line, col, "nothing to respond to; check an effect with app.expect_effect first");
+  }
+  V on = k_dup(*callback(app->pending.data->items[0].data));
+  remove_pending(app, 0);
+  app->asserted--;
+  V action = apply(on, 1, k_move(response), k_unit(), line, col);
+  k_drop(&on);
+  send(app, action, line, col);
+  k_drop(&action);
+}
+
+// Whether `text` holds `part`. Nothing holds the empty string, as in Swift's Foundation.
+static bool holds(const Buffer *text, const KStr *part) {
+  size_t size = (size_t)part->size;
+  if (!size) return false;
+  for (size_t i = 0; i + size <= text->size; i++) {
+    if (memcmp(text->bytes + i, part->bytes, size) == 0) return true;
+  }
+  return false;
+}
+
+static void expect_failure(KApp *app, V wanted, int line, int col) {
+  if (wanted.kind != K_STR) trap(line, col, "expect_failure takes part of the failure's message, as a String");
+  if (!app->failure_count) {
+    trap(line, col, "expected a failed update mentioning %v, but every update succeeded", wanted);
+  }
+  Outcome *first = &app->failures[0];
+  if (!holds(&first->message, wanted.str)) {
+    trap(line, col, "the next failed update doesn't mention %v\n+ actual   %b", wanted, &first->message);
+  }
+  free(first->message.bytes);
+  memmove(first, first + 1, (size_t)--app->failure_count * sizeof *first);
+}
+
+static V app_method(V receiver, Method m, const Call *c) {
+  if (m != M_send && m != M_expect_effect && m != M_respond && m != M_expect_failure) no_method(receiver, c);
+  need_args(c, 1);
+  if (m == M_send) send(receiver.app, c->args[0], c->line, c->col);
+  if (m == M_expect_effect) expect_effect(receiver.app, c->args[0], c->line, c->col);
+  if (m == M_respond) respond(receiver.app, &c->args[0], c->line, c->col);
+  if (m == M_expect_failure) expect_failure(receiver.app, c->args[0], c->line, c->col);
+  return k_unit();
+}
+
+// Fails a test that left an effect unanswered or a failed update unchecked.
+static void check_apps(const KTest *test) {
+  for (int64_t i = 0; i < apps.count; i++) {
+    const KApp *app = apps.items[i].app;
+    const KData *pending = app->pending.data;
+    Buffer list = {0};
+    for (int64_t k = 0; k < pending->count; k++) {
+      add_text(&list, k ? "\n  " : "  ");
+      render(&list, pending->items[k]);
+    }
+    if (pending->count) {
+      trap(test->line, test->col,
+           "the test ended with effects nobody handled:\n%b\ncheck each with app.expect_effect and answer it with "
+           "app.respond",
+           &list);
+    }
+    for (int64_t k = 0; k < app->failure_count; k++) {
+      const Outcome *failure = &app->failures[k];
+      add_text(&list, k ? "\n  " : "  ");
+      add_bytes(&list, failure->message.bytes, failure->message.size);
+      add_text(&list, " (at ");
+      add_int(&list, failure->line);
+      add_text(&list, ":");
+      add_int(&list, failure->col);
+      add_text(&list, ")");
+    }
+    if (app->failure_count) {
+      trap(test->line, test->col,
+           "the test ended with failed updates nobody checked:\n%b\ncheck each with app.expect_failure(\"part of the "
+           "message\")",
+           &list);
+    }
+  }
+}
+
 static void call_method(V *s, KName *name, const Call *c) {
   Method m = method_of(name);
   if (m >= M_append && m <= M_add) {
     change(&s[0], m, c);
+    return;
+  }
+  if (m == M_then) {
+    then(s, c);
     return;
   }
   switch (s[0].kind) {
@@ -1306,6 +1614,7 @@ static void call_method(V *s, KName *name, const Call *c) {
     if (m != M_with) no_method(s[0], c);
     with(&s[0], c);
     break;
+  case K_APP: k_set(&s[0], app_method(s[0], m, c)); break;
   default: no_method(s[0], c);
   }
 }
@@ -1348,7 +1657,8 @@ static void call(V *s, int argc, KName *const *labels, int labeled, int line, in
     args[0].data->tag = tag;
     s[0] = k_move(&args[0]);
   } else if (s[0].kind == K_BUILTIN) {
-    s[0] = s[0].builtin->run(s[0].builtin, args, argc, labeled, line, col);
+    Call c = {s[0].builtin->name, args, argc, labels, labeled, line, col};
+    s[0] = s[0].builtin->run(s[0].builtin, &c);
   } else {
     trap(line, col, "%v is not a function", s[0]);
   }
@@ -1390,7 +1700,7 @@ static Line *split_lines(const char *bytes, size_t size, int64_t *count) {
   size_t start = 0;
   *count = 0;
   for (size_t i = 0; i <= size; i++) {
-    if (i < size && bytes[i] != '\n') continue;
+    if (i < size && !is_newline(bytes, (int64_t)i)) continue;
     if (i > start) {
       lines = resize(lines, (size_t)(*count + 1) * sizeof *lines);
       lines[(*count)++] = (Line){bytes + start, (int64_t)(i - start)};
@@ -1669,11 +1979,15 @@ static void print_json(const Outcome *outcomes, int64_t failed, double milliseco
 static void run_test(const KTest *test, Outcome *result) {
   outcome = (Outcome){0};
   depth = 0;
-  if (setjmp(test_end) == 0) {
+  jmp_buf end;
+  trap_target = &end;
+  if (setjmp(end) == 0) {
     V value = test->code(NULL, NULL);
     k_drop(&value);
+    check_apps(test);
   }
   *result = outcome;
+  end_apps();
 }
 
 static double now_milliseconds(void) {
