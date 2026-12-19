@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
+# Put the tools pinned in mise.toml on PATH. The script changes directory later.
+eval "$(mise env -s bash)"
 kite="$PWD/.build/release/kite"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -36,7 +38,7 @@ int main(int argc, char **argv) {
 }
 C
 clang -O2 -std=c11 -Wall -Wextra -Werror main.c math.c -o native
-mise exec zig@0.15.2 -- zig cc -target wasm32-freestanding -Oz -nostdlib -Wl,--no-entry \
+zig cc -target wasm32-freestanding -Oz -nostdlib -Wl,--no-entry \
   -Wl,--export=kite_add -Wl,--export=kite_sub -Wl,--export=kite_neg \
   -Wl,--export=kite_nested -Wl,--export=kite_lazy math.c -o math.wasm
 node --input-type=module <<'JS'

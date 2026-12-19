@@ -56,10 +56,10 @@ To put `kite` on your PATH, run the install script. It builds the release CLI an
 PREFIX=/usr/local ./install.sh
 ```
 
-`./check.sh` runs everything CI runs. It also needs Clang, jq, Node 24 with npm, and [mise](https://mise.jdx.dev) to fetch Zig, which links the WebAssembly modules. The binding checks fetch TypeScript 6.0.3 with `npm exec` on the first run.
+`./check.sh` runs everything CI runs. It also needs Clang, which comes with the Swift toolchain, and [mise](https://mise.jdx.dev). `mise install` fetches the versions of jq, Node and Zig pinned in [mise.toml](mise.toml), and the check scripts put them on their own PATH. Zig links the WebAssembly modules. The binding checks fetch TypeScript 6.0.3 with `npm exec` on the first run.
 
 ```sh
-mise install zig@0.15.2
+mise install
 ./check.sh
 ```
 
@@ -97,7 +97,7 @@ After building the CLI, run
 .build/release/kite emit-swift examples/rules.kite > /tmp/rules.swift
 .build/release/kite emit-ts examples/rules.kite > /tmp/rules.ts
 clang -O2 -c /tmp/rules.c -o /tmp/rules.o
-mise exec zig@0.15.2 -- zig cc -target wasm32-freestanding -O2 -nostdlib \
+mise exec -- zig cc -target wasm32-freestanding -O2 -nostdlib \
   -Wl,--no-entry -Wl,--export=kiter_0_checkout_button -Wl,--export=kiter_1_checkout_button \
   /tmp/rules.c -o /tmp/rules.wasm
 ```

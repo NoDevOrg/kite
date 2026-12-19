@@ -7,7 +7,7 @@ Kite is an early spike and the language still changes. Open an issue before star
 Follow "Build" in the [README](README.md), then run the full check:
 
 ```sh
-mise install zig@0.15.2
+mise install
 ./check.sh
 ```
 

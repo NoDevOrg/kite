@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
+# Put the tools pinned in mise.toml on PATH. The script changes directory later.
+eval "$(mise env -s bash)"
 kite="$PWD/.build/release/kite"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -48,7 +50,7 @@ SWIFT
 clang -O2 -Wall -Wextra -Werror -include folds.h -c folds.c
 swiftc -import-objc-header folds.h folds.swift main.swift folds.o -o native
 ./native
-mise exec zig@0.15.2 -- zig cc -target wasm32-freestanding -Oz -s -nostdlib -Wl,--no-entry \
+zig cc -target wasm32-freestanding -Oz -s -nostdlib -Wl,--no-entry \
   -Wl,--export=__heap_base -Wl,--export=kite_scan -Wl,--export=kite_shadow \
   -Wl,--export=kiter_0_stats -Wl,--export=kiter_1_stats -Wl,--export=kite_ignore -Wl,--export=kite_nested folds.c -o folds.wasm
 cat >caller.ts <<'TS'

@@ -19,13 +19,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
       - uses: jdx/mise-action@v2
-        with:
-          install: false
-      - run: mise install zig@0.15.2
       - run: swift --version
       - run: ./check.sh
       - name: Install and run the installed CLI
@@ -40,14 +34,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - run: apt-get update && apt-get install -y --no-install-recommends jq curl ca-certificates xz-utils
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
+      - run: apt-get update && apt-get install -y --no-install-recommends curl ca-certificates xz-utils
       - uses: jdx/mise-action@v2
-        with:
-          install: false
-      - run: mise install zig@0.15.2
       - run: swift --version
       - run: ./check.sh
       - name: Install and run the installed CLI
