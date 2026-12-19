@@ -792,7 +792,7 @@ def match_sets(count, rng):
                 continue
             for _ in range(rng.choice((0, 1, 1, 2))):
                 if rng.random() < 0.7:
-                    del patterns[rng.randrange(len(patterns)):][:1]
+                    del patterns[rng.randrange(len(patterns))]
                 elif patterns:
                     patterns[rng.randrange(len(patterns))] = random_pattern(kind, depth, rng)
                 if not patterns:
