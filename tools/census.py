@@ -125,7 +125,7 @@ def _expression(text, start):
 
 def made(name, functions):
     """The messages that functions of a part make and return for a caller to pass on: each expression with a
-    string literal after `{`, `->` or `return` in their bodies."""
+    string literal that starts a line, or follows `{`, `->` or `return`, in their bodies."""
     text = code(name)
     found = []
     for function in functions:
@@ -134,11 +134,14 @@ def made(name, functions):
         body = text[text.index("{", text.index(")", start)) + 1:end - 1]
         number = 0
         literals = [m.span() for m in STRING.finditer(body)]
-        for at in re.finditer(r"(?:\{|->|\breturn)[ \t]*", body):
-            if any(a < at.start() < b for a, b in literals):
+        starts = set()
+        for at in re.finditer(r"(?m)(?:\{|->|\breturn|^)\s*", body):
+            if any(a < at.start() < b for a, b in literals) or body[: at.start()].rstrip()[-1:] in ("(", ",", "+"):
                 continue
-            expression = _expression(body, at.end())
-            if not re.match(r"[\w\"]", expression) or re.match(r"(if|match|let|var|for|while)\b", expression):
+            starts.add(at.end())
+        for start in sorted(starts):
+            expression = _expression(body, start)
+            if not re.match(r"[\w\"]", expression) or re.match(r"(if|match|let|var|for|while)\b|[^\"\n]*->", expression):
                 continue
             shape = pattern(expression)
             if shape is None or not shape.pattern.replace(".*", ""):
