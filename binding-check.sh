@@ -3,13 +3,15 @@
 #
 # usage: [KITE=<kite>] [CC=<compiler>] ./binding-check.sh
 #
-# KITE is the kite to check, build/kite unless it's set. The caller in Swift runs where there is a swiftc, and is
-# skipped with a line that says so where there isn't.
+# KITE is the kite to check. Without it the script builds build/kite from the seed. The caller in Swift runs where
+# there is a swiftc, and is skipped with a line that says so where there isn't.
 set -euo pipefail
 cd "$(dirname "$0")"
 if [ "$#" -ne 0 ]; then echo "usage: ./binding-check.sh" >&2; exit 2; fi
 # Put the tools pinned in mise.toml on PATH. The script changes directory later.
 eval "$(mise env -s bash)"
+# Without KITE, build kite from the seed first.
+[ -n "${KITE:-}" ] || ./build.sh build/kite
 kite=$(realpath "${KITE:-build/kite}")
 source="$PWD/fixtures/typed/records.kite"
 work=$(mktemp -d)

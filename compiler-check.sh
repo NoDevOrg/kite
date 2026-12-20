@@ -3,13 +3,15 @@
 #
 # usage: [KITE=<kite>] [CC=<compiler>] ./compiler-check.sh
 #
-# KITE is the kite to check, build/kite unless it's set. seed-check.sh runs this too, so it needs only a
-# C compiler and a POSIX shell.
+# KITE is the kite to check. Without it the script builds build/kite from the seed. seed-check.sh runs this too, so
+# it needs only a C compiler and a POSIX shell.
 set -eu
 cd "$(dirname "$0")"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 trap 'exit 1' HUP INT TERM
+# Without KITE, build kite from the seed first.
+[ -n "${KITE:-}" ] || ./build.sh build/kite
 kite=${KITE:-build/kite}
 
 usage_error() {

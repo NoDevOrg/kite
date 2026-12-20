@@ -5,7 +5,9 @@ cd "$(dirname "$0")"
 # Put the tools pinned in mise.toml on PATH. The script changes directory later.
 eval "$(mise env -s bash)"
 root="$PWD"
-# KITE is the kite to check, build/kite unless it's set. check.sh builds it from the seed.
+# KITE is the kite to check. Without it the script builds build/kite from the seed.
+# Without KITE, build kite from the seed first.
+[ -n "${KITE:-}" ] || ./build.sh build/kite
 kite=$(realpath "${KITE:-$root/build/kite}")
 [ -x "$kite" ] || { echo "expect-check: there is no kite at $kite. Build it with ./build.sh" >&2; exit 1; }
 export KITE="$kite"

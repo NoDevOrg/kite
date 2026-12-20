@@ -10,15 +10,17 @@ set -eu
 root=$(cd "$(dirname "$0")" && pwd)
 prefix=${PREFIX:-$HOME/.local}
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+staged=
+trap 'rm -rf "$work" $staged' EXIT
 trap 'exit 1' HUP INT TERM
 
 "$root/build.sh" "$work/kite"
 mkdir -p "$prefix/bin"
 # Copy next to the old kite and rename, so a kite that is running isn't overwritten in place.
-cp "$work/kite" "$prefix/bin/.kite.new"
-chmod 755 "$prefix/bin/.kite.new"
-mv -f "$prefix/bin/.kite.new" "$prefix/bin/kite"
+staged=$(mktemp "$prefix/bin/.kite.XXXXXX")
+cp "$work/kite" "$staged"
+chmod 755 "$staged"
+mv -f "$staged" "$prefix/bin/kite"
 echo "installed $prefix/bin/kite"
 
 case ":$PATH:" in
