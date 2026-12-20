@@ -5,7 +5,10 @@ cd "$(dirname "$0")"
 # Put the tools pinned in mise.toml on PATH. The script changes directory later.
 eval "$(mise env -s bash)"
 root="$PWD"
-kite="$root/.build/release/kite"
+# KITE is the kite to check, build/kite unless it's set. check.sh builds it from the seed.
+kite=$(realpath "${KITE:-$root/build/kite}")
+[ -x "$kite" ] || { echo "program-check: there is no kite at $kite. Build it with ./build.sh" >&2; exit 1; }
+export KITE="$kite"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 trials="$root/trials/2026-12-08-fresh-agent/cores-after-docs"

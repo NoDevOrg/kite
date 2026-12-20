@@ -18,7 +18,7 @@ test "failure" {
   app.expect_failure("x\0y")
   app.expect_failure("\0z")
 }\n' > app-nul.kite
-# Swift reads a carriage return and a newline as one character, which prints as it is.
+# A carriage return and a newline are two characters, and print as they are.
 printf 'fn update(s: Int, a: String) -> Int { if a == "go" { s.then(http.get("/a\r\\nb")) } else { 1 / 0 } }
 test "action" { start(1).send("x\r\\ny") }
 test "search" {

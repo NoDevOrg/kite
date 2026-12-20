@@ -1,5 +1,6 @@
-"""Compares `<driver> test` with the Swift `kite test`: stdout, stderr and exit status. The driver is
-compiler/main.c with the compiled parts of the compiler. Only the time is left out.
+"""Compares `<driver> test` with its pins in fixtures/pins, and with `kite test` of KITE_REFERENCE when it names
+another build: stdout, stderr and exit status. The driver is compiler/main.c with the compiled parts of the
+compiler. Only the time is left out. See tools/pins.py.
 
 usage: python3 tools/testcheck.py <driver> files <count> <joined compiler> <share> <shares>
        python3 tools/testcheck.py <driver> errors|coverage|steps|limits|memory|names|growth|fixtures
@@ -9,8 +10,8 @@ usage: python3 tools/testcheck.py <driver> files <count> <joined compiler> <shar
        python3 tools/testcheck.py <driver> interpreter <part of the compiler>...
 
 `files` runs every .kite file that git tracks, with one share of the sets of flags. `fixtures` is a short run for
-the sanitizers. `random` writes programs with randomcheck.py, runs them in both builds and compiled, and records
-them. `interpreter` runs the interpreter in Kite inside the Swift one. `growth` and `writes` run the driver alone,
+the sanitizers. `random` writes programs with randomcheck.py, runs them in the driver and compiled, and records
+them. `interpreter` runs the interpreter in Kite inside the one of KITE. `growth` and `writes` run the driver alone,
 and the others run sources from testcases.py. Whatever `--record` changes is a copy in a temporary folder.
 """
 
@@ -28,12 +29,12 @@ from concurrent.futures import ThreadPoolExecutor
 
 import census
 import pins
-from pins import KITE, REFERENCE, SWIFT_REFERENCE
+from pins import KITE, REFERENCE
 from lexcheck import ROOT, calls_in_interpreter, expect_count, first_difference, read, run, tracked
 from randomcheck import Generator
 from testcases import (
     CORE, ERRORS, ESCAPE, ESCAPED, GROWTH, HEAVY, HOST, ITEMS, LIGHT, MEMORY, RECORDED, RECURSION, ROLLBACKS, SETTLED, SPELLINGS, STEPS,
-    TRAPS, TWO, UNREACHABLE, UPDATES, WRAPPED)
+    TRAPS, TWO, UPDATES, WRAPPED)
 
 TEXT_TIME = re.compile(rb" in \d+\.\d\d ms\n\Z")
 JSON_TIME = re.compile(rb'^  "milliseconds" : [0-9.e+-]+,$', re.M)
@@ -80,7 +81,7 @@ class Tests:
         return path
 
     def alone(self, source, *flags):
-        """What the driver prints for a source, without the Swift build."""
+        """What the driver prints for a source, without a reference or a pin."""
         return run(self.driver, "test", self.write(source), *flags)
 
     def one(self, job):
@@ -99,10 +100,10 @@ class Tests:
         """Compares both on (name, path, flags). Returns what the reference printed and its status."""
         results = side_by_side(self.one, jobs)
         different = 0
-        for (name, path, flags), (swift, kite) in zip(jobs, results):
-            if swift[1] or swift[2] not in (0, 1):
-                sys.exit(f"test {name} exited with {swift[2]}\n{swift[1].decode(errors='replace')[:2000]}")
-            if swift == kite:
+        for (name, path, flags), (base, kite) in zip(jobs, results):
+            if base[1] or base[2] not in (0, 1):
+                sys.exit(f"test {name} exited with {base[2]}\n{base[1].decode(errors='replace')[:2000]}")
+            if base == kite:
                 continue
             different += 1
             if different <= 5:
@@ -110,11 +111,11 @@ class Tests:
                 if os.path.isfile(path):
                     with open(path, "rb") as source, open(kept, "wb") as copy:
                         copy.write(source.read())
-                print(f"{name} {' '.join(flags)} differs (its input is in {kept})\n{first_difference(swift[0], kite[0])}")
-                print(f"  exit status: {swift[2]} and {kite[2]}\n{kite[1].decode(errors='replace')[:3000]}")
+                print(f"{name} {' '.join(flags)} differs (its input is in {kept})\n{first_difference(base[0], kite[0])}")
+                print(f"  exit status: {base[2]} and {kite[2]}\n{kite[1].decode(errors='replace')[:3000]}")
         if different:
             sys.exit(f"{different} of {len(jobs)} runs differ")
-        return [(swift[0].decode(errors="replace"), swift[2]) for swift, _ in results]
+        return [(base[0].decode(errors="replace"), base[2]) for base, _ in results]
 
     def sources(self, jobs):
         """The same for (name, source, flags)."""
@@ -144,26 +145,8 @@ def files(driver, wanted, joined, share, shares):
         f"share {share} of {shares}")
 
 
-def messages():
-    """The patterns of the messages in Interpreter.swift and Runner.swift, each with its text in the source."""
-    found = []
-    for name, least in (("Interpreter", 80), ("Runner", 5)):
-        with open(f"{ROOT}/Sources/kite/{name}.swift") as file:
-            here = re.findall(r'(?:message: |message = |fail\(i, )"((?:[^"\\]|\\.)*)"', file.read())
-        if len(here) < least:
-            sys.exit(f"found only {len(here)} messages in {name}.swift")
-        found += here
-    patterns = {}
-    for text in found:
-        # An interpolation may have parentheses of its own, one level deep. One with a string in it ends the text.
-        parts = re.split(r"\\\((?:(?:[^()]|\([^()]*\))*\)|.*$)", text)
-        plain = [re.escape(part.replace('\\"', '"').replace("\\n", "\n")) for part in parts]
-        patterns[text] = re.compile(r"\d+:\d+ " + ".*".join(plain), re.S)
-    return patterns
-
-
 def pin(driver, cases, group):
-    """Runs (source, its failures) cases in both builds. Returns how many failures they have."""
+    """Runs (source, its failures) cases. Returns how many failures they have."""
     for (source, wanted), (out, _) in zip(cases, Tests(driver, group).sources([(source, source, ()) for source, _ in cases])):
         if failures(out) != wanted:
             sys.exit(f"{source}\nfails with {failures(out)}\nand should with {wanted}")
@@ -172,17 +155,12 @@ def pin(driver, cases, group):
 
 def errors(driver):
     count = pin(driver, ERRORS + HOST, "errors")
-    # Swift finds an accented letter in its other spelling. Here text is compared byte by byte.
-    found = []
-    tests = Tests(driver)
-    path = tests.write(SPELLINGS)
-    for program in [REFERENCE, driver] if SWIFT_REFERENCE else [driver]:
-        out, err, status = run(program, "test", path)
-        found.append((failures(out.decode()), err, status))
+    # Text is compared byte by byte, so an accented letter isn't found in its other spelling.
+    out, err, status = Tests(driver).alone(SPELLINGS)
     wanted = '2:64 the next failed update doesn\'t mention "e\u0301"\n+ actual   update("\u00e9") failed and was rolled back: division by zero'
-    if found != [([], b"", 0), ([wanted], b"", 1)][-len(found):]:
-        sys.exit(f"{SPELLINGS}\nfails with {found}")
-    return f"{len(ERRORS + HOST)} programs fail with {count} pinned messages at their places, and two spellings of a letter differ only here"
+    if (failures(out.decode()), err, status) != ([wanted], b"", 1):
+        sys.exit(f"{SPELLINGS}\nfails with {failures(out.decode())}, {err} and {status}")
+    return f"{len(ERRORS + HOST)} programs fail with {count} pinned messages at their places, and two spellings of a letter differ"
 
 
 def rollback_cases():
@@ -243,7 +221,7 @@ def updates(driver):
 
 
 class Recording:
-    """Runs `--record` from both builds on a copy with the same path, and compares what it leaves. Its pins have the
+    """Runs `--record` from the driver, and the reference if there is one, on a copy with the same path, and compares what it leaves. Its pins have the
     bytes of the file before the run in their key."""
 
     def __init__(self, driver, group=None):
@@ -268,13 +246,13 @@ class Recording:
     def all(self, jobs):
         """Returns (the file, the report, stderr, the status) for each (name, source, flags)."""
         results = side_by_side(self.one, jobs)
-        for (name, source, flags), (swift, kite) in zip(jobs, results):
-            if swift != kite or swift[2]:
-                for what, a, b in zip(("file", "report", "errors", "status"), swift, kite):
+        for (name, source, flags), (base, kite) in zip(jobs, results):
+            if base != kite or base[2]:
+                for what, a, b in zip(("file", "report", "errors", "status"), base, kite):
                     if a != b:
                         print(f"{name} {flags}, the {what}:\n  reference: {a!r:.2000}\n  driver:    {b!r:.2000}")
                 sys.exit(f"--record differs on {name}")
-        return [swift for swift, _ in results]
+        return [base for base, _ in results]
 
 
 # Their tests take most of the time, so the shares of `record` get them in turn.
@@ -385,7 +363,7 @@ def writes(driver):
 
 
 def coverage(driver):
-    """Every message in Interpreter.swift and Runner.swift is in a pinned case, or is named as one that nothing here gets to."""
+    """Every message of compiler/interpreter.kite is in a pinned case."""
     pinned = [message for _, wanted in ERRORS for message in wanted]
     pinned += [f"{place} would hold 2 items; a value can hold at most 1 (--max-items)" for _, _, place in ITEMS]
     pinned += [f"{place} recursion is deeper than 100000 calls" for _, place in RECURSION]
@@ -394,25 +372,13 @@ def coverage(driver):
     pinned += [f"{place} update({action}) failed and was rolled back: {message}" for action, message, place in TRAPS]
     pinned += [f"{place} {message}" for _, message, place in TRAPS]
     pinned += ["1:1 expect s gives different values, and --record can write only one\n  first: 1\n  now:   2"]
-    missing, named = [], set()
-    for text, pattern in messages().items():
-        known = [start for start in UNREACHABLE if text.startswith(start)]
-        named.update(known)
-        if known:
-            continue
-        if not any(pattern.match(message) for message in pinned):
-            missing.append(text)
-    if missing or len(named) != len(UNREACHABLE):
-        sys.exit(f"no case in testcases.py has {missing}\nand Interpreter.swift doesn't have {set(UNREACHABLE) - named}")
     # The helpers make messages that run_fail passes on.
     helpers = ["run_app_errors", "run_effect_error", "run_failure_error", "run_index_error", "run_count_error", "run_change_error", "run_entry_error"]
     kite_places = census.calls("interpreter", ["run_fail"], 0) + census.made("interpreter", helpers)
     missing, _ = census.missing(kite_places, pinned)
     if missing:
         sys.exit(f"no case in testcases.py has the message of {missing} in compiler/interpreter.kite")
-    return (
-        f"{len(messages())} messages in Interpreter.swift and Runner.swift are in a pinned case, except {len(UNREACHABLE)} that the checker "
-        f"reports first. So are the messages of {census.summary(kite_places, 'interpreter')}")
+    return f"the messages of {census.summary(kite_places, 'interpreter')} are in a pinned case"
 
 
 def steps(driver):
@@ -432,7 +398,7 @@ def steps(driver):
 def limits(driver):
     tests = Tests(driver, "limits")
     jobs = [(source, source, ("--max-items", str(count - less))) for source, count, _ in ITEMS for less in (0, 1)]
-    # What the two builds say about the default limit, and with the largest numbers that a flag can have.
+    # What the driver says about the default limit, and with the largest numbers that a flag can have.
     most = str(2**63 - 1)
     wide = f'test "a" {{ expect range(0, {most}).count == 0 }}\ntest "b" {{ range(-5, {most}) }}\ntest "c" {{ expect 1 == 1 }}\n'
     extremes = [
@@ -446,7 +412,7 @@ def limits(driver):
             wanted = [f"{place} would hold {count} items; a value can hold at most {count - 1} (--max-items)"]
         if failures(out) != wanted or status != len(wanted):
             sys.exit(f"{source}\nfails with {failures(out)} under {flags} and should with {wanted}")
-    # 2^63 - 1 items fit that limit, so it's the memory that ends the test. Swift's interpreter crashes here.
+    # 2^63 - 1 items fit that limit, so it's the memory that ends the test.
     out, err, status = tests.alone(wide, "--max-items", most)
     if err or status != 1 or out.count(b'needed more than 256 MB of memory (--max-memory)') != 2:
         sys.exit(f"--max-items {most} exits with {status}\n{out.decode()}{err.decode()}")
@@ -520,7 +486,7 @@ def memory(driver):
                 low, high = (middle, high) if fits((body, middle)) else (low, middle - 1)
             sys.exit(f"{body}\nfits 1 MB with an N of {low}, not {most}")
     return (
-        f"{len(HEAVY)} programs run out of 32 MB in both builds and {len(LIGHT)} don't, and the next test passes. An update that needs more than 32 MB is rolled back in both, each time. "
+        f"{len(HEAVY)} programs run out of 32 MB and {len(LIGHT)} don't, and the next test passes. An update that needs more than 32 MB is rolled back, each time. "
         f"{len(MEMORY)} programs fit 1 MB up to their pinned size, and counting changes no place and no other message in {len(SETTLED)} more")
 
 
@@ -592,7 +558,7 @@ def growth(driver):
 
 
 def random_programs(driver, programs, functions, seed):
-    """Random functions and app cores: both interpreters and the compiled program give the same report."""
+    """Random functions and app cores: the interpreter and the compiled program give the same report."""
     tests = Tests(driver, f"random-{seed}")
     first, count = int(seed), int(programs)
     jobs, total = [], 0
@@ -631,11 +597,11 @@ def random_programs(driver, programs, functions, seed):
     ran = sum(json.loads(out.replace(" in TIME", "", 1))["passed"] + out.count('"message" : ') for out, _ in reports)
     if ran != total:
         sys.exit(f"{ran} random tests ran, not {total}")
-    return f"{total} random tests in {count} programs give the same report in both interpreters and compiled, and in both interpreters with {len(small)} random small budgets and with --record, which leaves the same files"
+    return f"{total} random tests in {count} programs give the same report in the interpreter and compiled, and the pinned one with {len(small)} random small budgets and with --record, which leaves the pinned files"
 
 
 def interpreter(driver, *parts):
-    """The interpreter in Kite, run by the Swift one, on a few small programs."""
+    """The interpreter in Kite, run by the one of KITE, on a few small programs."""
     sources = [
         'test "a" { expect 1 + 1 == 2 }\n',
         'fn f(n: Int) -> Int { if n < 2 { n } else { f(n - 1) + f(n - 2) } }\ntest "a" { expect f(7) == 13 }\ntest "b" { expect f(5) == 4 }\n',
@@ -669,7 +635,7 @@ def interpreter(driver, *parts):
     cases.append(("dump_tests", arguments, 0, b"%d\n%s23 23 5\n == 232 37 5\n == 3" % (len(report), report)))
     budget = ("--max-steps", "3000000")
     calls_in_interpreter(parts, cases, budget)
-    return f"run by the Swift interpreter with {' '.join(budget)}, it gives the same {len(cases) - 1} reports on {len(sources)} programs, and one with the edits of --record"
+    return f"run by the interpreter of KITE with {' '.join(budget)}, it gives the same {len(cases) - 1} reports on {len(sources)} programs, and one with the edits of --record"
 
 
 GROUPS = {

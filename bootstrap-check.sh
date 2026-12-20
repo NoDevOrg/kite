@@ -2,9 +2,9 @@
 # Compiles the parts of the compiler that are written in Kite, and compares each with its pins in fixtures/pins and
 # with a reference build. Also checks the calls from C that their drivers make.
 #
-# KITE_REFERENCE is the reference: the Swift build at .build/release/kite unless it names another kite, such as one
-# that tools/kite-at.sh built. Set it to nothing to compare with the pins alone. KITE_PINS=record writes the pins of
-# the groups that run, and recording runs the sanitized groups with the plain driver. See tools/pins.py.
+# KITE_REFERENCE names another kite to compare with as well, such as one that tools/kite-at.sh built from an older
+# commit. KITE_PINS=record writes the pins of the groups that run, and recording runs the sanitized groups with the
+# plain driver. See tools/pins.py.
 #
 # usage: ./bootstrap-check.sh [<part>|<part>-sanitized|interpreter-files-{1,2,3,4}|record-sanitized-{1,2}]...
 #
@@ -32,15 +32,8 @@ wants() { [[ "$chosen" == *" $1 "* ]]; }
 # Put the tools pinned in mise.toml on PATH. The script changes directory later.
 eval "$(mise env -s bash)"
 root="$PWD"
-swift="$root/.build/release/kite"
 fail() { echo "bootstrap-check: $*" >&2; exit 1; }
-if [ "${KITE_REFERENCE+set}" = set ]; then
-  reference="$KITE_REFERENCE"
-elif [ -f "$swift" ]; then
-  reference="$swift"
-else
-  fail "there is no Swift build at $swift. Build it, or set KITE_REFERENCE= to compare with the pins alone"
-fi
+reference="${KITE_REFERENCE:-}"
 if [ -n "$reference" ]; then
   [ -f "$reference" ] || fail "KITE_REFERENCE names $reference, which isn't a file"
   reference="$(cd "$(dirname "$reference")" && pwd)/$(basename "$reference")"
@@ -48,16 +41,10 @@ fi
 export KITE_REFERENCE="$reference" KITE_PINS="${KITE_PINS:-check}"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-# The kite that checks the parts and prints the C of the driver: the Swift build when it is the reference, and
-# otherwise the kite built from the seed.
-if [ -n "$reference" ] && [ "$reference" -ef "$swift" ]; then
-  kite="$swift"
-  printer="the Swift kite"
-else
-  kite="$work/seed-kite"
-  CC=clang ./build.sh "$kite" > /dev/null || fail "kite doesn't build from the seed"
-  printer="the seed's kite"
-fi
+# The kite built from the seed checks the parts and prints the C of the driver.
+kite="$work/seed-kite"
+CC=clang ./build.sh "$kite" > /dev/null || fail "kite doesn't build from the seed"
+printer="the seed's kite"
 # The tools run the parts of the compiler in this kite's interpreter until the driver is built.
 export KITE="$kite"
 cp fixtures/calls.kite fixtures/calls.c "$work"
@@ -117,7 +104,7 @@ done
 # seed-check.sh compares the seed with what the kite built from it prints.
 if wants emitter; then
   cmp "$root/seed/compiler.c" compiler.gen.c ||
-    fail "seed/compiler.c isn't the C that $printer prints for compiler/. Run ./seed/update.sh and commit the seed. If that changes nothing, ProgramCompiler.swift and compiler/emitter.kite print different C"
+    fail "seed/compiler.c isn't the C that $printer prints for compiler/. Run ./seed/update.sh and commit the seed."
   echo "bootstrap-check: $printer prints the committed seed, $(cksum < compiler.gen.c | awk '{ print $2 " bytes, cksum " $1 }')"
 fi
 start build calls -DKITE_NO_MAIN calls.gen.c calls.c
@@ -135,13 +122,9 @@ elif [[ "$chosen" == *-sanitized* ]]; then
   start sanitize driver.sanitized -DKITE_NO_MAIN compiler.gen.c "$root/compiler/main.c"
 fi
 join
-# Without the Swift build, the driver's interpreter runs the parts of the compiler and the compiler's tests.
-if [ "$kite" != "$swift" ]; then
-  KITE="$PWD/driver"
-  interpreter=./driver
-else
-  interpreter="$kite"
-fi
+# The driver's interpreter runs the parts of the compiler and the compiler's tests.
+KITE="$PWD/driver"
+interpreter=./driver
 
 # called <count> <command>: runs the calls and checks how many there were.
 called() {
@@ -366,12 +349,6 @@ if wants checker; then
   start group diagcheck "checker" "$root/compiler/lexer.kite" interpreter "$root/compiler/parser.kite" "$root/compiler/checker.kite" "$files"
 fi
 join
-usage() {
-  local status=0
-  "$@" > usage.txt 2>&1 || status=$?
-  [ "$status" = 2 ] || fail "$* should exit with 2, not $status"
-  grep -q "^usage: " usage.txt || fail "$* should print its usage"
-}
 # The driver prints all of its usage, on stderr.
 driver_usage() {
   local status=0
@@ -388,24 +365,13 @@ usage: $1 dump-tokens|dump-ast|emit-program <file.kite>
 END
   diff wanted.err usage.err || fail "$* should print its usage on stderr"
 }
-# The Swift build prints its usage on stdout.
-swift_usage() { if [ "$kite" = "$swift" ]; then usage "$swift" "$@"; fi; }
 for command in dump-tokens dump-ast; do
-  swift_usage "$command"
-  swift_usage "$command" compiler.kite --json
   for driver in "${drivers[@]}"; do
     driver_usage "$driver" "$command"
     driver_usage "$driver" "$command" compiler.kite compiler.kite
   done
 done
-swift_usage emit-program
-swift_usage emit-program compiler.kite compiler.kite
-swift_usage emit-program compiler.kite --quiet
-swift_usage emit-program compiler.kite --max-steps
-swift_usage check
 for command in emit-c emit-header emit-swift emit-ts; do
-  swift_usage "$command"
-  swift_usage "$command" compiler.kite --json
   for driver in "${drivers[@]}"; do
     driver_usage "$driver" "$command"
     driver_usage "$driver" "$command" compiler.kite --json

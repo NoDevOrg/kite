@@ -7,7 +7,7 @@ writes the kite solutions plus one kite test per random case into a scratch file
 usage: python3 tools/algocheck.py <out.kite> [cases-per-problem] [seed]
 
 Set ALGO_RUNNER=compiled to compile the file with `kite emit-program` and run that instead. KITE names
-another kite than the Swift-built one, CC another C compiler than clang, and CFLAGS more flags for it.
+another kite than build/kite, CC another C compiler than clang, and CFLAGS more flags for it.
 """
 
 import itertools
@@ -480,7 +480,7 @@ PROBLEMS = {
 def command(path):
     """The command that runs the tests in `path`, compiling them first if ALGO_RUNNER asks for it."""
     runner = os.environ.get("ALGO_RUNNER", "interpreter")
-    cli = os.environ.get("KITE", f"{ROOT}/.build/release/kite")
+    cli = os.environ.get("KITE", f"{ROOT}/build/kite")
     if runner == "interpreter":
         return [cli, "test", path, "--json"]
     if runner != "compiled":

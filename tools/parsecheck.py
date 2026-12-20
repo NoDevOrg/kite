@@ -1,5 +1,6 @@
-"""Compares `<driver> dump-ast` with `kite dump-ast`: stdout, stderr and exit status. The driver is
-compiler/main.c with the compiled parts of the compiler.
+"""Compares `<driver> dump-ast` with its pins in fixtures/pins, and with the same command of KITE_REFERENCE when it
+names another build: stdout, stderr and exit status. The driver is compiler/main.c with the compiled parts of the
+compiler. See tools/pins.py.
 
 usage: python3 tools/parsecheck.py <driver> files <count> <joined.kite>
        python3 tools/parsecheck.py <driver> errors|edges|nesting|limits
@@ -20,7 +21,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import census
 import pins
-from lexcheck import MAX_ITEMS, REFERENCE, ROOT, Comparison, expect_count, first_difference, in_interpreter, is_utf8
+from lexcheck import MAX_ITEMS, ROOT, Comparison, expect_count, first_difference, in_interpreter, is_utf8
 from lexcheck import over_the_limit, read, reference, run, tracked
 
 COMMAND = "dump-ast"
@@ -38,11 +39,11 @@ def files(driver, wanted, joined):
     return f"{len(names)} files and the joined compiler give the same dump, {lines} lines"
 
 
-# Each place in Parser.swift that can fail, as its function, the call and which one it is there, with
-# sources that fail at it. A source is the whole file, and one that starts with `|` is the body of
-# `test "" { ... }`, whose first byte is 1:11. `$` is where the error is. The tool checks that every place
-# has a source, and the error's message and position. It can't see which of two places with one message
-# failed, so check that by hand for a new source.
+# Sources that fail, under a label that names the place in the parser where they fail, as the function, the call
+# and which one it is there. The names are those of the parser in Swift that came before compiler/parser.kite. A
+# source is the whole file, and one that starts with `|` is the body of `test "" { ... }`, whose first byte is
+# 1:11. `$` is where the error is. The tool checks the error's message and position, and that every message of
+# compiler/parser.kite is in a case.
 ERRORS = [
     ("parseProgram throw 1", "expected 'type', 'enum', 'fn' or 'test' but found ", {
         "$1": "'1'", "$\"fn\" f": '"fn"', "fn f() -> Int {}\n  $}": "'}'", "$let x = 1": "'let'", "test \"\" {} $Type": "'Type'"}),
@@ -120,29 +121,6 @@ ERRORS = [
         "|match a { b($,) -> 1 }": "','", "test \"\" { let$": "end of file", "test \"\" { match a {$": "end of file", "|for $[a] in b {}": "'['"}),
 ]
 
-# These can't fail, because the code just before each has looked at the same token.
-CANNOT_FAIL = {
-    "parseTypeDecl expect } 1", "parseEnumDecl expect } 1", "parseRecord expect } 1", "parseMatch expect } 1",
-    "parseArgs expect ( 1", "parseRecord expect { 1", "parsePrimary expect ) 1", "parsePrimary expect -> 1",
-}
-# These raise the errors of the calls that are listed.
-HELPERS = {"expect throw 1", "ident throw 1", "typeName throw 1", "integer throw 1"}
-
-
-def failing_places():
-    """The label of every place in Parser.swift that can fail, in order."""
-    found, function, seen = [], "", collections.Counter()
-    for line in read("Sources/kite/Parser.swift").decode().split("\n"):
-        function = (re.findall(r"func (\w+)", line) or [function])[-1]
-        if line.strip().startswith("//"):
-            continue
-        for text, name, throw in re.findall(r'try (?:self\.)?expect\("([^"]+)"\)|try (ident|typeName|integer)\(|(throw )', line):
-            call = f"{function} " + (f"expect {text}" if text else name or throw.strip())
-            seen[call] += 1
-            found.append(f"{call} {seen[call]}")
-    return found
-
-
 def error_cases():
     """(label, source, place, message) for every source in ERRORS."""
     cases = []
@@ -157,10 +135,6 @@ def error_cases():
 
 
 def errors(driver):
-    places = set(failing_places())
-    labels = {label for label, _, _ in ERRORS}
-    if places != labels | CANNOT_FAIL | HELPERS:
-        sys.exit(f"Parser.swift can fail in other places than ERRORS lists: {sorted(places ^ (labels | CANNOT_FAIL | HELPERS))}")
     cases = error_cases()
     kite_places = kite_census()
     missing, _ = census.missing(kite_places, [message for _, _, _, message in cases])
@@ -177,8 +151,8 @@ def errors(driver):
     if wrong:
         sys.exit("\n".join(wrong[:20]))
     return (
-        f"{len(cases)} sources that don't parse give the same error, from all {len(labels)} places in Parser.swift that can fail. "
-        f"They have the messages of {census.summary(kite_places, 'parser')}")
+        f"{len(cases)} sources that don't parse give the pinned error. They have the messages of "
+        f"{census.summary(kite_places, 'parser')}")
 
 
 # Every kind of node, and what isn't printable ASCII in each text.
@@ -319,12 +293,6 @@ SAMPLE_DUMP = rb"""0 program types=1 enums=1 fns=1 tests=1
 
 
 def node_kinds():
-    """Every kind of line that AstDump.swift prints."""
-    source = read("Sources/kite/AstDump.swift").decode()
-    return set(re.findall(r'line\([^"\n]*"([a-z_]+)', source)) | {"arg"}
-
-
-def kite_node_kinds():
     """Every kind of line that the dump in compiler/parser.kite prints: the first word of a literal that starts an
     item, from parse_dump to parse_place."""
     source = census.code("parser")
@@ -406,8 +374,8 @@ def edges(driver):
     if results[0][0] != SAMPLE_DUMP + b"\n":
         sys.exit(f"the dump of the sample changed:\n{first_difference(results[0][0], SAMPLE_DUMP + b"\n")}")
     kinds = {line.split()[1].decode() for line in SAMPLE_DUMP.splitlines()}
-    if kinds != node_kinds() or kinds != kite_node_kinds():
-        sys.exit(f"the sample should have every kind of line: {sorted(kinds ^ node_kinds())} {sorted(kinds ^ kite_node_kinds())}")
+    if kinds != node_kinds():
+        sys.exit(f"the sample should have every kind of line: {sorted(kinds ^ node_kinds())}")
     for (name, _), (out, _, status) in zip(named, results):
         if status != 0:
             sys.exit(f"kite dump-ast fails on {name}: {out!r:.500}")
@@ -522,7 +490,7 @@ def random_edits(driver, count, seed):
     if missing:
         sys.exit(f"seed {seed}: the edits never reached {sorted(missing)}")
     others = ", ".join(f"{seen[kind]} {kind}" for kind in MESSAGES)
-    return f"seed {seed}: {count} random edits of tokens give the same result. {seen['parsed']} parsed, and the others failed: {others}"
+    return f"seed {seed}: {count} random edits of tokens {pins.UNPINNED}. {seen['parsed']} parsed, and the others failed: {others}"
 
 
 def limits(driver):
@@ -533,10 +501,6 @@ def limits(driver):
     comparison = Comparison(driver, COMMAND, "limits")
     size = len(comparison.data([("a long dump", source(800_000))])[0][0])
     path = comparison.write("over", source(900_000))
-    if pins.SWIFT_REFERENCE:
-        dump, _, status = reference(path, COMMAND, REFERENCE)
-        if status != 0 or len(dump) <= MAX_ITEMS:
-            sys.exit("Swift should print more than the driver's limit")
     problem = over_the_limit("a dump over the limit", run(driver, COMMAND, path), "this String")
     if problem:
         sys.exit(problem)
@@ -548,7 +512,7 @@ def in_test(shape):
 
 
 # Input that nests `n` deep. The compiled parser calls itself for each level, and stops at 100,000
-# calls. The Swift parser has no such limit, and crashes at some point past 400,000 levels.
+# calls.
 NESTED = {
     "parentheses": in_test(lambda n: b"(" * n + b"a" + b")" * n),
     "lists": in_test(lambda n: b"[" * n + b"]" * n),
@@ -569,7 +533,7 @@ NESTED = {
     "type arguments": lambda n: b"fn f(a: " + b"A<" * n + b"B" + b"> " * n + b") -> B { }",
     "tuple types": lambda n: b"fn f(a: " + b"(" * n + b"B" + b")" * n + b") -> B { }",
 }
-# Input that is long, which both parsers read in a loop.
+# Input that is long, which the parser reads in a loop.
 CHAINS = {
     "operators": in_test(lambda n: b"a" + b" + a" * n),
     "minus signs": in_test(lambda n: b"-" * n + b"a"),
@@ -596,8 +560,6 @@ def nesting(driver):
 
     def one(name):
         path = comparison.write(name, NESTED[name](deep[name]))
-        if pins.SWIFT_REFERENCE and reference(path, COMMAND, REFERENCE)[2] != 0:
-            return f"Swift should parse {deep[name]} nested {name}"
         out, err, status = run(driver, COMMAND, path)
         if out or status != 3 or not re.fullmatch(trapped, err):
             return f"{deep[name]} nested {name} should trap, but exited with {status}\n{out[:300]!r}\n{err[:2000]!r}"
@@ -609,7 +571,7 @@ def nesting(driver):
                 sys.exit(problem)
     return (
         f"{len(NESTED)} constructs nested 10000 deep (tuple types 2000) and {len(CHAINS)} chains of 100000 give the same dump. "
-        "Nested 110000 deep (tuple types 55000), Swift parses them and the compiled parser traps with a message and exits with 3"
+        "Nested 110000 deep (tuple types 55000), the compiled parser traps with a message and exits with 3"
     )
 
 

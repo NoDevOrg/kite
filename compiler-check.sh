@@ -3,14 +3,14 @@
 #
 # usage: [KITE=<kite>] [CC=<compiler>] ./compiler-check.sh
 #
-# KITE is the kite to check, .build/release/kite unless it's set. seed-check.sh runs this too, so it needs only a
+# KITE is the kite to check, build/kite unless it's set. seed-check.sh runs this too, so it needs only a
 # C compiler and a POSIX shell.
 set -eu
 cd "$(dirname "$0")"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 trap 'exit 1' HUP INT TERM
-kite=${KITE:-.build/release/kite}
+kite=${KITE:-build/kite}
 
 usage_error() {
   status=0
