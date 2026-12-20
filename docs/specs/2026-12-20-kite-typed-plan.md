@@ -59,7 +59,7 @@ The groups of the design, as `typed` and `typed-sanitized`.
 
 Files: `seed-check.sh`, `.github/workflows/ci.yml`.
 
-The typed step of `seed-check.sh` and its numbers. `typed` joins the job of the lexer and the parser, and `typed-sanitized` the sanitized one. The Linux seed jobs get mise as a later step.
+The typed step of `seed-check.sh` and its numbers. On Linux `typed` joins the job of the lexer and the parser, and `typed-sanitized` the sanitized one. On macOS both join the seed job, because the job of the lexer takes 8 to 11 minutes already. The Linux seed jobs get mise as a later step.
 
 ### 5. Break each check once
 
