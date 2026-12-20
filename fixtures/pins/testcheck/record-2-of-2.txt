@@ -1,0 +1,420 @@
+# The pins of testcheck.py record-2-of-2: the key of each input, the digest of its output and a label.
+# KITE_PINS=record ./bootstrap-check.sh writes this file. See tools/pins.py.
+205399b671bac6f1 554c1a7ff7f5c2c4 a function called twice --record
+46f2474ca7ff9f90 f2440bc75a3108e4 a function called twice --record --json
+93f04139173fd633 f2440bc75a3108e4 a function called twice --record --max-items 2 --json
+3790b6e09bbffb28 be3c124fd0d87d86 a function called twice --record --quiet --max-steps 40
+8c3074686b5ebb1f f8ce565f53c877e4 a function called twice, recorded --record
+5afaed684ff0493f 7d5e7c4f84d99ee3 a test that fails first --record
+2d0cabdc233b0173 588cb52e9934ff7f a test that fails first --record --json
+8241dbb3a52c0589 588cb52e9934ff7f a test that fails first --record --max-items 2 --json
+ed4439ab1205b5c0 7d5e7c4f84d99ee3 a test that fails first --record --quiet --max-steps 40
+17c79942db3ff1c6 add381417deeebc5 a test that fails first, recorded --record
+a58d5fd4b8b882c0 793c6ef6076cc19d a wrong value --record
+22011f2fa2d262c0 551f7b06021cbd37 a wrong value --record --json
+6296dd262c317718 551f7b06021cbd37 a wrong value --record --max-items 2 --json
+665679ddd267179c 026c7857b6ec1f11 a wrong value --record --quiet --max-steps 40
+cb5200054c0bc355 812ccc2d771e6180 a wrong value, recorded --record
+a6084bb3dce82e30 fd077ddedeafde36 compiler/checker.kite --record
+daf719f463a5b244 aca5a2072687c8b0 compiler/checker.kite --record --json
+4c2eaa68d845d28f aca5a2072687c8b0 compiler/checker.kite --record --max-items 2 --json
+81c45306342ef777 fd077ddedeafde36 compiler/checker.kite --record --quiet --max-steps 40
+a52c2fd5d8417182 fe86da7f38a4b808 compiler/interpreter.kite --record
+6a1c87ced8eaf9be e092c7f7f0ab8003 compiler/interpreter.kite --record --json
+817f97fe59d97620 e092c7f7f0ab8003 compiler/interpreter.kite --record --max-items 2 --json
+34988266b861c810 fe86da7f38a4b808 compiler/interpreter.kite --record --quiet --max-steps 40
+181a9e35a90bf2b9 f845503d1811d4a8 compiler/parser.kite --record
+9c3672d620266ccb 4d18fd578ab7086d compiler/parser.kite --record --json
+13167ccea424dda2 4d18fd578ab7086d compiler/parser.kite --record --max-items 2 --json
+8ae8acbcf78a634a f845503d1811d4a8 compiler/parser.kite --record --quiet --max-steps 40
+51f08685c8f098b5 a9c2815aed37ec01 examples/algorithms.kite --record
+8b2356930b7f4db4 2baec02a00fec7f8 examples/algorithms.kite --record --json
+d1fec51dfa2254fe d4edd31f7458c750 examples/algorithms.kite --record --max-items 2 --json
+87bb66244d1d0a1d f06da424c593a107 examples/algorithms.kite --record --quiet --max-steps 40
+b8200a92337848b6 b281df8a76207ead examples/language.kite --record
+32843f4069474ee7 f9b2998f0a220dd3 examples/language.kite --record --json
+1126088b81c799c6 497bd10795610370 examples/language.kite --record --max-items 2 --json
+10b9f8b7eeadf11c 5bc619884d33f0fd examples/language.kite --record --quiet --max-steps 40
+3d1618f4c69a8637 d1339cd0a99f56b8 examples/todos.kite --record
+c9bf285d5f443c24 9e9ff92e4701cd4c examples/todos.kite --record --json
+264256275dfef6ba 9e9ff92e4701cd4c examples/todos.kite --record --max-items 2 --json
+6450d536020c41d3 b46ffb97091f4225 examples/todos.kite --record --quiet --max-steps 40
+b8b2580e389ea038 729a84a95150fdbd fixtures/apps.kite --record
+a34ec74844eb0d4a 4cbc2c25c4967e9a fixtures/apps.kite --record --json
+726b4de6fe292780 4357e485602652d7 fixtures/apps.kite --record --max-items 2 --json
+5e795a2092a2360d 191ebbc021988825 fixtures/apps.kite --record --quiet --max-steps 40
+e4daea1350f5faf3 02c5b8d1f78949d6 fixtures/cycles.kite --record
+09154a261b047386 e48b6e56026fe522 fixtures/cycles.kite --record --json
+e898e86590ddf78e e48b6e56026fe522 fixtures/cycles.kite --record --max-items 2 --json
+1e290a5f8bb204bf 59885247128112e9 fixtures/cycles.kite --record --quiet --max-steps 40
+7356a7cf0bea6962 b548eeb642042ef8 fixtures/programs.kite --record
+c447c2ec742b6d65 bf98e5c6873e3cad fixtures/programs.kite --record --json
+e5aca4211a047951 93ab44797aadf77d fixtures/programs.kite --record --max-items 2 --json
+54b697f364613a3b e5ce3dcd54f80349 fixtures/programs.kite --record --quiet --max-steps 40
+04c5d9ebac677f8f ffe89f4c57de2005 fixtures/rollback.kite --record
+5d87a07066bc425b bf7041e3df7581ba fixtures/rollback.kite --record --json
+4ea8baed13deefeb 03c35b28dcc9cb21 fixtures/rollback.kite --record --max-items 2 --json
+603ed720d1dcf7e3 e017d83f09a6146e fixtures/rollback.kite --record --quiet --max-steps 40
+443f0a3105c86c3c 24f8d51b6826069c fixtures/rollback.kite, recorded --record
+d6e33ae93797fb36 27e274446b4cad69 fixtures/typed/folds.kite --record
+67eb0d08f636989c 765c834140576d0e fixtures/typed/folds.kite --record --json
+9ddd74582d745243 765c834140576d0e fixtures/typed/folds.kite --record --max-items 2 --json
+9dd550f0773eb0bf 27e274446b4cad69 fixtures/typed/folds.kite --record --quiet --max-steps 40
+88fb648ce2944b12 ccf744b66868d928 fixtures/typed/scalars.kite --record
+a68d54c2666904ed 5bde937c2fd146ac fixtures/typed/scalars.kite --record --json
+58c4b30ac3ebad6d 5bde937c2fd146ac fixtures/typed/scalars.kite --record --max-items 2 --json
+da78cd08ebe41d3c ccf744b66868d928 fixtures/typed/scalars.kite --record --quiet --max-steps 40
+067068dcdfca65b1 7626e6f167d73b9d inside another --record
+91359b10fad182a9 527855eeb8634894 inside another --record --json
+7ed08b8d80fd91d9 527855eeb8634894 inside another --record --max-items 2 --json
+cb1f09b3971eada5 7626e6f167d73b9d inside another --record --quiet --max-steps 40
+8db137b084945b53 e1d2a3ca2237b51a inside another, recorded --record
+1f92cecd4d6fbb81 058526a0460339b8 no newline at the end --record
+824cf715af12a684 2fa95ce15609a740 no newline at the end --record --json
+62284271be1e3dea 2fa95ce15609a740 no newline at the end --record --max-items 2 --json
+39c487dfbb234fc0 4298706941021be2 no newline at the end --record --quiet --max-steps 40
+a1525e9e502ee263 21e24ec90ef37995 no newline at the end, recorded --record
+68d38b0d0d01f80b 0e261b2525dd6d38 nothing to write --record
+dd825ce7a1f5c50a b77f71413f98105f nothing to write --record --json
+78d4328c6619e9c5 b77f71413f98105f nothing to write --record --max-items 2 --json
+ac8ca085f041b23f 8aefa107102f4042 nothing to write --record --quiet --max-steps 40
+d76ce0adbed00f43 786bec84cb71fa91 rollback 1 --record
+bf369de6c0273b03 8ac7a91d04df54f9 rollback 1 --record --json
+8673d9a0d1293268 8ac7a91d04df54f9 rollback 1 --record --max-items 2 --json
+a3c45c2b228b9078 2b0d35ae62a0adfd rollback 1 --record --quiet --max-steps 40
+de2dba0dd1a82804 e1ab7a09e8568680 rollback 3 --record
+5b25a7fc3e6e0553 caef341a13d7aa11 rollback 3 --record --json
+9d76261cc22b7d62 caef341a13d7aa11 rollback 3 --record --max-items 2 --json
+aa0d4fbfefac83b6 e1ab7a09e8568680 rollback 3 --record --quiet --max-steps 40
+b0f9de803913aee5 29d8b6c763a92e04 rollback 5 --record
+81d9157695d731a1 b4e074517dea9107 rollback 5 --record --json
+1d2600325db814b1 b4e074517dea9107 rollback 5 --record --max-items 2 --json
+74695f1b07e73bdb 7bd3ff3774122c60 rollback 5 --record --quiet --max-steps 40
+358e2ec0afe38de7 663b6ddbd35a2a67 rollback 7 --record
+edbf8484326aec1a 621b0796af0e9798 rollback 7 --record --json
+d852e32be3bf9bd0 621b0796af0e9798 rollback 7 --record --max-items 2 --json
+8c197e2017a45b30 40dda0edeaef1bfe rollback 7 --record --quiet --max-steps 40
+5f2a837be7c77bdb 164038c63f75925c rollback 9 --record
+4cf27510be67849a ffd227d194901da1 rollback 9 --record --json
+37c00fee3dea556e ffd227d194901da1 rollback 9 --record --max-items 2 --json
+7236e5ca31c06095 164038c63f75925c rollback 9 --record --quiet --max-steps 40
+362fe4a4a787b02b 238fb69828b23db5 rollback 11 --record
+f6fa2d032ed567e3 bb9908dbd82e68bc rollback 11 --record --json
+1fefd85c1aaeb8c1 bb9908dbd82e68bc rollback 11 --record --max-items 2 --json
+b92874303f617658 06ae100af6edc36f rollback 11 --record --quiet --max-steps 40
+e1be99092ec1d4b8 bc42e5bf8f8d7a50 rollback 13 --record
+079c7bfc3b586f13 6206f8c736b236f5 rollback 13 --record --json
+a98fcffe035c8d14 6206f8c736b236f5 rollback 13 --record --max-items 2 --json
+aadeacc8e197b1ae a511bfc89bc96565 rollback 13 --record --quiet --max-steps 40
+a61180e59a18d61a f8816ede1f1f2bfa rollback 15 --record
+577c65574e318683 6cbee783ec522ced rollback 15 --record --json
+d31b63534923d549 a32009d529f3f078 rollback 15 --record --max-items 2 --json
+295260e2df7b39b6 f8816ede1f1f2bfa rollback 15 --record --quiet --max-steps 40
+b83e65b3732b979c 2d733881dc7e9359 rollback 17 --record
+3181978a007be7fb d26ed0de1ca451d7 rollback 17 --record --json
+94d698d3937a1788 8531751eff7b3a57 rollback 17 --record --max-items 2 --json
+31519f2ff51284b3 34556d11724387f6 rollback 17 --record --quiet --max-steps 40
+d31614787e8b8732 06fe34ec19ff386d rollback 19 --record
+a3cb36425ba5c9e6 0c072da5c6908a22 rollback 19 --record --json
+1bc2804233dae617 0c072da5c6908a22 rollback 19 --record --max-items 2 --json
+859f7800dee5e4e2 7c2943a20892bc85 rollback 19 --record --quiet --max-steps 40
+47883f6f4e9118bf ffdb9cd390ae0ddd rollback 21 --record
+1f23a76139e0b9b1 48ef48147ba6fd9f rollback 21 --record --json
+ccc96349381cdce5 48ef48147ba6fd9f rollback 21 --record --max-items 2 --json
+9f3d611b7f46dbeb ffdb9cd390ae0ddd rollback 21 --record --quiet --max-steps 40
+18fab172b73d58ab 3131a6d2a7d5cede rollback 23 --record
+f4c1b026c407dbe7 e171525d39e669e5 rollback 23 --record --json
+6168468569cf73af e171525d39e669e5 rollback 23 --record --max-items 2 --json
+a41db8c1f010b507 58609daae479c395 rollback 23 --record --quiet --max-steps 40
+8b8d2b49bff54094 9b54959367b9a05a rollback 25 --record
+4642d450d43a61b7 69e33685258f8432 rollback 25 --record --json
+adbcab5645ccc9f5 69e33685258f8432 rollback 25 --record --max-items 2 --json
+34e1bfff027dd1c0 6d1ba717d97e070d rollback 25 --record --quiet --max-steps 40
+bbe6b6d01ec079f1 1009e8164767e152 rollback 27 --record
+b3a9196de0382b46 e23402b135212311 rollback 27 --record --json
+afa320b3bd584847 e23402b135212311 rollback 27 --record --max-items 2 --json
+78012e8c28f172f5 1009e8164767e152 rollback 27 --record --quiet --max-steps 40
+2093c8aa33f94ee4 0b1133fe9d452a72 rollback 29 --record
+4fac41d281f96882 1d6a4122b0d4ec6f rollback 29 --record --json
+5c8ca1f15a587f71 1d6a4122b0d4ec6f rollback 29 --record --max-items 2 --json
+a9f68be301940f51 b558e9816c06dc18 rollback 29 --record --quiet --max-steps 40
+14a64c0a2c6c0af4 413a6723d9a8eeb0 rollback 31 --record
+bc408cc1a54ad2a7 03e95d5374f68ae1 rollback 31 --record --json
+461fa13e4932306c 03e95d5374f68ae1 rollback 31 --record --max-items 2 --json
+a02b3354c9915193 c6217204fecaf16f rollback 31 --record --quiet --max-steps 40
+0720015b82e3e0f4 60143c9a18939ef2 rollback 33 --record
+13e0dde1274db5dd 4359e2d0daaa52f1 rollback 33 --record --json
+e89f1b867a1c0cb8 4359e2d0daaa52f1 rollback 33 --record --max-items 2 --json
+ca7ecfba3ccecea5 60143c9a18939ef2 rollback 33 --record --quiet --max-steps 40
+843366373940fc21 d3ad0115a5cf54b3 rollback 35 --record
+42dbd12e584d7233 8b29e8a67b7424d1 rollback 35 --record --json
+22843e98187b9981 8b29e8a67b7424d1 rollback 35 --record --max-items 2 --json
+422de6fb848aebd5 cc4fecbc92d4b71a rollback 35 --record --quiet --max-steps 40
+5c8d6c283a8643a8 25fe8d1ecdda7cf8 rollback 37 --record
+d7f0ce318f8b1f5a d7e26d415120194a rollback 37 --record --json
+c06a477ab68e2760 d7e26d415120194a rollback 37 --record --max-items 2 --json
+b71963b6662f1cc7 2fae46093dc82b9d rollback 37 --record --quiet --max-steps 40
+2105f35b191c7566 4052f0ebadd28561 rollback 39 --record
+953ca671ec2ff67e 44cdde6842d7335c rollback 39 --record --json
+00596da904317305 44cdde6842d7335c rollback 39 --record --max-items 2 --json
+77362c6a2c4aeb9f 68aa3d6c1ef5cfe4 rollback 39 --record --quiet --max-steps 40
+e3494675405b76df 9f558b079bfd8040 rollback 41 --record
+2ed9226317070854 e0f6ffa0a943d207 rollback 41 --record --json
+21fac8480d00d21a e0f6ffa0a943d207 rollback 41 --record --max-items 2 --json
+6d926a3e7fcda59a cacdf6b79f188a8b rollback 41 --record --quiet --max-steps 40
+2b55c5e622844570 ff8ca3e3312fd55f rollback 43 --record
+d9d01cd0d5f0f549 c6043f5ec8227b50 rollback 43 --record --json
+4b7e705146cece5e c6043f5ec8227b50 rollback 43 --record --max-items 2 --json
+47cce5cec027d1c7 290fdce67382ef78 rollback 43 --record --quiet --max-steps 40
+c699f7d0174d3cde a4b3d0104b0dc13b rollback 45 --record
+1d4d79fd2cc276d1 7a281d24c3e5fe40 rollback 45 --record --json
+a34f047e3a733c28 7a281d24c3e5fe40 rollback 45 --record --max-items 2 --json
+a9d902055441c084 aa0effafeac9bee2 rollback 45 --record --quiet --max-steps 40
+97710df9ac446278 8fa135b248704bd8 rollback 47 --record
+374f7fb2875dbd2f 4a1d54328b7c2f2d rollback 47 --record --json
+e2ebba9fabd1ea44 4a1d54328b7c2f2d rollback 47 --record --max-items 2 --json
+cbbb61d29ec425eb f12d1d27deadef21 rollback 47 --record --quiet --max-steps 40
+7a103395148fec09 d7ffb1fc54a2820b rollback 49 --record
+8a53cda714a9c344 21a0897a5b709531 rollback 49 --record --json
+6d769507f8cf0de9 21a0897a5b709531 rollback 49 --record --max-items 2 --json
+c864d024c8281431 926c2bcabd26ad8f rollback 49 --record --quiet --max-steps 40
+db6e460fedc60182 aadd9396edd00f34 rollback 51 --record
+35e29b1745c99b91 72b03373d6083358 rollback 51 --record --json
+140c4e1b3d0adf8a 72b03373d6083358 rollback 51 --record --max-items 2 --json
+b233866fe93d9ceb 8fd676a7f14d499a rollback 51 --record --quiet --max-steps 40
+2d1a8681edab44cd 970e0e9dd5b6e884 rollback 53 --record
+26dec8c5c5e28c1a 6cc61d06d093e89a rollback 53 --record --json
+1d6206317c0f47b9 6cc61d06d093e89a rollback 53 --record --max-items 2 --json
+f8e0c19a3e5a4f43 970e0e9dd5b6e884 rollback 53 --record --quiet --max-steps 40
+c249c7bd5840cf4c c55c6cbff8b4373f rollback 55 --record
+b1adcd2721e752e0 6f4d88768accbe73 rollback 55 --record --json
+7301416542657a40 6f4d88768accbe73 rollback 55 --record --max-items 2 --json
+a37c06952cd0a963 e2327f37b513a4c1 rollback 55 --record --quiet --max-steps 40
+ee19703727b72586 bffd99953cf8d17d rollback 57 --record
+576deb09f3921d9d 9b94023f65753fe9 rollback 57 --record --json
+87b0d82f3440a571 9b94023f65753fe9 rollback 57 --record --max-items 2 --json
+ce51ff2055a1e70e 26851244a0666c8f rollback 57 --record --quiet --max-steps 40
+8b0c8441d8f11656 bb17bfef0ef7a884 rollback 59 --record
+0452abeb55dc26e0 f3716b950c9f9358 rollback 59 --record --json
+2437e7d6eb26d24a f3716b950c9f9358 rollback 59 --record --max-items 2 --json
+e3eebfc1e94db2c0 2f0a262c7572aeae rollback 59 --record --quiet --max-steps 40
+190e7232a1529b7f 2fc31714d23e3521 rollback 61 --record
+f9d7593003ae8fe6 e20c4ee1bcc95a4a rollback 61 --record --json
+d748e61ca7fcca10 e20c4ee1bcc95a4a rollback 61 --record --max-items 2 --json
+dc8b55b533df6b61 bf28296cf753e28b rollback 61 --record --quiet --max-steps 40
+922294521ab5f881 6bd15b49bea2c9d2 rollback 63 --record
+6cebc561310bb791 62000a4567eeb18f rollback 63 --record --json
+239c140b2407b9fe 62000a4567eeb18f rollback 63 --record --max-items 2 --json
+be12f80470a2fa90 0e6529fd01c97597 rollback 63 --record --quiet --max-steps 40
+b2c4197c6b38c412 4c0d632c14951cf9 rollback 65 --record
+4d9f47bf2fc949b3 3d3eaa8eae081299 rollback 65 --record --json
+704f81d957288d5a 3d3eaa8eae081299 rollback 65 --record --max-items 2 --json
+64f0c596eed39e3f 4b70f4d12c41bab4 rollback 65 --record --quiet --max-steps 40
+9472ab6960118c71 fc11330b68595c7f rollback 67 --record
+217ede94c6c92ff3 4cd21f985e28a8ea rollback 67 --record --json
+ef3962ec367f4936 4cd21f985e28a8ea rollback 67 --record --max-items 2 --json
+618495afbb17f07c f900ffa2dc354875 rollback 67 --record --quiet --max-steps 40
+7940092eb14ee29c a020498c42a057d9 text before it --record
+f4240a30df9d7823 e8711b1cdf1d402c text before it --record --json
+31a8ee0578594cb3 f97204e38e96083a text before it --record --max-items 2 --json
+e72eb59fc1c03fe6 52d0e528ec0b2053 text before it --record --quiet --max-steps 40
+14465a538e958456 cef000be6c555866 text before it, recorded --record
+dd14d9951898ca77 510fc30cc71ffc28 trials/2026-12-08-fresh-agent/algorithms/solutions.kite --record
+bab7c9d4d9025cbb 0e619b31eef6522d trials/2026-12-08-fresh-agent/algorithms/solutions.kite --record --json
+f79d06514f8b16e5 d0514d42994effe9 trials/2026-12-08-fresh-agent/algorithms/solutions.kite --record --ma...
+ed9f712863c0098c dcf499bf1a2fa439 trials/2026-12-08-fresh-agent/algorithms/solutions.kite --record --qu...
+f81f73e2f327987e 7760acf45050f0bc trials/2026-12-08-fresh-agent/append-cliff.kite --record
+421b799851e42c49 89c40a3683dc9996 trials/2026-12-08-fresh-agent/append-cliff.kite --record --json
+44b0f92664d367fc cf3e9311ac37828e trials/2026-12-08-fresh-agent/append-cliff.kite --record --max-items ...
+a78a82dcf5fd33d7 73896c474239397d trials/2026-12-08-fresh-agent/append-cliff.kite --record --quiet --ma...
+39843f60056395fe 6bd161f64c78c2ff trials/2026-12-08-fresh-agent/cores-after-docs/search.kite --record
+0a3fd4e55d62a0d1 c739c4b22899c1f9 trials/2026-12-08-fresh-agent/cores-after-docs/search.kite --record -...
+17d2f61a89983dc1 9b3bfde1ae8271b5 trials/2026-12-08-fresh-agent/cores-after-docs/search.kite --record -...
+85e65d895927c0d8 73b7928f52dd5a05 trials/2026-12-08-fresh-agent/cores-after-docs/search.kite --record -...
+2382bdb67447017a f0a7b83b0f5c138c trials/2026-12-08-fresh-agent/cores/hidden/cart_hidden.kite --record
+698d411e9d99178d f0a7b83b0f5c138c trials/2026-12-08-fresh-agent/cores/hidden/cart_hidden.kite --record ...
+e1623e7a8b1a6a33 cbd2e45dca9b6b20 trials/2026-12-08-fresh-agent/cores/hidden/cart_hidden.kite --record ...
+ff79297aba382e4c cbd2e45dca9b6b20 trials/2026-12-08-fresh-agent/cores/hidden/cart_hidden.kite --record ...
+027ef5c4318a104f eb1846abf2f3f633 trials/2026-12-08-fresh-agent/cores/hidden/search_hidden.kite --recor...
+1263336d625cb379 4d644052d487a6e9 trials/2026-12-08-fresh-agent/cores/hidden/search_hidden.kite --recor...
+1deac2079634e2d8 eb1846abf2f3f633 trials/2026-12-08-fresh-agent/cores/hidden/search_hidden.kite --recor...
+13f2a6486a3940b4 4d644052d487a6e9 trials/2026-12-08-fresh-agent/cores/hidden/search_hidden.kite --record
+90169eac9821292f 3c0f2563d9c5a827 trials/2026-12-08-fresh-agent/cores/search.kite --record
+a77becc5de750844 5fcefae8c4f9f67d trials/2026-12-08-fresh-agent/cores/search.kite --record --json
+9a6f5c1c996d903d 9aac1e9221344cda trials/2026-12-08-fresh-agent/cores/search.kite --record --max-items ...
+3e9fc55779a687a1 89dcdef59ea1033a trials/2026-12-08-fresh-agent/cores/search.kite --record --quiet --ma...
+479197adb6ba390c 0696e5611699508a values that wrap --record
+617dc7c165ea6fec f994b4e77776ae6a values that wrap --record --json
+032c25880cfe46df 6f85784190fea8e3 values that wrap --record --max-items 2 --json
+9de73bde6e8cc1aa 57bcf91a7f59711e values that wrap --record --quiet --max-steps 40
+30b2e8ad4e44e32d 7088b34a2e0da924 values that wrap, recorded --record
+97ecae50b6ddacdb a93f7f83d3bac502 wrapped 0 --record
+c492f3410a386df7 74c58e04a5a2676f wrapped 0 --record --json
+a8643595d953871f 2e3c5b86a70fdea6 wrapped 0 --record --max-items 2 --json
+b311308f1e919619 a330b6bf9066f494 wrapped 0 --record --quiet --max-steps 40
+073c1e4ca4540969 85ac774a590a5eb9 wrapped 0, recorded --record
+b3e0997115819097 dff027c899cc3ba7 wrapped 2 --record
+4112b373051b7ba1 784e69771c0b658f wrapped 2 --record --json
+f9d9c4d73ef3c185 4c94ac6f5a49db4b wrapped 2 --record --max-items 2 --json
+f3b22bffb4d1813c a41473152821b10a wrapped 2 --record --quiet --max-steps 40
+bda42e700498b02c f5e751bff6a6fd4a wrapped 2, recorded --record
+1048dca7a1a42760 9ceab2ec9d790954 wrapped 4 --record
+5457f738ec29b189 e577c2789255b863 wrapped 4 --record --json
+6040d4c1e0910563 a7899b882492dd2e wrapped 4 --record --max-items 2 --json
+08510d5f587d1a2b 98054bea3cfce7a5 wrapped 4 --record --quiet --max-steps 40
+d9c9ba78602206b6 a9a6eb32ce5894e7 wrapped 4, recorded --record
+083a56af953da1d0 a5617a4eedd9e1b6 wrapped 6 --record
+fd89a89fe4abaaff cb47beb9bbeb3144 wrapped 6 --record --json
+e04f9f498fcc2cec ebfa6e569b564e6c wrapped 6 --record --max-items 2 --json
+96f2550cd6480da1 8e815951d51fe08b wrapped 6 --record --quiet --max-steps 40
+5f459b6d32bd40e9 57f99eb8e7777512 wrapped 6, recorded --record
+a329c87aec16f8cb 32d77ca2d4777126 wrapped 8 --record
+5f406167b07a8596 09c41d754e67782c wrapped 8 --record --json
+3f8a56861165680f 881771be7c1f8816 wrapped 8 --record --max-items 2 --json
+17da42a9ff50711f 6ee0b4803eeca648 wrapped 8 --record --quiet --max-steps 40
+5bb2a99b878145f7 3fffaaa671d3aa74 wrapped 8, recorded --record
+f800fd5b66e008c8 7b96e4f843eeaca4 wrapped 10 --record
+a4c48f3c320a6780 b7d9e519779aa9e6 wrapped 10 --record --json
+bda313ae8732f997 53aa3f146bbfd079 wrapped 10 --record --max-items 2 --json
+9f3341b147ebe9a7 d2bd5814c600cbb7 wrapped 10 --record --quiet --max-steps 40
+a75f0ca763f739e4 ab464d9d8c8b5209 wrapped 10, recorded --record
+9899a1ee07cbd8cf de02682521cf41ea wrapped 12 --record
+eb91fefa18729b3b 8c320495533cc45d wrapped 12 --record --json
+8e9a6409acdaf710 4a217dd1cc2bf0a5 wrapped 12 --record --max-items 2 --json
+b75b43718a380763 c372d1eeea2bbebc wrapped 12 --record --quiet --max-steps 40
+061f8aeefe56d937 96f96785bd694e15 wrapped 12, recorded --record
+c9caedc1eb0a1946 33363d80686b69cf wrapped 14 --record
+f7fa86d2bf0b76c2 98a742e8a02d568d wrapped 14 --record --json
+bcade2eb0ff6ea14 e019202860ac13c0 wrapped 14 --record --max-items 2 --json
+f054023756d6151e 0e40ec28d0ede3c2 wrapped 14 --record --quiet --max-steps 40
+fdea241572289d6e 3107148a70bdbe53 wrapped 14, recorded --record
+6996d55389a046aa ae45ce88834a725d wrapped 16 --record
+3ec1e3ad9bc143de 4bbe416e69fa8128 wrapped 16 --record --json
+2ef49868017245c2 1d169ceb5c65ab11 wrapped 16 --record --max-items 2 --json
+54374fec4a85c3b2 ee3e6173dec5ae9d wrapped 16 --record --quiet --max-steps 40
+4eef4b3b316f7edd d6ef8544cfe8ae53 wrapped 16, recorded --record
+642079d7e92c42e9 69e0b7aaea132ced wrapped 18 --record
+97741c81e18a1e1b 2763fd30c4bd8fe6 wrapped 18 --record --json
+6ba5b63dee1bdf7d a4fdf3b846aef456 wrapped 18 --record --max-items 2 --json
+40152ed02b63f6d4 3581a5223fba64c9 wrapped 18 --record --quiet --max-steps 40
+de3cb59b77bc53c3 d078fd0a04f46f3a wrapped 18, recorded --record
+83cbfc97473dff42 86229488fc20cc70 wrapped 20 --record
+e362cffb67b5733d 9fc672e5aabb683c wrapped 20 --record --json
+454adf92e4ce9d90 96fee7b2c3a1e458 wrapped 20 --record --max-items 2 --json
+ff23d27f3de3494e 56bc25af683f27db wrapped 20 --record --quiet --max-steps 40
+63168d50cdf032c4 8422f04dc3dcc6a9 wrapped 20, recorded --record
+bacf1021117e6918 bdf24b9c83c8bd9f wrapped 22 --record
+e1ba96103fb4df70 1cac8e5cb2a2e8c0 wrapped 22 --record --json
+fcb70b86ade8b6e8 6745c9ad00d02b8f wrapped 22 --record --max-items 2 --json
+1793ca775192ce0c 9ef157c2da5a1b78 wrapped 22 --record --quiet --max-steps 40
+ff4d75520ed74da6 dde794f5d0f362e3 wrapped 22, recorded --record
+99727dcf1fedd8bd b929395ccf0f9e91 wrapped 24 --record
+96fd376fec2be3ad 7e4f99ba69188ae0 wrapped 24 --record --json
+e14c72f9d1a2a189 d63f9cac488dbc91 wrapped 24 --record --max-items 2 --json
+7adf87ce284c660b bcdda2a6f5472fb3 wrapped 24 --record --quiet --max-steps 40
+a327dc31c7c38a94 8d83b795814dad6a wrapped 24, recorded --record
+559fba1d554ccc1f d74e36a334d2047c wrapped 26 --record
+68d4621b7567e714 0f9e24ae4dbad6c4 wrapped 26 --record --json
+0c62a08f96d97947 aec8ee49ee8dfece wrapped 26 --record --max-items 2 --json
+0aad945a5831dbb9 1995ae66232e9e9c wrapped 26 --record --quiet --max-steps 40
+6428ad8b7a2bcb11 1559393c2dd0479e wrapped 26, recorded --record
+e3938099233b9775 2691eb9fd5b88c85 wrapped 28 --record
+f03bf295153154b0 7fcb99c915f8c37e wrapped 28 --record --json
+9973dc6b87c2ea6c 60c369667d732038 wrapped 28 --record --max-items 2 --json
+49bb4acb26eb012b fd1d95d225fbc48d wrapped 28 --record --quiet --max-steps 40
+0d8b4f9fb1964d29 104588277f6052a8 wrapped 28, recorded --record
+ef17fe5f842dc7ff 2625e2dc3c379f41 wrapped 30 --record
+8e779718f3fa495c 27c4e2746fb66eba wrapped 30 --record --json
+7c4b7dbadd9ef59c f3b53c9b0697557d wrapped 30 --record --max-items 2 --json
+b155f8abd79967f7 d659651ddb2582c4 wrapped 30 --record --quiet --max-steps 40
+51af4b5d2d700e19 c630475c775b6cef wrapped 30, recorded --record
+504fc279319c3430 9b8a95383ae87e5e wrapped 32 --record
+01a99928b8471a2c 81dfb19b2f88eb66 wrapped 32 --record --json
+14b3effbb1b8a80e cf06c0dabcc43edd wrapped 32 --record --max-items 2 --json
+836fd378198b0d73 6280001392ba0307 wrapped 32 --record --quiet --max-steps 40
+b31d1b810602b229 bfd330b45ceab0f2 wrapped 32, recorded --record
+37855864cd5ad917 35709b10b7316c52 wrapped 34 --record
+e5c0ca9a604f72be 5a16f6f9cc85e98f wrapped 34 --record --json
+a01dffce1898f6b5 ea105653ca9de702 wrapped 34 --record --max-items 2 --json
+56d61e1e853f09de 7612a1afd9e03eb2 wrapped 34 --record --quiet --max-steps 40
+e64564a7bb6562f9 385b316fc2999b9f wrapped 34, recorded --record
+7f3f60e34b9495a8 31d5739745cb5f52 wrapped 36 --record
+dd5e01df9d097c5a 224e14c09a7806b3 wrapped 36 --record --json
+ce17159153b067b3 4da5c355e10f4965 wrapped 36 --record --max-items 2 --json
+7351de07c89c3406 fc23dced6650ea34 wrapped 36 --record --quiet --max-steps 40
+faa72f638306e3a4 1a7880f4a26f99dd wrapped 36, recorded --record
+e1e1419450b807ee 5d4a958ad8bf1b02 wrapped 38 --record
+2a2223f8104f6c43 7a879cf4ab01e88e wrapped 38 --record --json
+8d64540b84ff041a d621723a6c0a4236 wrapped 38 --record --max-items 2 --json
+eb69b6bcc094a13d 4f9a1a7403e02c33 wrapped 38 --record --quiet --max-steps 40
+5d7a76e71db54f59 896326d589fd8262 wrapped 38, recorded --record
+b2bac2d61877a8ce 8f7abdf2c160641e wrapped 40 --record
+836e32a643a852d4 0935e64a4c960dc2 wrapped 40 --record --json
+2e10dd0825fa0b4b e2bab7db1b19e993 wrapped 40 --record --max-items 2 --json
+d2e4d94cf98ee40a bb1b4776c6ab6fe0 wrapped 40 --record --quiet --max-steps 40
+b891d2f1bbafb2a5 1fe48a61407037bc wrapped 40, recorded --record
+42d1d3d4784a0dc5 583b4578ef3fd52b wrapped 42 --record
+15b4bbf154e35b43 fb8ca965d04a4810 wrapped 42 --record --json
+597e9afaa99c090d 361465c459038077 wrapped 42 --record --max-items 2 --json
+e4a518527e4a2f2b 4d973d0503c56b0e wrapped 42 --record --quiet --max-steps 40
+8465287f61035f62 a4ed5dc083d8f0b6 wrapped 42, recorded --record
+4788b0cee98f4dba 5b061ed8c10928d8 wrapped 44 --record
+8b5dcf7fa22d37c1 01ee63008ce66772 wrapped 44 --record --json
+6b0d18b6afbf80ee ebebc822937d1756 wrapped 44 --record --max-items 2 --json
+ae4e4c3dc6fb66d9 b53d5cea5990aa09 wrapped 44 --record --quiet --max-steps 40
+e87e172ec45b0839 db76720e19c61fa6 wrapped 44, recorded --record
+70b100d321f52355 e0a51ce150e83d16 wrapped 46 --record
+c7c88ba9de9e2c06 d5eb31d7844c0779 wrapped 46 --record --json
+e3e2b3285758f319 0f0056e22522a63e wrapped 46 --record --max-items 2 --json
+8f9b23680b0a5453 285aa25d674c0c3b wrapped 46 --record --quiet --max-steps 40
+d8151456eb9db7f0 310d7076b1d49b93 wrapped 46, recorded --record
+9c41dfb93990112e 1314e22b5162314e wrapped 48 --record
+91b9054df0c7543d 91b3b8d7f433f4b9 wrapped 48 --record --json
+c2b2e7a187304c37 ceeec1d1f80e1773 wrapped 48 --record --max-items 2 --json
+f7db7f6c6d42c809 53a6b957ffc493db wrapped 48 --record --quiet --max-steps 40
+9fa528d52f8e9229 c8d000dceac02768 wrapped 48, recorded --record
+be7e5391a02994b3 87d5b35329f7cda8 wrapped 50 --record
+52d41663e4800e6e 9bfd2ee9fa5e7d79 wrapped 50 --record --json
+a52b5e015658d561 a23f4f5742e506a3 wrapped 50 --record --max-items 2 --json
+66e0ce82f9af5dc2 dd0c7ede2317e22d wrapped 50 --record --quiet --max-steps 40
+01e7e61a3b7c7b94 c61a16393b31a8ef wrapped 50, recorded --record
+8c4d0f9dd6be280f 2f5a0e4dc2a7061d wrapped 52 --record
+64a59953a3c58e8b 4c6c46df1109ae8f wrapped 52 --record --json
+93c23b7cf709b2f6 6903aeb23d99196b wrapped 52 --record --max-items 2 --json
+d477760a7ad8a73a 45e403c572ed20a1 wrapped 52 --record --quiet --max-steps 40
+0721ff28b7e5e5e9 007b274cd5e77d27 wrapped 52, recorded --record
+90e04a194512441e df6e588ea73ed704 wrapped 54 --record
+6453fe55997c3d5f b851d6d9d82bed0f wrapped 54 --record --json
+6f2f10c0b8f78796 362bd7e50e481e64 wrapped 54 --record --max-items 2 --json
+864b83729c03640c 4dff5a1a90cb4b1a wrapped 54 --record --quiet --max-steps 40
+62ddd4ae6b236572 b8cedea2a24328c2 wrapped 54, recorded --record
+614372d89dbf573a e19ad6490d22fcb2 wrapped 56 --record
+17a5b92d64e19467 b0e875846e303839 wrapped 56 --record --json
+5dd107d081cf3a05 b0e875846e303839 wrapped 56 --record --max-items 2 --json
+bfd4b4059b906482 bd64278edac769a1 wrapped 56 --record --quiet --max-steps 40
+bba59b245e164d89 4b715736671949b3 wrapped 56, recorded --record
+928a1744a98aaa1a 4fd1f8de74d97f2f wrapped 58 --record
+70545b2928e675de d2d90dde6db86408 wrapped 58 --record --json
+ceb74222e6eb7909 d2d90dde6db86408 wrapped 58 --record --max-items 2 --json
+c13cc5e6524d46f9 a237adf730c8b24c wrapped 58 --record --quiet --max-steps 40
+df21017da76a5d7d 642c3199bb39957e wrapped 58, recorded --record
+dc6fd185c42efee6 e9781d7dbcb8db02 wrapped 60 --record
+d7f2db83772c44b2 8541368c33fafccd wrapped 60 --record --json
+992430fbf5af55ca 8541368c33fafccd wrapped 60 --record --max-items 2 --json
+f9da4b5b4287ba8c a518eb39ee9ce61d wrapped 60 --record --quiet --max-steps 40
+58746797a79b23cf d16b42a31fa80857 wrapped 60, recorded --record
+9c106138927f7e8f 9681dc3a138222ff wrapped 62 --record
+8f32f1edb1253f42 fc433dced1cb2a7a wrapped 62 --record --json
+7e42789ad3ffbc4a fc433dced1cb2a7a wrapped 62 --record --max-items 2 --json
+b10e9b1fe356f897 f21d0cb6638b6cd9 wrapped 62 --record --quiet --max-steps 40
+b7be2d44641cc621 89de4525155b9eb4 wrapped 62, recorded --record
+8e2f9f9d8a5bebde 064ce93d589283c5 wrapped 64 --record
+49ea89a3ac1f0318 65e0a0a423717c5d wrapped 64 --record --json
+5a1875b1e818e115 65e0a0a423717c5d wrapped 64 --record --max-items 2 --json
+592edbcf58ffbba7 7c7e4a91330231db wrapped 64 --record --quiet --max-steps 40
+2678041dcab79c82 a7c1e01fce92fead wrapped 64, recorded --record
+5b3f674cea70de90 442e9140606e7f13 wrapped 66 --record
+449671d73a760918 5c6dbedd3efd02b6 wrapped 66 --record --json
+2d57b5ed36dd41b7 5c6dbedd3efd02b6 wrapped 66 --record --max-items 2 --json
+d9339296530a3eb7 c9fb44619c806d0e wrapped 66 --record --quiet --max-steps 40
+8aed1200d10db8fd 9891fcf7a601d1e4 wrapped 66, recorded --record

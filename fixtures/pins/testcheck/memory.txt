@@ -1,0 +1,20 @@
+# The pins of testcheck.py memory: the key of each input, the digest of its output and a label.
+# KITE_PINS=record ./bootstrap-check.sh writes this file. See tools/pins.py.
+42035fad34985b0d dce733a8cdb72caa a shared tree --max-memory 32 --max-steps 100000000
+a0dde8ddbf6fd5fa 42ea2aa0abcef730 a shared variable --max-memory 32 --max-steps 100000000
+a37ec8b553bdb57b 3ae9cecdb6141f63 cases --max-memory 32 --max-steps 100000000
+82f83d5bf73832a1 065914fcb7696864 dicts --max-memory 32 --max-steps 100000000
+ac4d0348c8b0ef9e 82904654af379291 dropped lambdas --max-memory 32 --max-steps 100000000
+b752e1221fc74fa4 170f61c2393c6461 dropped lists --max-memory 32 --max-steps 100000000
+6784f4279b9e8be9 ab0189918d8e2894 fn key() -> Int { 0 }\ntest "a" { var d = dict()\n  for i in range(0,...
+aa2b7ee89080868b 9dec42462ba3d551 ints --max-memory 32 --max-steps 100000000
+967c3247ccc0ac07 b09aa66982336cac lambdas --max-memory 32 --max-steps 100000000
+11ee2294d7edd9bd e0e958f289c223bc long strings --max-memory 32 --max-steps 100000000
+e434c4716aae967a 623e62a338aa7dae records --max-memory 32 --max-steps 100000000
+1cdbd8387a8bea2f 625c696be9054590 sets --max-memory 32 --max-steps 100000000
+591a5efa3bc9e96d c06cbfd7d5f3bb0b shared rows --max-memory 32 --max-steps 100000000
+53ff2afdc787f916 e839071b6a9932f6 strings --max-memory 32 --max-steps 100000000
+479ea2f2c7b54551 975d0fc228f4252f test "a" { let x = range(0, 600000)\n  let y = range(0, 500000)\n  x ...
+49537cae79bd85b6 010487627d6ecf38 test "a" { var s = "x"\n  for i in range(0, 14) { s = s + s }\n  rang...
+6230ac214d50b94f 8e485e22f7e97fa8 test "a" { var s = "x"\n  for i in range(0, 14) { s = s + s }\n  rang...
+74e9badf8db495d8 3410de019553367a tuples --max-memory 32 --max-steps 100000000

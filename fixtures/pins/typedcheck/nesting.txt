@@ -1,0 +1,150 @@
+# The pins of typedcheck.py nesting: the key of each input, the digest of its output and a label.
+# KITE_PINS=record ./bootstrap-check.sh writes this file. See tools/pins.py.
+05a30959eae4d1ff 58aa03f8c169eda8 a chain of &&
+3dfac7b5f05c32a5 f701613ebd22bed3 a chain of &&
+a8c4c9477376b723 ce1e8f6bdb973311 a chain of &&
+d7937c147752b714 c9eed5ae49b8b41c a chain of &&
+1afa89b12cd794a7 897abd1c771e2322 a chain of +
+5ce2748f839f67f2 1b4410417a060130 a chain of +
+6861607acf727203 0b1d782fc6fdd969 a chain of +
+da0f1c3c3e4cfc37 945aac742981dfc1 a chain of +
+35d030423a5ddce6 1b4410417a060130 a chain of -
+956fd755656d982d 0b1d782fc6fdd969 a chain of -
+e9bd78f6aeafbd6e 897abd1c771e2322 a chain of -
+fbb6e220d3b9fed4 b129a22084982136 a chain of -
+4da42eb6686a9b06 d7441964644fabfc a chain of ==
+8cac2d26e9f3d576 c9eed5ae49b8b41c a chain of ==
+8e4cc0034ac6afd6 f701613ebd22bed3 a chain of ==
+f28e7f84cc4bd48a ce1e8f6bdb973311 a chain of ==
+92ef173755026505 6958a925b870b075 a deep annotation
+a498afc5a2ba147b 6958a925b870b075 a deep annotation
+bb1fb35e78e2f879 6958a925b870b075 a deep annotation
+d6be719a9d711cd6 6958a925b870b075 a deep annotation
+14db991fd9386cb4 f6c96c1f38a79b12 a deep annotation of another type
+203f873a5a3fa084 f6c96c1f38a79b12 a deep annotation of another type
+a2ad373099efe4af f6c96c1f38a79b12 a deep annotation of another type
+b2de3dc7b7ff366f f6c96c1f38a79b12 a deep annotation of another type
+01a88abdd2f44a20 61d6bd41062e94b2 a long chain of calls
+04b2584137d04949 fe8a84ff346a803e a long chain of calls
+13f46107a3d7ab55 698a47eb4b590f90 a long chain of calls
+1ebf1f6f87585acc ab93df6c26e6d905 a long chain of calls
+7485eac51a113ab3 729de78554f0df01 a long circle
+7f0df7b1c3990988 729de78554f0df01 a long circle
+86cc5c4119b8af57 729de78554f0df01 a long circle
+e3c932a6f320c991 729de78554f0df01 a long circle
+0d80315c83648e3e 55d93ac7577e3137 call
+3e4cb777c34b1b76 e6c481ba7129dee2 call
+78437d5b36728497 fce64abd18f81294 call
+b7eb41bc2265d577 4c196228fefab78c call
+06618385d4b74bf6 a7a47acc66cb6690 call around an error
+110e2c613c5022e5 a7a47acc66cb6690 call around an error
+72e3eba5ff5bccc4 a7a47acc66cb6690 call around an error
+ea335190bb8e114c a7a47acc66cb6690 call around an error
+1cd8278e6cde2cb8 edf9ba52c4ef936b else if
+3ffc3fe9b313764f 896aacd18906a7c6 else if
+d1c22992d63f207e 2bec14971f966981 else if
+fa4c5adaaa201a7e 623480db935c7667 else if
+302f63944e3d96dd 8ba156b0fd98318f else if around an error
+55c2c89fbdfd00d9 8ba156b0fd98318f else if around an error
+71c9b1e0da1847d4 8ba156b0fd98318f else if around an error
+bfb65d47104524b4 8ba156b0fd98318f else if around an error
+1694523777706e5b fe183e8f11bc8a9e fold in a body
+99e35386f7cbd46e 2e6391494c24583b fold in a body
+e4d02d07fcbc34ef 494e0363afbcf9e3 fold in a body
+e8d1ea3848ae8f1c 729c08411368159e fold in a body
+32d8155eb19358b1 05bbffe58d2feaca fold in a body around an error
+4900cbb2cfd099f1 05bbffe58d2feaca fold in a body around an error
+564a71955811bbd4 05bbffe58d2feaca fold in a body around an error
+9a8597c219783421 05bbffe58d2feaca fold in a body around an error
+258c456e0f9e9d6b 494e0363afbcf9e3 fold in a seed
+66231c8334e42e15 2e6391494c24583b fold in a seed
+9f189a3c2bbb9912 fe183e8f11bc8a9e fold in a seed
+b955e535961b9d33 549d187324edd363 fold in a seed
+1f108964bf1d6c96 0cdeb2cb5cd80218 fold in a seed around an error
+4544190f08c188f8 0cdeb2cb5cd80218 fold in a seed around an error
+4afa2d37ae1368eb 0cdeb2cb5cd80218 fold in a seed around an error
+f041f0ffd5bfa1d4 0cdeb2cb5cd80218 fold in a seed around an error
+36c13383840020bf 2bec14971f966981 if in a branch
+5867af0af6366afc 71446628a321df0f if in a branch
+81f9dcd1204c4093 623480db935c7667 if in a branch
+a38e9759ad834ee6 edf9ba52c4ef936b if in a branch
+3f3f1b999abf0f90 5ee6ec42d6c95444 if in a branch around an error
+5a2806bcbc93ed09 5ee6ec42d6c95444 if in a branch around an error
+5d63611b2e53cad5 5ee6ec42d6c95444 if in a branch around an error
+cd515bf5f729e984 5ee6ec42d6c95444 if in a branch around an error
+2c09a82efb4d694a b88595609f363232 if in a condition
+86dda81c44702757 2bec14971f966981 if in a condition
+cae7e35290dc266c edf9ba52c4ef936b if in a condition
+f4eec306b89b79d3 623480db935c7667 if in a condition
+883158711c1005bc 1f201cba0783c630 if in a condition around an error
+df6e616f567e344c 1f201cba0783c630 if in a condition around an error
+e4234c8b41c2c64a 1f201cba0783c630 if in a condition around an error
+eb649910388ee01e 1f201cba0783c630 if in a condition around an error
+1ca28d17e69cb542 6aa3bb1ab42d8988 many calls in one function
+718712067022c0de 90fe984945ce67d9 many calls in one function
+acb1894350f27244 63007c03af80f61c many calls in one function
+c53572d6c42c1c0b 1e26f200fc5e1a0b many calls in one function
+76e9915afd10b8dd 128a871bcac80374 many cases
+980ba1735ecec507 6db98084822babe0 many cases
+c77b6c3490f7099e 9f11ee3a87ce1cf0 many cases
+d5869233d8301766 ca04dee44847aee1 many cases
+0a2c4b08385266ee b41c1b7bcb79a036 many functions
+13566436af7d6a7a 691d043a98e15a3d many functions
+5f35190ac0b82243 51f73ea829a347e9 many functions
+b7d8507b9835cefd 159dd6fc573d3b8a many functions
+6095d25b7ffcd8ae edf9ba52c4ef936b match in an arm
+8d0032aad58c9846 a10e30c7c8763354 match in an arm
+b2ac4f6aabf6df55 2bec14971f966981 match in an arm
+d2476d2cadc58d07 623480db935c7667 match in an arm
+0638b24b7a423992 56aeb387f139f73b match in an arm around an error
+8bd7e496e5e7b93b 56aeb387f139f73b match in an arm around an error
+b043b5a8165b68f6 56aeb387f139f73b match in an arm around an error
+cf1a665cc37f134f 56aeb387f139f73b match in an arm around an error
+540ead05ee3630c2 edf9ba52c4ef936b match on a match
+833287385d58ac9c 9510e759db767286 match on a match
+e131f67f5f5c4f83 623480db935c7667 match on a match
+f01cc00d3d185c09 2bec14971f966981 match on a match
+213266dbb0c74784 7de4a634b6ac9fc8 match on a match around an error
+b11ff02a8ad31ba6 7de4a634b6ac9fc8 match on a match around an error
+d2da1b34efda4689 7de4a634b6ac9fc8 match on a match around an error
+eddb8b61ad25319c 7de4a634b6ac9fc8 match on a match around an error
+319d9c20457839b2 ed50846944e8dfae match that binds
+4f1ed0e8f6a71ad5 ea589ee32d54eb34 match that binds
+95e53109a98b88e0 ba51580545aef776 match that binds
+9df8bb872a332bc6 a3bb62c025b1978e match that binds
+363988b93fb39176 b2dcd54ce1f70ea2 match that binds around an error
+4030aabbf9afbb8d b2dcd54ce1f70ea2 match that binds around an error
+a6a91d484210e667 b2dcd54ce1f70ea2 match that binds around an error
+fbe6b121985a6372 b2dcd54ce1f70ea2 match that binds around an error
+4ff9a60b1d13150c fce64abd18f81294 minus
+6218eda8c3eb9f08 b43427e3cc967bf5 minus
+7dc6894f82eb3015 e6c481ba7129dee2 minus
+9cdfe9110d6be434 4c196228fefab78c minus
+5a2b101be5a83079 d6c054819843af2b minus around an error
+a11592c3f93bcc28 d6c054819843af2b minus around an error
+b5d898f8958a17bf d6c054819843af2b minus around an error
+d83cced3d84d0b4d d6c054819843af2b minus around an error
+0170a66fd8580f0f 062a44da84877eef not
+7d936bf923abf6ba edf9ba52c4ef936b not
+b51549c16bebc372 623480db935c7667 not
+d911cbe0898ebbc7 2bec14971f966981 not
+136439ebf9e6959b 6078390bd4c40cd8 not around an error
+32fef6e09591a47e 6078390bd4c40cd8 not around an error
+60ea1be2577b326b 6078390bd4c40cd8 not around an error
+dc084c870a27d77a 6078390bd4c40cd8 not around an error
+96b2b3dd6141d865 fce64abd18f81294 record
+ad9b5a00f42eb001 fd1429ddb2799c9d record
+d0a7a8bb9e2ec681 4c196228fefab78c record
+f38f9eee1c267ec9 e6c481ba7129dee2 record
+9b21a89644729007 cf91d31e562e100b record around an error
+ba750c38f0220b9d cf91d31e562e100b record around an error
+de17f5571169d446 cf91d31e562e100b record around an error
+f3ed67588e457483 cf91d31e562e100b record around an error
+15e3c0c208efc192 e6c481ba7129dee2 the right of a minus
+25cc060cf992cd15 f015ee7076f03fe7 the right of a minus
+7aa0886c278833ec fce64abd18f81294 the right of a minus
+7c463c169d556ae7 4c196228fefab78c the right of a minus
+0e21eacefd0ccca6 41808f013d48b735 the right of a minus around an error
+2613c5fc47fea279 41808f013d48b735 the right of a minus around an error
+303c48f661107165 41808f013d48b735 the right of a minus around an error
+f9cd514d05b4b471 41808f013d48b735 the right of a minus around an error

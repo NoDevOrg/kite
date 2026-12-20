@@ -1,0 +1,66 @@
+# The pins of diagcheck.py nesting: the key of each input, the digest of its output and a label.
+# KITE_PINS=record ./bootstrap-check.sh writes this file. See tools/pins.py.
+336da2c7190f7ebc b0d20d2ce2f8f487 a case with many values
+d6d8a8a604905002 dc5426174f9c2cd3 a case with many values
+3326b339c55236bd 505602c7ce866351 a list
+ed1bef1a9e1e27b5 2252ccbad84c2cdf a list
+a9a76c263b1c1460 f0f728abdafd22ec a missing case
+c7029c468b3d030a 92e99ea203bcd4bb a missing case
+10cf321730e8d7d8 c73bd7631dae0732 a wide tuple pattern
+824beafd0ea74c3e 5e48832311f7954b a wide tuple pattern
+6d7072be33913d3e 4b30e095d7876301 an enum with many cases
+7489f72d5abd784c 47cfb456119b61a5 an enum with many cases
+59d0a2fdccd46332 55c5491292d9fd8a arguments
+93ace9e77676e753 90672c261ba71764 arguments
+4b82ba6de1b8d384 5c70542182659feb assignment
+60b85eabfe086299 df9c0711a5a39820 assignment
+238fcb5dd57297d7 90672c261ba71764 blocks
+de6a5744d25005c8 55c5491292d9fd8a blocks
+b63bc1b8673e75ab 89690fb16d8f8320 calls
+e3acb2b53b525e6e 489abe3ba54ae4d3 calls
+970e340463c27339 6b6a9a162cfb1098 case patterns
+bb150c3b736915b1 8ad7cad8454b593e case patterns
+3e5c03b800975a33 1007702b3fd160c8 else if
+e523dd962a8d62a0 166f6c1a6ecce8e5 else if
+51370aa511a83c9b 89690fb16d8f8320 fields
+7a66bee950614d96 489abe3ba54ae4d3 fields
+a721f911246f326a 9761123957cfc72c for
+e6006bcdd35fdfdc 9f9db45487ecef14 for
+00ebc1c1e7dc8a18 7ff02b8b10748e86 if
+ab91b369ba70c8b0 a843b13568605ad5 if
+58c61ebc329bcf30 d676c6a689318292 if let
+f862a220a0a942a9 e7405a2b3853db84 if let
+4ab0297d6e95134f 89690fb16d8f8320 index after index
+fdb83c1cfeaeb503 489abe3ba54ae4d3 index after index
+16dbae753cad8184 90672c261ba71764 indexes
+4844576a55eb4d8c 55c5491292d9fd8a indexes
+533f90634a359a3a ba73c4e2cdbc1d8b lambdas
+8499c0379a30e435 0f8b551b079a6a30 lambdas
+12f75569874e2cfe 43a5f46f6c418cfd lists
+a1cf9b2f8bd0acb9 67d40cb1dc3d2f24 lists
+356cade17d375690 1bf3c622158220ca many variables
+deeefc867de9e66a 8d742574bf1ee17f many variables
+4297550605fcef85 7003e80649032aef match
+cf4144930870b793 37165361a73dfb15 match
+090ab02a393db9d2 6011694b4e2c1526 minus signs
+30656d83a797e6d5 25ae671bbd496f63 minus signs
+0a78c1631cf4b3ce 6011694b4e2c1526 not
+cff9eb40d56d0ab4 25ae671bbd496f63 not
+37f1dea0cfd7381b 89690fb16d8f8320 operators
+a06f8840f61df210 489abe3ba54ae4d3 operators
+0a9bbd8ad6b5a12f 43a5f46f6c418cfd parentheses
+32547f0958566e71 67d40cb1dc3d2f24 parentheses
+433a03397c9bcdbf 489abe3ba54ae4d3 question marks
+43d2a960852a0ed4 89690fb16d8f8320 question marks
+25ffdc7ce6fd4278 7ff02b8b10748e86 records
+d283ab12b07a0d76 a843b13568605ad5 records
+365ee9c791c50625 e2fca80c37bfbb2d signs in statements
+aff84db1989e1b23 8dfde4bc079d1407 signs in statements
+03a10eff3418a5df e2fca80c37bfbb2d statements
+8463ccf00b8cb92b 8dfde4bc079d1407 statements
+38ab7b247ef938ec 72e6cbb0a742519d tuple patterns
+eb30e01bf4cc1194 a2ebfca47f95ef3f tuple patterns
+721e916dddf7ac64 67d40cb1dc3d2f24 tuples
+792e5fb5f410bb93 43a5f46f6c418cfd tuples
+4fcc2b09c5111325 33c0e2c486264456 while
+d978d0ed2a41842f fd3b121aa86fde7b while

@@ -1,0 +1,126 @@
+# The pins of testcheck.py files-2-of-4: the key of each input, the digest of its output and a label.
+# KITE_PINS=record ./bootstrap-check.sh writes this file. See tools/pins.py.
+69ad58303a81ca99 c7876faee2af497e examples/algorithms.kite --json
+5ab3b4cdfd05f992 64fe675e789b2d13 examples/algorithms.kite --max-failures 2 --quiet
+21bcbd0a9e094ff1 c7876faee2af497e examples/algorithms.kite --max-items 40 --json
+5a03f19d8988ec91 7415df9da97a2829 examples/algorithms.kite --max-update-steps 0 --max-steps 500
+0f4e0219485388ef 2434f770527b965b examples/effects.kite --json
+da2febd9e66809c4 783b25645386f9af examples/effects.kite --max-failures 2 --quiet
+3ce18eba68abf236 2434f770527b965b examples/effects.kite --max-items 40 --json
+b6ca4d81d9f28e94 d5b489d23a282ad7 examples/effects.kite --max-update-steps 0 --max-steps 500
+97e6d84f750e5f62 a1365b4b5549ee96 examples/language.kite --json
+d845baba96282e86 64fe675e789b2d13 examples/language.kite --max-failures 2 --quiet
+3a74b56999632ae3 a1365b4b5549ee96 examples/language.kite --max-items 40 --json
+430342f91093ebe3 7d5ebe4a3776ae36 examples/language.kite --max-update-steps 0 --max-steps 500
+2b772793150b15df 65638e20357e35ba examples/rules.kite --json
+89dfd03b00e79164 93ac5dcbe05cf379 examples/rules.kite --max-failures 2 --quiet
+12aa5539884887f9 65638e20357e35ba examples/rules.kite --max-items 40 --json
+c0a027a9eb560b68 78c508ea12d14783 examples/rules.kite --max-update-steps 0 --max-steps 500
+3300f3c83d98aec6 aa531f7654080d5f examples/todos.kite --json
+31987e81621dc1fe 93ac5dcbe05cf379 examples/todos.kite --max-failures 2 --quiet
+79a7832160f15398 aa531f7654080d5f examples/todos.kite --max-items 40 --json
+4acefd85c3392ed4 8d07bba05df54d55 examples/todos.kite --max-update-steps 0 --max-steps 500
+5dfbf0ef2f7796b3 1b676bfefd4a4d2b fixtures/app-failures.kite --json
+7d3594307a277a63 d75c36b2d5e67cb6 fixtures/app-failures.kite --max-failures 2 --quiet
+9e8756312134b516 1b676bfefd4a4d2b fixtures/app-failures.kite --max-items 40 --json
+65bf4b1203115e22 268d930e24a74db8 fixtures/app-failures.kite --max-update-steps 0 --max-steps 500
+9db0a5ac0818754e f8fb740f59bd3c6d fixtures/app-limits.kite --json
+22ec978b25b25e79 a088f411b8b16c0c fixtures/app-limits.kite --max-failures 2 --quiet
+101ad8fb0c36a4d8 f8fb740f59bd3c6d fixtures/app-limits.kite --max-items 40 --json
+7650ea6aacfa9d71 e473dc8caeaf167e fixtures/app-limits.kite --max-update-steps 0 --max-steps 500
+30ac8bf474a00c7f c77a3d73fdd6e8d4 fixtures/apps.kite --json
+be0c8e21743b7294 0fb03e7c3a819511 fixtures/apps.kite --max-failures 2 --quiet
+c92cc814618f521a c77a3d73fdd6e8d4 fixtures/apps.kite --max-items 40 --json
+33b731f7995498ab 50f077a774e6ec73 fixtures/apps.kite --max-update-steps 0 --max-steps 500
+32710f50ffac1645 f3607a11f96f6c1e fixtures/calls.kite --json
+133555e1384fab35 bd260212258c46dd fixtures/calls.kite --max-failures 2 --quiet
+172e44d9bffe37b3 f3607a11f96f6c1e fixtures/calls.kite --max-items 40 --json
+9a59b340e4ad1d91 6fa370d782d39b39 fixtures/calls.kite --max-update-steps 0 --max-steps 500
+869387752477cc97 9923ac153fb8910d fixtures/cycles.kite --json
+f11ee0a1945bed74 31e0a063da43a2ce fixtures/cycles.kite --max-failures 2 --quiet
+64e1312a85faf0bb 9923ac153fb8910d fixtures/cycles.kite --max-items 40 --json
+49fb2c0072550a77 c3a25c87867b6e0c fixtures/cycles.kite --max-update-steps 0 --max-steps 500
+35fc05d494264cd3 fbc501c62b339e8a fixtures/failures.kite --json
+e8e36ded2a0af628 c75413039a1f4457 fixtures/failures.kite --max-failures 2 --quiet
+4c1f824aebe9a03d 7eb9d35518068479 fixtures/failures.kite --max-items 40 --json
+b3b535399cfce7ab 22b74d1b13514978 fixtures/failures.kite --max-update-steps 0 --max-steps 500
+5ead001cd2d1a09f 35134d534c9a0ba0 fixtures/interpreter.kite --json
+ea1333d9ba13b686 14fce7c97e47c6e9 fixtures/interpreter.kite --max-failures 2 --quiet
+98538b5908d4da3f f8380fdff1bad03d fixtures/interpreter.kite --max-items 40 --json
+ded3186c57f56316 f739f0fc49e3f54a fixtures/interpreter.kite --max-update-steps 0 --max-steps 500
+47ad8982436df5cc 4427a5503da08b1e fixtures/limits.kite --json
+5d366ff170403078 921b31f5d85619d3 fixtures/limits.kite --max-failures 2 --quiet
+86aca55d621cc24b 54c6021398489a7a fixtures/limits.kite --max-items 40 --json
+b779de019a77706a a676889adcd294f7 fixtures/limits.kite --max-update-steps 0 --max-steps 500
+8a3ace219762a11a 83f3a7e5ca02b512 fixtures/programs.kite --json
+92154d5df6b5adb6 bbea764259182a75 fixtures/programs.kite --max-failures 2 --quiet
+3a97c4aff3f1613c 08c0605921b89815 fixtures/programs.kite --max-items 40 --json
+2f78062e44138ef7 3dea4ac16d93816a fixtures/programs.kite --max-update-steps 0 --max-steps 500
+3012170b678c1fdb a88e5470e05de4bd fixtures/rollback.kite --json
+18ae127f3eeefd5c 410591dc5f516e16 fixtures/rollback.kite --max-failures 2 --quiet
+68597dd945258532 a88e5470e05de4bd fixtures/rollback.kite --max-items 40 --json
+a7c1ad180f602dfd 8f8a8ecbe860d278 fixtures/rollback.kite --max-update-steps 0 --max-steps 500
+330e6f18f48161c9 4b034742339ed13b fixtures/typed/arithmetic.kite --json
+870d9b599df9d662 fe44d73271be0fa9 fixtures/typed/arithmetic.kite --max-failures 2 --quiet
+b5a53e74678c99ad 4b034742339ed13b fixtures/typed/arithmetic.kite --max-items 40 --json
+5a9a6a8eb50db106 fe44d73271be0fa9 fixtures/typed/arithmetic.kite --max-update-steps 0 --max-steps 500
+5c6eb9e31b6c9667 f8bb50310bc219a4 fixtures/typed/folds.kite --json
+7ce5cfe1f652068c fe44d73271be0fa9 fixtures/typed/folds.kite --max-failures 2 --quiet
+49655c38c5848db1 f8bb50310bc219a4 fixtures/typed/folds.kite --max-items 40 --json
+4133a6ff877b945f fe44d73271be0fa9 fixtures/typed/folds.kite --max-update-steps 0 --max-steps 500
+c1faeb7f6792a7c1 de027f2a5cb3b601 fixtures/typed/records.kite --json
+17e92f9910374ada fe44d73271be0fa9 fixtures/typed/records.kite --max-failures 2 --quiet
+55f335894ddec7a1 de027f2a5cb3b601 fixtures/typed/records.kite --max-items 40 --json
+40f12934d06ab631 fe44d73271be0fa9 fixtures/typed/records.kite --max-update-steps 0 --max-steps 500
+f9fa96863731ff07 bc5828ccfa72c573 fixtures/typed/scalars.kite --json
+62f2c310f3a5814a fe44d73271be0fa9 fixtures/typed/scalars.kite --max-failures 2 --quiet
+9d23ef4279b140f6 bc5828ccfa72c573 fixtures/typed/scalars.kite --max-items 40 --json
+8f895b0bd23c0f1d fe44d73271be0fa9 fixtures/typed/scalars.kite --max-update-steps 0 --max-steps 500
+be264188a2347b8f 44e0457352dc7410 trials/2026-10-18-fresh-agent/solutions.kite --json
+408aaafb75fa28e0 34c1032f1253382a trials/2026-10-18-fresh-agent/solutions.kite --max-failures 2 --quiet
+c02a91aaa507a01f 44e0457352dc7410 trials/2026-10-18-fresh-agent/solutions.kite --max-items 40 --json
+6b8ea5f52c8626fd 6bee2304a348063e trials/2026-10-18-fresh-agent/solutions.kite --max-update-steps 0 --m...
+492afdbed1e07054 f825537d4386a925 trials/2026-12-08-fresh-agent/algorithms/solutions.kite --json
+ea27f00a8387d413 99cc291c3b6df767 trials/2026-12-08-fresh-agent/algorithms/solutions.kite --max-failure...
+56c6dd4080cd2c55 226e612e4076caff trials/2026-12-08-fresh-agent/algorithms/solutions.kite --max-items 4...
+3113d05a3e1cfa6c 55132b6402327c70 trials/2026-12-08-fresh-agent/algorithms/solutions.kite --max-update-...
+11c0e270f1554759 d6ea30dbfbe3762a trials/2026-12-08-fresh-agent/append-cliff.kite --json
+dac4c77bf12bb27d bd260212258c46dd trials/2026-12-08-fresh-agent/append-cliff.kite --max-failures 2 --quiet
+3f1e12b1529ac24f e9765fe66e94f1e5 trials/2026-12-08-fresh-agent/append-cliff.kite --max-items 40 --json
+cecbb30148abd27d c827e9faf68c6284 trials/2026-12-08-fresh-agent/append-cliff.kite --max-update-steps 0 ...
+3dd78be15557f05c 6a0826e5167d10c0 trials/2026-12-08-fresh-agent/cores-after-docs/cart.kite --json
+fed9e42dd1099416 64fe675e789b2d13 trials/2026-12-08-fresh-agent/cores-after-docs/cart.kite --max-failur...
+d036289e48c2cd13 6a0826e5167d10c0 trials/2026-12-08-fresh-agent/cores-after-docs/cart.kite --max-items ...
+a6bc0d234ec581f0 68b7d1ca9d9a45b3 trials/2026-12-08-fresh-agent/cores-after-docs/cart.kite --max-update...
+b1dca6f0ed2da1b2 7f139c35468522b6 trials/2026-12-08-fresh-agent/cores-after-docs/search.kite --json
+f9c69c0745b052d1 34c1032f1253382a trials/2026-12-08-fresh-agent/cores-after-docs/search.kite --max-fail...
+3fee761ac2b858a2 7f139c35468522b6 trials/2026-12-08-fresh-agent/cores-after-docs/search.kite --max-item...
+4ef6e5a5657e3ebb 279a47567282fa04 trials/2026-12-08-fresh-agent/cores-after-docs/search.kite --max-upda...
+a137a33ccbc2dfab 10b309e7fb13b2d0 trials/2026-12-08-fresh-agent/cores/cart.kite --json
+5f2b480e42967080 7417601d567a0e14 trials/2026-12-08-fresh-agent/cores/cart.kite --max-failures 2 --quiet
+eb59df8cf1d1373c 10b309e7fb13b2d0 trials/2026-12-08-fresh-agent/cores/cart.kite --max-items 40 --json
+c03a41a21dcb901d 46c81c6373360454 trials/2026-12-08-fresh-agent/cores/cart.kite --max-update-steps 0 --...
+5adf99c412452e01 1267684c96cb1931 trials/2026-12-08-fresh-agent/cores/hidden/cart_hidden.kite --json
+0bac36fed8c9b523 d98d4c2badf566a3 trials/2026-12-08-fresh-agent/cores/hidden/cart_hidden.kite --max-fai...
+ca29902b23c4595b 1267684c96cb1931 trials/2026-12-08-fresh-agent/cores/hidden/cart_hidden.kite --max-ite...
+a6186a287e7b0996 d98d4c2badf566a3 trials/2026-12-08-fresh-agent/cores/hidden/cart_hidden.kite --max-upd...
+4b298e93a3d88eec 9cc4953ff7339fc8 trials/2026-12-08-fresh-agent/cores/hidden/cart_ref.kite --json
+203a5b9fd4069582 fe44d73271be0fa9 trials/2026-12-08-fresh-agent/cores/hidden/cart_ref.kite --max-failur...
+656234c78abd8ee8 9cc4953ff7339fc8 trials/2026-12-08-fresh-agent/cores/hidden/cart_ref.kite --max-items ...
+faa3bd019afe60ed fe44d73271be0fa9 trials/2026-12-08-fresh-agent/cores/hidden/cart_ref.kite --max-update...
+55d1612ac89ed998 a210bb24a39d8eb1 trials/2026-12-08-fresh-agent/cores/hidden/search_hidden.kite --json
+42088fff046eee2c 0eda8656f1d4b044 trials/2026-12-08-fresh-agent/cores/hidden/search_hidden.kite --max-f...
+ab71098add04215a a210bb24a39d8eb1 trials/2026-12-08-fresh-agent/cores/hidden/search_hidden.kite --max-i...
+eb4eb62a0f30ef60 0eda8656f1d4b044 trials/2026-12-08-fresh-agent/cores/hidden/search_hidden.kite --max-u...
+7d3bd50d2ac1d524 6bf84f68d99eff1f trials/2026-12-08-fresh-agent/cores/hidden/search_ref.kite --json
+940ec6eed4e1c426 fe44d73271be0fa9 trials/2026-12-08-fresh-agent/cores/hidden/search_ref.kite --max-fail...
+e26cf0320933fb24 6bf84f68d99eff1f trials/2026-12-08-fresh-agent/cores/hidden/search_ref.kite --max-item...
+5cef9a20fecc4e24 fe44d73271be0fa9 trials/2026-12-08-fresh-agent/cores/hidden/search_ref.kite --max-upda...
+718100bb04d4d2d0 41c268aa40012535 trials/2026-12-08-fresh-agent/cores/search.kite --json
+51231711cb14d5c4 93ac5dcbe05cf379 trials/2026-12-08-fresh-agent/cores/search.kite --max-failures 2 --quiet
+42c67ce4ffac2bca 41c268aa40012535 trials/2026-12-08-fresh-agent/cores/search.kite --max-items 40 --json
+fb1816edf70fa9ad 2de5c3b50a7daf81 trials/2026-12-08-fresh-agent/cores/search.kite --max-update-steps 0 ...
+52f9721c132ae504 52673389db0f0b39 trials/closure-leak.kite --json
+1480293b5a80760e 7417601d567a0e14 trials/closure-leak.kite --max-failures 2 --quiet
+13f519e3a157f94b 2920c8af7d09cc47 trials/closure-leak.kite --max-items 40 --json
+b3b30db20c8aaebf 6585b546733aa546 trials/closure-leak.kite --max-update-steps 0 --max-steps 500

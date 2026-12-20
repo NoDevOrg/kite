@@ -1,0 +1,3 @@
+# The pins of emitcheck.py limits: the key of each input, the digest of its output and a label.
+# KITE_PINS=record ./bootstrap-check.sh writes this file. See tools/pins.py.
+e93407425075a360 e7c316638e83e906 C under the limit

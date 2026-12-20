@@ -1,0 +1,3 @@
+# The pins of parsecheck.py limits: the key of each input, the digest of its output and a label.
+# KITE_PINS=record ./bootstrap-check.sh writes this file. See tools/pins.py.
+4042e76dcb715360 7bbc8be30a7b1cef a long dump
