@@ -3,7 +3,9 @@
 #define _POSIX_C_SOURCE 200809L
 #include "kite.h"
 
+#ifndef __wasi__
 #include <pthread.h>
+#endif
 #include <setjmp.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -2056,6 +2058,17 @@ static double now_milliseconds(void) {
   return (double)t.tv_sec * 1e3 + (double)t.tv_nsec / 1e6;
 }
 
+#ifdef __wasi__
+// WebAssembly has no threads here, so the work runs on the one stack, whose size the linker sets. The
+// engine's own call stack may run out first, and that ends the process.
+extern char __stack_low, __stack_high;
+
+static void on_large_stack(void (*run)(void *context), void *context) {
+  size_t size = (size_t)(&__stack_high - &__stack_low);
+  stack_floor = &__stack_low + (STACK_RESERVE < size / 4 ? STACK_RESERVE : size / 4);
+  run(context);
+}
+#else
 // Work for the thread with the large stack.
 typedef struct {
   void (*run)(void *context);
@@ -2081,6 +2094,7 @@ static void on_large_stack(void (*run)(void *context), void *context) {
   }
   pthread_attr_destroy(&attributes);
 }
+#endif
 
 static void run_tests(void *passed) {
   double started = now_milliseconds();

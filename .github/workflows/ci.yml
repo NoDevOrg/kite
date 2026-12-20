@@ -163,3 +163,20 @@ jobs:
       # This job has time left for the typed compiler.
       - uses: jdx/mise-action@v2
       - run: ./check.sh typed typed-sanitized
+
+  # The release archives, built twice, compared and run where they can run. It has jobs of its own, because the ten
+  # builds take three minutes. release.yml runs the same check on the other kinds of machine.
+  dist:
+    name: Archives on ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux, os: ubuntu-latest }
+          - { name: macOS, os: macos-26 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v2
+      - run: ./dist-check.sh
