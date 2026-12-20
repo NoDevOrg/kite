@@ -260,6 +260,7 @@ ERRORS = {
     "lower: if needs Bool": [("fn f() -> Int { if 1 { 1 * 1 } else { 2 } }", "1:17", "if needs Bool")],
     "lower: unsupported list expression": [
         ("fn f(x: List<Int>) -> Int { if true { x } else { x } }", "1:29", "unsupported list expression"),
+        ("fn f(x: List<Int>) -> Int { if true { x } else { 1 } }", "1:29", "unsupported list expression"),
         # After both branches, unlike a match.
         ("fn f(x: List<Int>) -> Int { if true { x } else { 1 * 2 } }", "1:52", "unsupported operator *"),
     ],

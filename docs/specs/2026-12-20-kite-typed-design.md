@@ -87,6 +87,45 @@ As for the other commands:
 
 The parts' own tests, the names, the fixed point and the Swift direction of the seed come with the existing scripts.
 
+## Checked
+
+On Linux on arm64 with Swift 6.4, Clang and GCC 13, before the pull request. No input gave a difference that isn't in the list above.
+
+- **Files.** 37 files and the joined compiler. Five of them compile. Of their 606 functions, each compiled by itself, 54 compile, 87 have an error in a body and 465 in a signature or a type.
+- **Scripts.** The 5 sources that the scripts compile and the 103 that they reject. All five scripts pass with the `kite` from each build.
+- **Errors.** 185 sources, from 57 of the 60 places in the Swift code that throw. The other three are in the table above.
+- **Random programs.** 18,000 that compile, with 3.4 million expressions. 30,000 with a mistake, which had 53 of the 54 messages. The one that they never had is pinned. 10,000 edits of tokens.
+- **The output of Swift itself.** For 1,500 random programs, Clang accepted the C with its header. For the first 150, the Swift compiler accepted the wrappers. No bug in the Swift code came up.
+- **Speed.** `emit-c` on `examples/rules.kite` takes 2 ms from the seed and 5 ms from Swift. 8,000 small functions take 197 ms and 74 ms. One sum of 8,000 numbers takes 71 ms and 626 ms, because Swift copies the text at each operator.
+
+Each break below compiled, and the script named exited with a status other than 0.
+
+| Break | Found by |
+|---|---|
+| The number of an addition is one too high | scripts, files, programs, mutations, tokens, the interpreter, and others |
+| The number of a `match` skips one | the same |
+| Two folds share a number | scripts, nesting, files, programs, mutations, tokens, the interpreter |
+| The fields of a literal go in the opposite order | scripts, errors, runs, files, programs, mutations, tokens, the interpreter |
+| An `if` compares its branches before it looks for a list | nothing at first, and errors with the source that this break added |
+| A typo in a message | scripts, errors, mutations, the interpreter |
+| The place of an error is the function instead of the type | scripts, errors, files, mutations, the interpreter |
+| Recursion follows the callees in the opposite order | errors, runs, the interpreter |
+| The C of a function is made before later errors are found | limits |
+| The loop over a body has a cap of 2,000 | nesting |
+| TypeScript reads an optional twice | scripts, runs, files, programs, mutations, tokens, the interpreter |
+| Swift doesn't check a Bool | every group but errors and limits |
+| A prototype without `void` | every group but errors and limits |
+| `emit-swift` prints TypeScript | every group that has output |
+| `emit-ts` prints its errors on stdout | every group with an error in it |
+| Swift walks the callees in the order of a set | runs |
+| Swift has one more place that throws | errors |
+| The driver keeps the output of `emit-swift` | `typed-sanitized`, with a report of the leak |
+| The driver's usage lacks `emit-swift` | `bootstrap-check.sh` |
+| The C doesn't trap on overflow | `seed-check.sh`, by the `cksum`, and `typed-check.sh --no-swift`, where Node expects a trap |
+| A parameter can be there twice | `seed-check.sh`, through `compiler-check.sh` |
+| The Swift wrapper turns a Bool around | `typed-check.sh`, and not with `--no-swift`, which leaves Swift out |
+| TypeScript passes an absent value as present | `typed-check.sh --no-swift` |
+
 ## Not in this change
 
 - Deleting Swift sources, or building the example apps without Swift in CI.
