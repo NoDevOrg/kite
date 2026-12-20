@@ -4,7 +4,10 @@
 #define _XOPEN_SOURCE 700  // POSIX, with realpath and SIGXFSZ
 #define _DARWIN_C_SOURCE  // st_mtimespec
 #include <errno.h>
+#include <fcntl.h>
+#ifndef __wasi__
 #include <signal.h>
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -13,6 +16,22 @@
 #include <unistd.h>
 
 #include "kite.h"
+
+#ifdef __wasi__
+// WASI has no file owners or modes, and no mkstemp. A new file is named from a counter, which --record
+// needs only to write one file next to the one it replaces.
+#define fchown(file, user, group) ((void)(user), (void)(group), 0)
+#define fchmod(file, mode) 0
+static int mkstemp(char *name) {
+  char *x = name + strlen(name) - 6;
+  for (unsigned n = 0; n < 1000000; n++) {
+    snprintf(x, 7, "%06u", n);
+    int file = open(name, O_RDWR | O_CREAT | O_EXCL, 0600);
+    if (file >= 0 || errno != EEXIST) return file;
+  }
+  return -1;
+}
+#endif
 
 #ifdef __APPLE__
 #define MODIFIED(file) (file).st_mtimespec
@@ -303,7 +322,9 @@ int main(int argc, char **argv) {
     // As in the Swift build, the flags of a watch do nothing.
     if (watches) return watch(options.path);
     // At a limit on the size of files, a write fails then, and doesn't end the process.
+#ifdef SIGXFSZ
     if (options.record) signal(SIGXFSZ, SIG_IGN);
+#endif
     return test(&options, started);
   }
   for (size_t j = 0; argc > 1 && j < sizeof swift_only / sizeof *swift_only; j++) {

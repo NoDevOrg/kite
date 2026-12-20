@@ -104,7 +104,7 @@ The generated sources move to `tools/small-programs.sh`, which both scripts run.
 
 ## WebAssembly
 
-A trial with Zig 0.15.2 and `wasm32-wasi`. Nothing of it is committed. In the order in which they stop a build:
+A trial with Zig 0.15.2 and `wasm32-wasi`. Nothing of it was committed then, and [the design of 2026-12-20](2026-12-20-prebuilt-binaries-design.md) answers each stop. In the order in which they stop a build:
 
 1. **`setjmp`.** Zig's `setjmp.h` for WASI refuses to compile without `-mllvm -wasm-enable-sjlj`. With it, the code needs `__wasm_setjmp`, `__wasm_longjmp` and `__wasm_setjmp_test`, which Zig's C library doesn't have, and an engine with WebAssembly exceptions.
 2. **Threads.** The link fails without `pthread_create`, `pthread_join` and the functions for a thread's attributes. Zig has none of them for WASI, with or without `-pthread`. The runtime needs the thread only for its large stack, so a Wasm build would call the function directly.

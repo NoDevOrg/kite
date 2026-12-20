@@ -43,6 +43,7 @@ check todos 3
 ./fold-check.sh
 ./rules-check.sh
 ./cross-check.sh
+./dist-check.sh
 if [ "$part" = programs ]; then
   ./program-check.sh
   exit

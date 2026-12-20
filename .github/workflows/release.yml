@@ -1,0 +1,69 @@
+name: Release binaries
+
+# Builds the archives of dist.sh, runs each one on a machine of its kind, and uploads them as workflow
+# artifacts. A tag that starts with v also puts them in a draft release, which a person publishes.
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build the archives
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v2
+      - name: Build
+        run: ./dist.sh dist
+        env:
+          # A tag names the version. Without one the archives are named after the commit.
+          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+      - uses: actions/upload-artifact@v4
+        with: { name: kite-binaries, path: dist/*, if-no-files-found: error }
+
+  # Each machine checks the archives that were built on another one, so that a binary has run where it is
+  # meant to run. The Linux and macOS machines of both processors are here, and every one also runs the Wasm.
+  verify:
+    name: Run on ${{ matrix.name }}
+    needs: build
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux x86_64, os: ubuntu-latest }
+          - { name: Linux arm64, os: ubuntu-24.04-arm }
+          - { name: macOS arm64, os: macos-26 }
+          - { name: macOS x86_64, os: macos-15-intel }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v2
+      - uses: actions/download-artifact@v4
+        with: { name: kite-binaries, path: dist }
+      - run: ./dist-check.sh dist
+
+  release:
+    name: Draft release
+    if: github.ref_type == 'tag'
+    needs: [build, verify]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: kite-binaries, path: dist }
+      - name: Create the draft
+        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --draft --verify-tag --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

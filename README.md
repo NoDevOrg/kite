@@ -40,7 +40,7 @@ Kite is an early spike. Expect the language to change without notice.
 - **The typed compiler covers a small part of it.** `kite emit-c` turns pure functions over Int, Bool, enums, flat records and one borrowed list into C, with typed Swift and TypeScript callers. The same C builds as a native object and as WebAssembly. It has no strings, multiplication, division or effects yet.
 - **No app can host a core yet.** Effects and rollback exist only in the test host, and budgets only in the interpreter.
 - **Type annotations are parsed and not checked.** A misspelled field fails when the test runs it.
-- **There are no prebuilt binaries.** `build.sh` and `install.sh` build the CLI from this repository.
+- **There is no release yet.** [dist.sh](dist.sh) builds archives for macOS and Linux on both processors and for WebAssembly, and a tag that starts with `v` makes a draft release of them. `install.sh` still builds from this repository, and nothing builds for Windows.
 
 ## Build
 
@@ -73,7 +73,21 @@ mise install
 CC="mise exec -- zig cc -target x86_64-linux-musl" ./build.sh /tmp/kite-linux
 ```
 
-The code is C11 with GNU extensions, so it builds with `-std=gnu11` or `-std=c11`, but not with `-Wpedantic -Werror`. CI builds it with GCC 14 and Clang 19 on Debian, with the system compiler on macOS, and with `zig cc` for Linux and macOS on x86_64 and aarch64. [seed-check.sh](seed-check.sh) checks the result, also without Swift on the machine. The [design](docs/specs/2026-12-19-kite-seed-design.md) lists the extensions and what stops a WebAssembly build.
+The code is C11 with GNU extensions, so it builds with `-std=gnu11` or `-std=c11`, but not with `-Wpedantic -Werror`. CI builds it with GCC 14 and Clang 19 on Debian, with the system compiler on macOS, and with `zig cc` for Linux and macOS on x86_64 and aarch64. [seed-check.sh](seed-check.sh) checks the result, also without Swift on the machine. The [design](docs/specs/2026-12-19-kite-seed-design.md) lists the extensions.
+
+### Archives and WebAssembly
+
+`./dist.sh` builds `kite` from the seed with the pinned Zig and writes one archive for each of macOS arm64, macOS x86_64, Linux arm64, Linux x86_64 and WebAssembly into `dist/`, with `SHA256SUMS`. A binary is about 1.1 MB and an archive about 350 KB. The Linux builds are static with musl, so they run on any distribution. `VERSION` names the archives, and the default is `git describe`. The same sources, version and time give the same bytes, also from another folder. It needs GNU tar, which is `gtar` on macOS (`brew install gnu-tar`).
+
+[release.yml](.github/workflows/release.yml) builds the archives when you start it by hand and on a tag that starts with `v`. It runs each archive on a machine of its kind, uploads them as workflow artifacts, and on a tag attaches them to a draft release, which a person publishes. `./dist-check.sh` is the check that it runs, and `./check.sh programs` runs it too.
+
+The WebAssembly archive holds `kite.wasm` and `kite.mjs`, which runs it with Node's WASI. It has `check`, `emit-program`, `test` with `--record`, and `watch`, with the output and exit status of the other builds. It needs Node 24 or later: the module uses WebAssembly exceptions for the traps that C does with `longjmp`, and Node 22 crashes on it.
+
+```sh
+node kite.mjs test examples/todos.kite
+```
+
+`kite.mjs` gives the module the whole file system, so absolute paths work. A relative path starts at the working folder and can't go up out of it. The program runs on the one stack of 64 MB that `dist.sh` sets, not on a thread with 1 GB, and calls still stop at 100000 deep.
 
 ### With Swift
 
