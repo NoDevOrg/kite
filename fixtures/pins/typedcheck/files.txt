@@ -1274,8 +1274,8 @@ bfacf3f946d92f6d de64f01fd966cdf6 visible of trials/2026-12-08-fresh-agent/cores
 f9d3b33b798f4f42 de64f01fd966cdf6 visible of trials/2026-12-08-fresh-agent/cores-after-docs/search.kite
 26b88513e25d0397 de64f01fd966cdf6 visible of trials/2026-12-08-fresh-agent/cores/hidden/search_ref.kite
 6377eb19d9986391 de64f01fd966cdf6 visible of trials/2026-12-08-fresh-agent/cores/hidden/search_ref.kite
+bb7d1e167f62d451 de64f01fd966cdf6 visible of trials/2026-12-08-fresh-agent/cores/hidden/search_ref.kite
 dcda7a499219da62 de64f01fd966cdf6 visible of trials/2026-12-08-fresh-agent/cores/hidden/search_ref.kite
-bb7d1e167f62d451 de64f01fd966cdf6 visible of trials/2026-12-08-fresh-agent/cores/search.kite
 06acdb33e86f43f9 ec1f05ae13fb71af widest of examples/algorithms.kite
 0d08c840fa7a7e17 ec1f05ae13fb71af widest of examples/algorithms.kite
 1b11845887b0557b ec1f05ae13fb71af widest of examples/algorithms.kite

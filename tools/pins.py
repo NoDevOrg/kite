@@ -177,7 +177,9 @@ class Pins:
         with self.lock:
             self.seen += 1
             if MODE == "record":
-                self.written.setdefault(found, (pin, shown(label)))
+                # Inputs that are the same keep the label that sorts first, whatever order the threads ran in.
+                if found not in self.written or natural(shown(label)) < natural(self.written[found][1]):
+                    self.written[found] = (pin, shown(label))
                 return
             wanted = self.pinned.get(found)
             if wanted == pin:

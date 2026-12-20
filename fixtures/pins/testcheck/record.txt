@@ -43,30 +43,6 @@ ffb7c539468b6fbf 6ca60107db39edb4 carriage returns --record --json
 a253866b3628c6cf 6ca60107db39edb4 carriage returns --record --max-items 2 --json
 14a8984208f2793a 9e063eab548f0bb3 carriage returns --record --quiet --max-steps 40
 5e9e6e6d301fc00b 1c03315ac4c08a1c carriage returns, recorded --record
-a6084bb3dce82e30 fd077ddedeafde36 compiler/checker.kite --record
-daf719f463a5b244 aca5a2072687c8b0 compiler/checker.kite --record --json
-4c2eaa68d845d28f aca5a2072687c8b0 compiler/checker.kite --record --max-items 2 --json
-81c45306342ef777 fd077ddedeafde36 compiler/checker.kite --record --quiet --max-steps 40
-ae2e7d26b5db4cb0 2095db4617e20e4c compiler/emitter.kite --record
-c43fe85e632d70b9 2f62f5c862b5e640 compiler/emitter.kite --record --json
-8740242f4eafa20b 2f62f5c862b5e640 compiler/emitter.kite --record --max-items 2 --json
-a48c2a6819d1a7ae 2095db4617e20e4c compiler/emitter.kite --record --quiet --max-steps 40
-a52c2fd5d8417182 fe86da7f38a4b808 compiler/interpreter.kite --record
-6a1c87ced8eaf9be e092c7f7f0ab8003 compiler/interpreter.kite --record --json
-817f97fe59d97620 e092c7f7f0ab8003 compiler/interpreter.kite --record --max-items 2 --json
-34988266b861c810 fe86da7f38a4b808 compiler/interpreter.kite --record --quiet --max-steps 40
-122e797b10122fc4 a30629dff65ee59b compiler/lexer.kite --record
-ef5fbc2018053876 8fd0da416b889171 compiler/lexer.kite --record --json
-3ec8089ebb22aa9b 783447c092d0416b compiler/lexer.kite --record --max-items 2 --json
-fa6875d91f72635c cd798cca5bf73100 compiler/lexer.kite --record --quiet --max-steps 40
-181a9e35a90bf2b9 f845503d1811d4a8 compiler/parser.kite --record
-9c3672d620266ccb 4d18fd578ab7086d compiler/parser.kite --record --json
-13167ccea424dda2 4d18fd578ab7086d compiler/parser.kite --record --max-items 2 --json
-8ae8acbcf78a634a f845503d1811d4a8 compiler/parser.kite --record --quiet --max-steps 40
-c4ce8b9cf4e945d3 97071838b821b3fe compiler/typed.kite --record
-f77e3ce4969c1d1b c0b6f457964ee36f compiler/typed.kite --record --json
-5dff1f73121b96d1 c0b6f457964ee36f compiler/typed.kite --record --max-items 2 --json
-e1d8b35f0a0cfee4 97071838b821b3fe compiler/typed.kite --record --quiet --max-steps 40
 0bd2ac763896c497 4230eaa190db0f96 escapes --record
 7a0eae6256354fa9 b9dff893828698dc escapes --record --json
 84fe1bed97e34b70 2b67f4af7fd5d6ac escapes --record --max-items 2 --json

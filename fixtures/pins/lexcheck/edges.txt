@@ -587,6 +587,7 @@ f1608a1ec3957d24 017af632868f85c1 b'X'
 f950b6bb7c64e9dc cfb0c8321b1adc18 b'Z'
 472da877de05be2f be76635df2c61272 b'['
 f36c9d36b367797d 228944a91ab20768 b'\\'
+a5da3eda49057949 ec8239fd07f2333e b'\n'
 79764d096e43bac8 28ad75da7c93464c b'\r'
 d1b445808f7bccf0 28ad75da7c93464c b'\t'
 fe9b1539b6e16db4 10c2c1a32a5d5028 b'\x00'
@@ -1045,7 +1046,6 @@ d8ede780064253cf 8a1b87420dd484bc every pair of symbols
 3f159b529f9f9034 b2b53dcf3df56843 four bytes from each class
 64dd03dbbd393561 693ecd3a6b54b5f4 many lines
 a9fe46df330d6ec8 f924dbbe383437be no newline at the end
-a5da3eda49057949 ec8239fd07f2333e only a newline
 34ea14f9a9f2d991 00208b159c423c06 tabs
 7722ced4ba27b161 13caecd0806a4af8 text that isn't ASCII
 a96c23a0062c0919 240e1eb4d0c3df55 the sample

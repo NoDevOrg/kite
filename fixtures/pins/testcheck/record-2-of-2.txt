@@ -15,18 +15,6 @@ a58d5fd4b8b882c0 793c6ef6076cc19d a wrong value --record
 6296dd262c317718 551f7b06021cbd37 a wrong value --record --max-items 2 --json
 665679ddd267179c 026c7857b6ec1f11 a wrong value --record --quiet --max-steps 40
 cb5200054c0bc355 812ccc2d771e6180 a wrong value, recorded --record
-a6084bb3dce82e30 fd077ddedeafde36 compiler/checker.kite --record
-daf719f463a5b244 aca5a2072687c8b0 compiler/checker.kite --record --json
-4c2eaa68d845d28f aca5a2072687c8b0 compiler/checker.kite --record --max-items 2 --json
-81c45306342ef777 fd077ddedeafde36 compiler/checker.kite --record --quiet --max-steps 40
-a52c2fd5d8417182 fe86da7f38a4b808 compiler/interpreter.kite --record
-6a1c87ced8eaf9be e092c7f7f0ab8003 compiler/interpreter.kite --record --json
-817f97fe59d97620 e092c7f7f0ab8003 compiler/interpreter.kite --record --max-items 2 --json
-34988266b861c810 fe86da7f38a4b808 compiler/interpreter.kite --record --quiet --max-steps 40
-181a9e35a90bf2b9 f845503d1811d4a8 compiler/parser.kite --record
-9c3672d620266ccb 4d18fd578ab7086d compiler/parser.kite --record --json
-13167ccea424dda2 4d18fd578ab7086d compiler/parser.kite --record --max-items 2 --json
-8ae8acbcf78a634a f845503d1811d4a8 compiler/parser.kite --record --quiet --max-steps 40
 51f08685c8f098b5 a9c2815aed37ec01 examples/algorithms.kite --record
 8b2356930b7f4db4 2baec02a00fec7f8 examples/algorithms.kite --record --json
 d1fec51dfa2254fe d4edd31f7458c750 examples/algorithms.kite --record --max-items 2 --json

@@ -261,7 +261,7 @@ class Recording:
                 results.append((file.read(), untimed(out, name).decode(), err.decode(), status))
         if self.tests.pins:
             args = ["test", path, "--record", *flags]
-            self.tests.pins.check(" ".join([name, "--record", *flags]), args, results[-1], contents=(path, source))
+            self.tests.pins.check(" ".join([name, "--record", *flags]), args, results[-1], pinned=self.tests.pinned(name), contents=(path, source))
         os.remove(path)
         return results if len(results) == 2 else results * 2
 
