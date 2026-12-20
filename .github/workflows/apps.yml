@@ -1,0 +1,112 @@
+name: Example apps
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: apps-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  apple:
+    name: iOS and macOS
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v2
+        with:
+          working_directory: examples/apps/apple
+      - run: ./apps-check.sh apple
+      - name: Take screenshots
+        run: |
+          cd examples/apps/apple/build
+          xcrun xcresulttool export attachments --path results/ios-ui.xcresult --output-path shots
+          open derived/Build/Products/Debug/Checkout.app
+          sleep 5
+          screencapture -x shots/macos.png
+      - uses: actions/upload-artifact@v4
+        with: { name: apple-screenshots, path: examples/apps/apple/build/shots, if-no-files-found: error }
+
+  android:
+    name: Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - &kite
+        name: Build kite in the pinned Swift image
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/src" -w /src swift:6.2 \
+            swift build -c release --static-swift-stdlib
+          "$PWD/.build/release/kite" test examples/todos.kite
+          echo "KITE=$PWD/.build/release/kite" >> "$GITHUB_ENV"
+      - uses: jdx/mise-action@v2
+        with:
+          working_directory: examples/apps/android
+      - run: ./apps-check.sh android
+      - uses: actions/upload-artifact@v4
+        with: { name: android-debug-apk, path: examples/apps/android/app/build/outputs/apk/debug/app-debug.apk, if-no-files-found: error }
+      - name: Make room for the emulator
+        run: |
+          df -h /
+          docker image rm swift:6.2
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup "$AGENT_TOOLSDIRECTORY/CodeQL"
+          df -h /
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          # The action runs each line in its own shell.
+          script: |
+            ./apps-check.sh android-device
+            adb install -r examples/apps/android/app/build/outputs/apk/debug/app-debug.apk
+            adb shell am start -W -n dev.kite.examples.checkout/.MainActivity
+            sleep 3 && adb exec-out screencap -p > android.png
+      - uses: actions/upload-artifact@v4
+        with: { name: android-screenshot, path: android.png, if-no-files-found: error }
+
+  linux:
+    name: Linux
+    runs-on: ubuntu-latest
+    container: swift:6.2
+    timeout-minutes: 20
+    env: { CC: clang } # The image has no cc.
+    steps:
+      - uses: actions/checkout@v4
+      - run: >-
+          apt-get update && apt-get install -y --no-install-recommends curl ca-certificates xz-utils
+          make pkg-config libgtk-4-dev xvfb xauth imagemagick fonts-dejavu-core adwaita-icon-theme
+      - uses: jdx/mise-action@v2
+      - run: ./apps-check.sh linux
+      - run: ./apps-check.sh cases
+      - name: Take a screenshot
+        env: { GSK_RENDERER: cairo }
+        run: |
+          xvfb-run -a -s "-screen 0 480x420x24" sh -c \
+            'examples/apps/linux/build/checkout & sleep 3; import -window root linux.png; kill $!'
+      - uses: actions/upload-artifact@v4
+        with: { name: linux-screenshot, path: linux.png, if-no-files-found: error }
+
+  web:
+    name: Web
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - *kite
+      - uses: jdx/mise-action@v2
+      - run: ./apps-check.sh web
+      - run: ./apps-check.sh web-page

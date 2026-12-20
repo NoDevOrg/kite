@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.22)
+project(checkout C)
+set(generated ${CMAKE_SOURCE_DIR}/../../../../generated)
+add_library(checkout SHARED rules_jni.c ${generated}/rules.c)
+target_include_directories(checkout PRIVATE ${generated})
+target_compile_options(checkout PRIVATE -Wall -Wextra -Werror)
