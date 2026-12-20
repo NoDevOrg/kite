@@ -93,12 +93,58 @@ def calls(name, functions, argument=-1):
         inside = max(((start, function) for start, function in starts if start < match.start()), default=(0, ""))
         body = text[inside[0]: match.start()]
         lets = {m[1]: m[2] for m in re.finditer(r"(?m)^\s*let (\w+) = (.*)$", body)}
-        arguments, _ = _scan(text, match.end(), ",")
+        arguments, closed = _scan(text, match.end(), ",")
+        if text[closed + 1:].lstrip().startswith("->") or all(re.fullmatch(r"\s*[A-Z][\w<>, ]*\s*", a) for a in arguments):
+            continue
         if len(arguments) <= (argument if argument >= 0 else -argument - 1):
             continue
         key = (inside[1], match[1])
         seen[key] = seen.get(key, 0) + 1
         found.append((f"{inside[1]} {match[1]} {seen[key]}", pattern(arguments[argument], lets)))
+    return found
+
+
+def _expression(text, start):
+    """The expression that starts at `start` and goes on over a line only after a `+`."""
+    depth, i = 0, start
+    while i < len(text):
+        if text[i] == '"':
+            i = STRING.match(text, i).end()
+            continue
+        if text[i] in "([{":
+            depth += 1
+        elif text[i] in ")]}":
+            if depth == 0:
+                break
+            depth -= 1
+        elif text[i] == "\n" and depth == 0 and not text[start:i].rstrip().endswith("+") and not text[i:].lstrip().startswith("+"):
+            break
+        i += 1
+    return text[start:i]
+
+
+def made(name, functions):
+    """The messages that functions of a part make and return for a caller to pass on: each expression with a
+    string literal after `{`, `->` or `return` in their bodies."""
+    text = code(name)
+    found = []
+    for function in functions:
+        start = re.search(rf"(?m)^fn {function}\(", text).start()
+        end = re.search(r"(?m)^\}", text[start:]).end() + start
+        body = text[text.index("{", text.index(")", start)) + 1:end - 1]
+        number = 0
+        literals = [m.span() for m in STRING.finditer(body)]
+        for at in re.finditer(r"(?:\{|->|\breturn)[ \t]*", body):
+            if any(a < at.start() < b for a, b in literals):
+                continue
+            expression = _expression(body, at.end())
+            if not re.match(r"[\w\"]", expression) or re.match(r"(if|match|let|var|for|while)\b", expression):
+                continue
+            shape = pattern(expression)
+            if shape is None or not shape.pattern.replace(".*", ""):
+                continue
+            number += 1
+            found.append((f"{function} message {number}", shape))
     return found
 
 

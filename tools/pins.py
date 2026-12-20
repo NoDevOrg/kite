@@ -34,6 +34,8 @@ else:
 MODE = os.environ.get("KITE_PINS", "check")
 if MODE not in ("check", "record", "off"):
     sys.exit(f"KITE_PINS is {MODE!r}, and should be check, record or off")
+if MODE == "off" and not REFERENCE:
+    sys.exit("KITE_PINS=off needs a KITE_REFERENCE to compare with")
 if REFERENCE:
     REFERENCE = os.path.abspath(REFERENCE)
     if not os.path.isfile(REFERENCE):
@@ -145,7 +147,7 @@ class Pins:
         self.labels = {}
         self.seen, self.unpinned, self.written = 0, 0, {}
         self.missing, self.wrong = [], []
-        self.kept = tempfile.mkdtemp(prefix=f"pins-{tool}-{name}-")
+        self.kept = None
         if MODE == "check":
             if not os.path.isfile(self.path):
                 sys.exit(f"{os.path.relpath(self.path, ROOT)} doesn't exist. {self.advice()}")
@@ -161,7 +163,7 @@ class Pins:
         return (
             f"If the change to the output is on purpose, run KITE_PINS=record ./bootstrap-check.sh with the part that runs "
             f"{self.tool} {self.name}, and commit fixtures/pins. To see what changed, build kite from the last commit with "
-            "tools/kite-at.sh HEAD and run the part again with KITE_REFERENCE set to it")
+            "tools/kite-at.sh HEAD build/kite-head and run the part again with KITE_REFERENCE=build/kite-head")
 
     def check(self, label, args, result, cwd=None, pinned=True, contents=None):
         """Checks a result against its pin, or records it. `result` is the driver's, or the reference's where the tool
@@ -191,6 +193,7 @@ class Pins:
         """Saves the input and the output of one of the first five problems, and says where."""
         if number >= 5:
             return ""
+        self.kept = self.kept or tempfile.mkdtemp(prefix=f"pins-{self.tool}-{self.name}-")
         folder = os.path.join(self.kept, str(number + 1))
         os.makedirs(folder)
         for arg in args:
@@ -203,7 +206,7 @@ class Pins:
                         with open(path, "rb") as source:
                             copy.write(source.read())
                 break
-        for name, part in zip(("stdout", "stderr", "status"), result):
+        for name, part in zip(("stdout", "stderr", "status") if len(result) == 3 else ("file", "stdout", "stderr", "status"), result):
             with open(os.path.join(folder, name), "wb") as out:
                 out.write(part if isinstance(part, bytes) else str(part).encode())
         return f" Its input and output are in {folder}."

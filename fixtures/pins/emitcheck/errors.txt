@@ -1,8 +1,8 @@
 # The pins of emitcheck.py errors: the key of each input, the digest of its output and a label.
 # KITE_PINS=record ./bootstrap-check.sh writes this file. See tools/pins.py.
-b6c34a3a2deb0d43 df43d3a6cbcd0b63 '/home/sami/.t3/worktrees/kite/t3-20b0d4fe-ffcbb229c9f2378f'
-58357e1f6ef994a5 e1069a20d095384e '/nowhere/a.kite'
-82b90b8f68b691a5 4315a0ebadc284d1 \'/nowhere/"\\\\\xe9\\n\'
+b6c34a3a2deb0d43 df43d3a6cbcd0b63 a directory
+58357e1f6ef994a5 e1069a20d095384e a file that isn't there
+82b90b8f68b691a5 4315a0ebadc284d1 a path to escape
 9dd7d4568570ae3e 22019bcf9f093091 b"a '"
 7706d4ca54f9b41d c24f702990288360 b'1'
 d71ba4fbfa67e5f1 ebeb4271efe97d63 b'"'

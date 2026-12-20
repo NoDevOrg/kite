@@ -432,7 +432,7 @@ def errors(driver):
     if wrong or not all(ERRORS.values()):
         sys.exit(f"typedcheck.py should have a source or a reason for each place that throws, and has not for {sorted(wrong)}")
     cases = pinned()
-    kite_places = census.calls("typed", ["check_report", "typed_fail"], 1) + census.calls("typed", ["ty_fail", "err"], 0)
+    kite_places = census.calls("typed", ["check_report", "typed_fail", "ty_need"], 1) + census.calls("typed", ["ty_fail", "err"], 0)
     missing, _ = census.missing(kite_places, [message for _, _, message in cases])
     if missing:
         sys.exit(f"no case in ERRORS has the message of {missing} in compiler/typed.kite")
@@ -619,17 +619,16 @@ def limits(driver):
     sizes = []
     for command in COMMANDS:
         kite = run(driver, command, path)
-        swift = run(REFERENCE, command, path) if pins.SWIFT_REFERENCE else None
-        if swift and swift[2] != 0:
-            sys.exit(f"Swift's {command} should compile the large function")
         if command == COMMANDS[0]:
-            if swift and len(swift[0]) <= MAX_ITEMS:
-                sys.exit(f"Swift's C of the large function should be over the limit, not {len(swift[0])} bytes")
+            swift = run(REFERENCE, command, path) if pins.SWIFT_REFERENCE else None
+            if swift and (swift[2] != 0 or len(swift[0]) <= MAX_ITEMS):
+                sys.exit(f"Swift should compile the large function to C over the limit, not {len(swift[0])} bytes")
             problem = over_the_limit(command, kite, "this String")
             sizes.append(len(swift[0]) if swift else None)
         else:
-            problem = None if kite[2] == 0 and swift in (None, kite) else f"{command} differs on the large function"
-            comparison.pins.check(f"the large function, {command}", [command, path], swift or kite)
+            base = run(REFERENCE, command, path) if REFERENCE else kite
+            problem = None if kite[2] == 0 and base == kite else f"{command} differs on the large function"
+            comparison.pins.check(f"the large function, {command}", [command, path], kite)
             sizes.append(len(kite[0]))
         if problem:
             sys.exit(problem)

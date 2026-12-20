@@ -227,7 +227,8 @@ def errors(driver):
             sys.exit(f"{source!r} should print {wanted!r}, but printed {err!r} and exited with {status}")
         failed += status
     paths = ["/nowhere/a.kite", ROOT, '/nowhere/"\\é\n']
-    for path, (_, err, status) in zip(paths, comparison.paths([(repr(path), path) for path in paths])):
+    named = [("a file that isn't there", paths[0]), ("a directory", paths[1]), ("a path to escape", paths[2])]
+    for path, (_, err, status) in zip(paths, comparison.paths(named)):
         if err.decode() != f"{path}:1:1: error: can't read {path}\n" or status != 1:
             sys.exit(f"kite emit-program should say that it can't read {path!r}")
     return (

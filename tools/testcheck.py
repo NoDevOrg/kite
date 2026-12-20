@@ -404,7 +404,9 @@ def coverage(driver):
             missing.append(text)
     if missing or len(named) != len(UNREACHABLE):
         sys.exit(f"no case in testcases.py has {missing}\nand Interpreter.swift doesn't have {set(UNREACHABLE) - named}")
-    kite_places = census.calls("interpreter", ["run_fail"], 0)
+    # The helpers make messages that run_fail passes on.
+    helpers = ["run_app_errors", "run_effect_error", "run_failure_error", "run_index_error", "run_count_error", "run_change_error", "run_entry_error"]
+    kite_places = census.calls("interpreter", ["run_fail"], 0) + census.made("interpreter", helpers)
     missing, _ = census.missing(kite_places, pinned)
     if missing:
         sys.exit(f"no case in testcases.py has the message of {missing} in compiler/interpreter.kite")
