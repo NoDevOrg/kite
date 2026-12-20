@@ -81,12 +81,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: sanitized emitter, interpreter and test host
-            parts: emitter-sanitized interpreter-sanitized host-sanitized
+          - name: sanitized emitter, interpreter and test host, interpreter files 3 and 4
+            parts: emitter-sanitized interpreter-sanitized host-sanitized interpreter-files-3 interpreter-files-4
           - name: record, checker and other sanitized parts
             parts: record-sanitized-1 record-sanitized-2 lexer-sanitized parser-sanitized checker-sanitized checker
-          - name: lexer to test host, interpreter files
-            parts: lexer parser emitter interpreter interpreter-files-1 interpreter-files-2 interpreter-files-3 interpreter-files-4 host
+          - name: lexer to test host, interpreter files 1 and 2
+            parts: lexer parser emitter interpreter interpreter-files-1 interpreter-files-2 host
     steps:
       - uses: actions/checkout@v4
       - run: apt-get update && apt-get install -y --no-install-recommends curl ca-certificates xz-utils python3
