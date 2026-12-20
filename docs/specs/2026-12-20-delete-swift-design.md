@@ -51,13 +51,13 @@ The deletion is the easy part. Almost every check compares the Kite build with t
 
 11. **`emit-swift` stays, and its callers need a Swift compiler (owner).** The Apple example app and the binding checks compile and call what `emit-swift` prints with `swiftc`. That uses Swift for the output, not to build or check Kite. `binding-check.sh`, `fold-check.sh` and `rules-check.sh` call it where `swiftc` exists, which is on the macOS machines through Xcode. Where it doesn't, they skip the Swift caller and print a line that says so and why, and `typed-check.sh`'s summary says which callers ran. `--no-swift` goes, because the scripts find out for themselves.
 
-12. **No Linux job keeps a Swift compiler (my call).** The bytes that `emit-swift` prints are pinned and the same on both systems, the macOS jobs and the Apple app compile and call them, and the people who use the bindings build Apple apps. One fewer toolchain lets every Linux job prove that it has no Swift.
+12. **No Linux job keeps a Swift compiler (my call).** The bytes that `emit-swift` prints are pinned and the same on both systems, the macOS jobs and the Apple app compile and call them, and the people who use the bindings build Apple apps. One fewer toolchain lets every Linux job prove that it has no Swift. They run in `debian:13`, and `tools/no-swift.sh`, which `seed-check.sh --no-swift` used to hold, searches the whole file system after mise has installed its tools. Two jobs of `apps.yml` can't: Android needs the runner's KVM and the web page its Chrome, and the runner's image has a Swift. They build `kite` with `build.sh` and never call Swift.
 
 13. **`install.sh` builds from the seed (owner).** It runs `./build.sh` into a temporary file and installs it to `$PREFIX/bin`, which is `~/.local/bin` by default. It needs a C compiler and a shell, and stays POSIX `sh`. CI installs to a temporary prefix and runs the installed `kite` on an example on both systems, in the second pull request in a container without Swift.
 
 14. **Documented behaviour becomes the Kite build's (owner).** `REFERENCE.md` and `README.md` describe what the Kite build does where the builds differ, and no behaviour changes to match Swift. The report lists each documented change for the owner.
 
-15. **The seed and the language don't change (owner).** Neither pull request touches `compiler/` or `runtime/`. `trials/` stays as it is.
+15. **The seed and the language don't change (owner).** Neither pull request changes what `compiler/` or `runtime/` do. The second rewords the comment at the top of each part, of `compiler/main.c` and of `runtime/kite.c`, which named a Swift file as the reference, and keeps every line where it was. `./seed/update.sh` then finds the seed current after one round, at the same 1,513,527 bytes. `trials/` stays as it is.
 
 ## The checks after the second pull request
 
