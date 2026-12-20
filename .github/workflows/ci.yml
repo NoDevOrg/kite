@@ -26,58 +26,32 @@ jobs:
         run: |
           PREFIX="$RUNNER_TEMP/kite" ./install.sh
           "$RUNNER_TEMP/kite/bin/kite" test examples/todos.kite --quiet
+      # GitHub's macOS machines have a Swift, so this can't show that the seed builds without one. The Linux
+      # job below does.
+      - run: cc --version
+      - run: ./seed-check.sh
 
-  # The compiler that is written in Kite has its own jobs, so that each job stays under 7 minutes. Linux needs
-  # more of them than macOS, whose machines are faster and fewer.
-  macos-front:
-    name: macOS lexer, parser and checker
+  # The compiler that is written in Kite is checked in parts, which bootstrap-check.sh runs side by side.
+  # A job that gets several parts builds the drivers once for all of them. Each job takes about 8 minutes.
+  macos-compiler:
+    name: macOS compiler, ${{ matrix.name }}
     runs-on: macos-26
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: sanitized emitter, interpreter and test host
+            parts: emitter-sanitized interpreter-sanitized host-sanitized
+          - name: record, checker and other sanitized parts
+            parts: record-sanitized-1 record-sanitized-2 lexer-sanitized parser-sanitized checker-sanitized checker
+          - name: lexer to test host, interpreter files
+            parts: lexer parser emitter interpreter interpreter-files-1 interpreter-files-2 interpreter-files-3 interpreter-files-4 host
     steps:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v2
       - run: swift --version
-      - run: ./check.sh lexer parser checker lexer-sanitized parser-sanitized checker-sanitized
-
-  macos-emitter:
-    name: macOS emitter
-    runs-on: macos-26
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: jdx/mise-action@v2
-      - run: swift --version
-      - run: ./check.sh emitter emitter-sanitized
-
-  macos-interpreter:
-    name: macOS interpreter
-    runs-on: macos-26
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: jdx/mise-action@v2
-      - run: swift --version
-      - run: ./check.sh interpreter interpreter-sanitized interpreter-files-1 interpreter-files-2 interpreter-files-3 interpreter-files-4
-
-  macos-host:
-    name: macOS test host
-    runs-on: macos-26
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: jdx/mise-action@v2
-      - run: swift --version
-      - run: ./check.sh host host-sanitized
-
-  macos-record:
-    name: macOS record with sanitizers
-    runs-on: macos-26
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: jdx/mise-action@v2
-      - run: swift --version
-      - run: ./check.sh record-sanitized-1 record-sanitized-2
+      - run: ./check.sh ${{ matrix.parts }}
 
   linux:
     name: Linux
@@ -96,30 +70,20 @@ jobs:
           "$RUNNER_TEMP/kite/bin/kite" test examples/todos.kite --quiet
 
   linux-compiler:
-    name: Linux ${{ matrix.parts }}
+    name: Linux compiler, ${{ matrix.name }}
     runs-on: ubuntu-latest
     container: swift:6.2
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        parts:
-          - lexer parser
-          - lexer-sanitized parser-sanitized
-          - checker
-          - checker-sanitized
-          - emitter
-          - emitter-sanitized
-          - interpreter
-          - interpreter-files-1
-          - interpreter-files-2
-          - interpreter-files-3
-          - interpreter-files-4
-          - interpreter-sanitized
-          - host
-          - host-sanitized
-          - record-sanitized-1
-          - record-sanitized-2
+        include:
+          - name: sanitized emitter, interpreter and test host
+            parts: emitter-sanitized interpreter-sanitized host-sanitized
+          - name: record, checker and other sanitized parts
+            parts: record-sanitized-1 record-sanitized-2 lexer-sanitized parser-sanitized checker-sanitized checker
+          - name: lexer to test host, interpreter files
+            parts: lexer parser emitter interpreter interpreter-files-1 interpreter-files-2 interpreter-files-3 interpreter-files-4 host
     steps:
       - uses: actions/checkout@v4
       - run: apt-get update && apt-get install -y --no-install-recommends curl ca-certificates xz-utils python3
@@ -129,28 +93,18 @@ jobs:
 
   # Builds kite from the committed C where there is no Swift. Nothing here may install mise or Swift.
   linux-seed:
-    name: Linux seed, no Swift (${{ matrix.cc }})
+    name: Linux seed, no Swift
     runs-on: ubuntu-latest
     container: debian:13
     timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        cc: [gcc, clang]
     steps:
       - uses: actions/checkout@v4
-      - run: apt-get update && apt-get install -y --no-install-recommends ${{ matrix.cc }} libc6-dev python3
-      - run: ${{ matrix.cc }} --version
+      - run: apt-get update && apt-get install -y --no-install-recommends gcc clang libc6-dev python3
+      - run: gcc --version
       - run: ./seed-check.sh --no-swift
         env:
-          CC: ${{ matrix.cc }}
-
-  # GitHub's macOS machines have a Swift, so this job can't show that the seed builds without one.
-  macos-seed:
-    name: macOS seed, Swift installed
-    runs-on: macos-26
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - run: cc --version
-      - run: ./seed-check.sh
+          CC: gcc
+      - run: clang --version
+      - run: ./seed-check.sh --no-swift
+        env:
+          CC: clang
