@@ -157,3 +157,51 @@ The summary lines of every check script, per system, against `main`'s last run, 
 - The fixed point says `from the Swift kite` where it said `from the Swift emitter`, because the line now names whichever kite printed the C.
 - One line is new: the typed compiler's limits from the pins-only run of `Linux seed, no Swift`, `an error after a function with more than 20000000 bytes of C`. Without Swift it can't name Swift's size.
 - No line goes. Two lines of apt's `debconf` warnings differ in the version of Perl, which isn't a check.
+
+### The second pull request
+
+Locally, on Linux arm64:
+
+- `KITE_PINS=record ./bootstrap-check.sh` with the Kite build takes 2m49s and changes none of the 28,008 pins.
+- In `debian:13` with no Swift, `tools/no-swift.sh` passes. Then `./check.sh` passes, `PREFIX=/tmp/k ./install.sh` installs a `kite` that passes `examples/todos.kite`, and `./seed-check.sh --no-swift` passes, in 326 s together. The three binding scripts print `skipped the Swift caller, because there is no swiftc`.
+- `./apps-check.sh linux` and `./apps-check.sh cases` pass, with `kite` built by `generate.sh`.
+- `./seed/update.sh` finds the seed current after one round, after the comments in `compiler/` changed.
+- With `build/kite` removed and no `KITE`, `compiler-check.sh` and `expect-check.sh` build it and pass. `install.sh` works with a space in `PREFIX` and leaves nothing behind when a step fails.
+
+The eight breaks of the first pull request, run again with no Swift code in the tree, fail the same pins: 1 of 1051, 6 of 2462, 2 of 62, 12 of 813, 3 of 14, 4 of 824, 5 of 432 and 5 of 576.
+
+CI on `7d7b25d`, runs 50692269394 and 50692269446, passed on every job. The first push failed the Apple app: Xcode runs `generate.sh` without `SDKROOT`, and the `cc` on its PATH then finds no headers. The app's pre-build step now builds `kite` with `CC="xcrun --sdk macosx cc"`.
+
+| Job | `main` at `ce6fed3` | `7d7b25d` |
+|---|---|---|
+| macOS compiler, lexer to test host, typed | 12m22s | 11m21s |
+| macOS compiler, interpreter files, interpreter and test host with sanitizers | 11m30s | 8m07s |
+| macOS compiler, lexer, parser and checker with sanitizers, record 2 | 9m46s | 8m09s |
+| Linux compiler, lexer to test host, interpreter files 1 and 2 | 8m22s | 8m34s |
+| Linux compiler, record, checker, typed and other sanitized parts | 8m06s | 11m09s |
+| macOS compiler, emitter with sanitizers, record 1 | 7m34s | 5m17s |
+| Linux compiler, sanitized emitter, interpreter and test host, interpreter files 3 and 4 | 6m24s | 6m01s |
+| Archives on macOS | 4m59s | 2m46s |
+| Linux seed, no Swift | 4m22s | 6m45s |
+| macOS | 4m14s | 5m22s |
+| Linux | 3m18s | 4m04s |
+| Archives on Linux | 2m37s | 3m45s |
+| Apps: iOS and macOS | 9m23s | 9m09s |
+| Apps: Android | 5m39s | 4m55s |
+| Apps: Linux | 1m40s | 2m40s |
+| Apps: Web | 1m19s | 0m54s |
+
+No job builds Swift any more. The two jobs over 10 minutes wait on one group: `checker, in the interpreter`, which runs `compiler/checker.kite` inside `kite test` on every tracked file. With Swift, the Swift build's interpreter ran it, and on `c941446`'s Linux record job it ended after 360 s. The driver's own interpreter takes 593 s for the same work. The typed compiler's `interpreter` group went from 153 s to 286 s the same way. Moving the checker to another job would take that group with it, so the jobs stay as they are.
+
+The summary lines, per system, against `main`'s last run:
+
+- 122 lines gain `; N outputs match their pins`, 28 of them with `and N that change with the compiler or with the files have none`.
+- The groups with a census say `give the pinned ...` instead of `give the same ...`, and name the messages of `compiler/<part>.kite` instead of the places in `Parser.swift`, `Checker.swift` and the typed compiler in Swift.
+- Random edits say `run, with no pins and no reference to compare with` instead of `give the same result`. Their counts moved a little, such as 98 instead of 97 edits with no errors, because the edits draw from the tracked files and the comments in `compiler/` changed.
+- The lines that compared two builds no longer do. `10 programs run out of 32 MB in both builds` is now `10 programs run out of 32 MB`. The parser's nesting line drops `Swift parses them`. The typed compiler's limit says `more than 20000000 bytes` instead of Swift's 23958627. The test host compares `the interpreter and compiled, and the pinned one` instead of `both interpreters`. `run by the Swift interpreter` is now `run by the interpreter of KITE`. Two spellings of a letter `differ` instead of `differ only here`.
+- The fixed point names `the seed's kite` instead of `the Swift emitter`, and `the seed's kite prints the committed seed` replaces `the Swift kite prints the committed seed`.
+- The emitter's line counts 338493 bytes of source instead of 338729, from the shorter comments. The C is 1513527 bytes in both.
+- Gone: the census of `Interpreter.swift` and `Runner.swift`, which the census of `compiler/interpreter.kite` replaces, and on Linux `typed-check: ... works from C, Swift, TypeScript and Node`.
+- New on Linux: `binding-check`, `fold-check` and `rules-check: skipped the Swift caller, because there is no swiftc`, `typed-check` adds `and not from Swift, because there is no swiftc`, and `no-swift:` replaces `seed-check:` for the three lines of the absence proof. On macOS `typed-check` names `build/kite` instead of the Swift build.
+- One timing line moves from run to run: the worst loop took 11 times as long for 8 times the rounds, against 9.
+- The rest is apt's output in the containers: ImageMagick 7 in `debian:13` instead of 6 in the Swift image, and no `find: '/usr/lib/python3'`.
