@@ -1,5 +1,7 @@
 # The seed: building kite with only a C compiler
 
+> Since [the deletion of Swift](2026-12-20-delete-swift-design.md), the Swift sources this design names are gone, and the checks compare with pins in `fixtures/pins/` instead.
+
 ## Why
 
 The aim is a Kite that builds and runs without Swift. The [emitter](2026-12-19-kite-emitter-design.md) completed a compiler, written in Kite, that compiles itself to the same C. That C was thrown away after each run, so the first compiler still came from Swift. This change commits the C as a seed. Anyone with a C compiler can then build `kite` from it.

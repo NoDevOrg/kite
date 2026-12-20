@@ -16,11 +16,9 @@ Kite is a small language for app logic. A program is one `.kite` file of `type`,
 ./kite dump-ast file.kite          # print the file's syntax tree, one node per line
 ```
 
-There are two builds of `kite`. One is built with Swift, and one from the seed with only a C compiler. Both do everything on this page.
-
 `emit-program` compiles everything on this page. Compiled programs have no step or memory budget, so an update that only the step budget would stop keeps running.
 
-Text that isn't ASCII is the one thing on which the builds differ. `kite test` from the Swift build counts a character as a reader sees it, so an `e` followed by a combining accent is one. It also treats two spellings of one character as equal, and `lower()` and `is_alnum()` know all of Unicode. `kite test` from the seed and compiled programs count Unicode code points, compare Strings byte by byte, and know only ASCII in `lower()` and `is_alnum()`. That includes the text that `app.expect_failure` looks for.
+Strings are UTF-8, and a String's characters are its Unicode code points, in `kite test` and in compiled programs alike. So an `e` followed by a combining accent is two characters, and the composed and decomposed spellings of one character are different Strings. `==` and `<` compare the bytes, and `app.expect_failure` looks for its text byte by byte. `lower()` and `is_alnum()` know only ASCII letters and digits.
 
 ## Syntax rules
 
@@ -120,7 +118,7 @@ A bug is a **trap**: it stops the current test with a message naming the place a
 - `xs[i]` or `xs.set(i, v)` with `i` out of range: `index 5 is out of range for a list of 3 item(s)`. Use `xs.at(i)`, which returns an Option, when a missing item is expected and you'll handle it.
 - Integer overflow and division by zero.
 - A `while` loop passing its cap.
-- Running past a budget: 10,000,000 steps per test (`--max-steps`), 256 MB of memory (`--max-memory`), or 1,000,000 items in one List, String, Dict or Set (`--max-items`). Recursion stops at 100,000 calls deep. The Swift build measures the memory that the process uses. The build from the seed counts what the test can still reach, at 48 bytes for each value that holds others and for each item in it, so the two reach that limit at different sizes.
+- Running past a budget: 10,000,000 steps per test (`--max-steps`), 256 MB of memory (`--max-memory`), or 1,000,000 items in one List, String, Dict or Set (`--max-items`). Recursion stops at 100,000 calls deep. The memory budget counts what the test can still reach, at 48 bytes for each value that holds others and for each item in it, not the memory that the process uses.
 
 Pick `xs[i]` when the index is right by construction, like `for i in range(0, xs.count)`, so a mistake traps instead of hiding behind a made-up default.
 

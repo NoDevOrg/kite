@@ -1,5 +1,5 @@
-// Kite's lexer, written in Kite. Sources/kite/Lexer.swift is the reference. ./bootstrap-check.sh
-// requires `dump_tokens` to give the bytes that `kite dump-tokens` prints.
+// Kite's lexer, written in Kite. ./bootstrap-check.sh requires `dump_tokens` to give the bytes that
+// fixtures/pins holds for `kite dump-tokens`.
 //
 // The lexer works on the source's bytes, so it doesn't matter whether they are valid UTF-8. `col`,
 // `start` and `end` count bytes. Every loop moves `i` forward by at least one byte each time round,

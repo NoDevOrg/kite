@@ -1,5 +1,5 @@
-// Kite's parser, written in Kite. Sources/kite/Parser.swift is the reference. ./bootstrap-check.sh
-// requires `dump_ast` to give the bytes that `kite dump-ast` prints. This file continues
+// Kite's parser, written in Kite. ./bootstrap-check.sh requires `dump_ast` to give the bytes that
+// fixtures/pins holds for `kite dump-ast`. This file continues
 // lexer.kite.
 //
 // Statements need no separators: an expression ends where the next token can't continue it, and a

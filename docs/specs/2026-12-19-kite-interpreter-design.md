@@ -1,5 +1,7 @@
 # The interpreter and `kite test` in Kite
 
+> Since [the deletion of Swift](2026-12-20-delete-swift-design.md), the Swift sources this design names are gone, and the checks compare with pins in `fixtures/pins/` instead.
+
 **Later change.** [App cores, `--record` and `watch` in Kite](2026-12-19-kite-test-host-design.md) adds what this page leaves out. Since then `kite test` from the seed refuses nothing, so decisions 2 and 8, the two rows about a sentence on stderr, and the checks for refused files no longer hold. `dump_tests` has two more parameters. The rest still describes the code.
 
 ## Why

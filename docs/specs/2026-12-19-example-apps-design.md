@@ -1,5 +1,7 @@
 # Example apps design
 
+> Since [the deletion of Swift](2026-12-20-delete-swift-design.md), the Swift sources this design names are gone, and the checks compare with pins in `fixtures/pins/` instead.
+
 Date: 2026-12-19. Plan: [2026-12-19-example-apps-plan.md](2026-12-19-example-apps-plan.md).
 
 ## Why

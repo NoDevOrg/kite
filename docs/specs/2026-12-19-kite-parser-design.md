@@ -1,5 +1,7 @@
 # The parser in Kite
 
+> Since [the deletion of Swift](2026-12-20-delete-swift-design.md), the Swift sources this design names are gone, and the checks compare with pins in `fixtures/pins/` instead.
+
 ## Why
 
 The aim is a Kite that builds with only a C compiler. The [lexer](2026-12-19-kite-lexer-design.md) is the first part of the compiler written in Kite. This change adds the second, the parser, and requires it to build the same syntax tree as the Swift parser. The checker and the emitter will read that tree, so its types are the interface between this change and the next two.
