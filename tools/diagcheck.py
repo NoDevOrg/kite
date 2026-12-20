@@ -26,7 +26,8 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 import parsecheck
-from lexcheck import KITE, MAX_ITEMS, ROOT, calls_in_interpreter, expect_count, first_difference, is_utf8
+import pins
+from lexcheck import KITE, MAX_ITEMS, REFERENCE, ROOT, calls_in_interpreter, expect_count, first_difference, is_utf8
 from lexcheck import over_the_limit, read, reference, run, tracked
 
 FLAGS = {"text": (), "json": ("--json",)}
@@ -48,10 +49,12 @@ def as_text(found, summary):
 class Comparison:
     """Runs both checkers on many inputs side by side."""
 
-    def __init__(self, driver, forms=("text", "json")):
+    def __init__(self, driver, forms=("text", "json"), group=None, pinned=lambda name: not pins.is_compiler(name)):
         self.driver = driver
         self.forms = forms
         self.scratch = tempfile.TemporaryDirectory()
+        self.pins = pins.of(group) if group else None
+        self.pinned = pinned
 
     def write(self, i, data):
         path = os.path.join(self.scratch.name, f"{i}.kite")
@@ -61,7 +64,11 @@ class Comparison:
 
     def one(self, job):
         path, forms = job
-        return [(form, check(KITE, path, form), check(self.driver, path, form)) for form in forms]
+        found = []
+        for form in forms:
+            kite = check(self.driver, path, form)
+            found.append((form, check(REFERENCE, path, form) if REFERENCE else kite, kite))
+        return found
 
     def paths(self, named):
         """Compares both on (name, path) pairs. Returns the diagnostics of each, as dictionaries. With two
@@ -74,6 +81,8 @@ class Comparison:
         for (name, path), result in zip(named, results):
             problem = None
             for form, swift, kite in result:
+                if self.pins:
+                    self.pins.check(name, ["check", path, *FLAGS[form]], swift, pinned=self.pinned(name))
                 if swift[1] or swift[2] not in (0, 1):
                     sys.exit(f"kite check {name} exited with {swift[2]}\n{swift[1].decode(errors='replace')[:2000]}")
                 if swift != kite:
@@ -145,14 +154,14 @@ RUNS = 20
 
 
 def ties(driver):
-    comparison = Comparison(driver)
+    comparison = Comparison(driver, group="ties")
     found = comparison.data([(name, source.encode()) for name, source, _ in TIES])
     with ThreadPoolExecutor(os.cpu_count()) as pool:
         for i, ((name, _, message), diagnostics) in enumerate(zip(TIES, found)):
             if [d["message"] for d in diagnostics] != [message]:
                 sys.exit(f"{name} should print {message!r}, not {shown(diagnostics)}")
             path = os.path.join(comparison.scratch.name, f"{i}.kite")
-            seen = set(pool.map(lambda _: check(KITE, path, "text"), range(RUNS)))
+            seen = set(pool.map(lambda _: check(REFERENCE or driver, path, "text"), range(RUNS)))
             if len(seen) != 1:
                 sys.exit(f"{name} should always print {message!r}, but {RUNS} runs of kite check gave {sorted(seen)}")
     return f"{len(TIES)} suggestions with a tie are the same, and the same in {RUNS} runs of kite check"
@@ -166,7 +175,7 @@ def files(driver, wanted, joined):
     parts = ["compiler/checker.kite", "compiler/emitter.kite", "compiler/interpreter.kite", "compiler/parser.kite", "compiler/typed.kite"] + [
         f"trials/2026-12-08-fresh-agent/cores/hidden/{name}_hidden.kite" for name in ("cart", "search")]
     total = 0
-    for (name, _), diagnostics in zip(paths, Comparison(driver).paths(paths)):
+    for (name, _), diagnostics in zip(paths, Comparison(driver, group="files").paths(paths)):
         if bool(diagnostics) != (name in parts):
             sys.exit(f"{name} should have {'some' if name in parts else 'no'} errors, not {shown(diagnostics)[:5]}")
         total += len(diagnostics)
@@ -469,7 +478,7 @@ def errors(driver):
     if places != (labels - OTHERS) | CANNOT_REPORT | HELPERS:
         sys.exit(f"Checker.swift reports in other places than ERRORS lists: {sorted(places ^ ((labels - OTHERS) | CANNOT_REPORT | HELPERS))}")
     cases = error_cases()
-    comparison = Comparison(driver)
+    comparison = Comparison(driver, group="errors")
     found = comparison.data([(repr(source.decode()), source) for _, source, _, _ in cases])
     wrong = []
     for (label, source, wanted, spare), diagnostics in zip(cases, found):
@@ -512,7 +521,7 @@ JSON_SAMPLE = b"""[
 
 
 def json_texts(driver):
-    comparison = Comparison(driver)
+    comparison = Comparison(driver, group="json")
     sources = json_cases()
     for source, diagnostics in zip(sources, comparison.data([(repr(source), source) for source in sources])):
         if len(diagnostics) != 1 or not diagnostics[0]["message"].startswith("expected 'type', "):
@@ -528,8 +537,8 @@ def json_texts(driver):
     path = comparison.write("sample", b'         fn ok() -> Int { 1 } test "" {\n  first }')
     wanted = JSON_SAMPLE.replace(b"PATH", path.encode())
     comparison.paths([("the sample", path)])
-    if check(KITE, path, "json") != (wanted, b"", 1):
-        sys.exit(f"the JSON of the sample changed:\n{first_difference(check(KITE, path, 'json')[0], wanted)}")
+    if check(driver, path, "json") != (wanted, b"", 1):
+        sys.exit(f"the JSON of the sample changed:\n{first_difference(check(driver, path, 'json')[0], wanted)}")
     empty = comparison.write("empty", b"")
     if check(driver, empty, "json") != (b"[\n\n]\n", b"", 0) or check(driver, empty, "text") != (b"0 error(s) in ? ms\n", b"", 0):
         sys.exit("an empty file should print an empty array, and a summary without errors")
@@ -542,12 +551,15 @@ def limits(driver):
         declared = ", ".join(f"f{i}: Int" for i in range(fields))
         return f"type T {{ {declared} }} test \"\" {{ {'T { } ' * literals}}}".encode()
 
-    comparison = Comparison(driver, ("json",))
+    comparison = Comparison(driver, ("json",), "limits")
     found = comparison.data([("a long list of errors", source(300, 300))])[0]
     path = comparison.write("over", source(500, 500))
-    out, _, status = check(KITE, path, "json")
-    if len(found) != 90_000 or status != 1 or len(out) <= MAX_ITEMS:
-        sys.exit("kite check should find 90,000 errors, and then print more than the driver's limit")
+    if len(found) != 90_000:
+        sys.exit("kite check should find 90,000 errors")
+    if pins.SWIFT_REFERENCE:
+        out, _, status = check(REFERENCE, path, "json")
+        if status != 1 or len(out) <= MAX_ITEMS:
+            sys.exit("Swift should print more than the driver's limit")
     problem = over_the_limit("JSON over the limit", run(driver, "check", path, "--json"), "this String")
     if problem:
         sys.exit(problem)
@@ -602,7 +614,7 @@ WIDE = {
 
 
 def nesting(driver):
-    comparison = Comparison(driver)
+    comparison = Comparison(driver, group="nesting")
     sources = [(name, make(10_000)) for name, make in DEEP.items()] + [(name, make(100_000)) for name, make in LONG.items()]
     found = comparison.data(sources + [(name, source) for name, (source, _) in WIDE.items()])
     for (name, _), diagnostics in zip(sources, found):
@@ -837,7 +849,7 @@ def matches(driver, count, seed):
         programs += [(f"matches {start} to {start + size}", (usual + lines).encode())]
         if start >= small:
             programs += [(f"matches {start} to {start + size} with odd enums", (odd + lines).encode())]
-    results = Comparison(driver, "either").data(programs)
+    results = Comparison(driver, "either", f"matches-{seed}").data(programs)
     missed = complete = untyped = 0
     for (name, _), diagnostics in zip(programs, results):
         broken = [d for d in diagnostics if not diagnostic_kind(d["message"])]
@@ -1194,7 +1206,8 @@ GROUPS = {
 def main():
     if len(sys.argv) < 3 or sys.argv[2] not in GROUPS:
         sys.exit(__doc__)
-    print(GROUPS[sys.argv[2]](os.path.abspath(sys.argv[1]), *sys.argv[3:]))
+    line = GROUPS[sys.argv[2]](os.path.abspath(sys.argv[1]), *sys.argv[3:])
+    print(line + pins.finish())
 
 
 if __name__ == "__main__":

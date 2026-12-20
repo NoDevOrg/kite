@@ -18,7 +18,8 @@ import re
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
-from lexcheck import MAX_ITEMS, ROOT, Comparison, expect_count, first_difference, in_interpreter, is_utf8
+import pins
+from lexcheck import MAX_ITEMS, REFERENCE, ROOT, Comparison, expect_count, first_difference, in_interpreter, is_utf8
 from lexcheck import over_the_limit, read, reference, run, tracked
 
 COMMAND = "dump-ast"
@@ -29,7 +30,7 @@ def files(driver, wanted, joined):
     expect_count(names, wanted)
     paths = [(name, os.path.join(ROOT, name)) for name in names] + [("the joined compiler", joined)]
     lines = 0
-    for (name, _), (out, _, status) in zip(paths, Comparison(driver, COMMAND).paths(paths)):
+    for (name, _), (out, _, status) in zip(paths, Comparison(driver, COMMAND, "files").paths(paths)):
         if status != 0 or not out.startswith(b"0 program "):
             sys.exit(f"kite dump-ast {name} should print a program and exit with 0")
         lines += out.count(b"\n")
@@ -160,7 +161,7 @@ def errors(driver):
     if places != labels | CANNOT_FAIL | HELPERS:
         sys.exit(f"Parser.swift can fail in other places than ERRORS lists: {sorted(places ^ (labels | CANNOT_FAIL | HELPERS))}")
     cases = error_cases()
-    comparison = Comparison(driver, COMMAND)
+    comparison = Comparison(driver, COMMAND, "errors")
     results = comparison.data([(repr(source), source) for _, source, _, _ in cases])
     wrong = []
     for i, ((label, source, place, message), (out, _, status)) in enumerate(zip(cases, results)):
@@ -380,7 +381,7 @@ def edge_cases():
 
 def edges(driver):
     named, short = edge_cases()
-    results = Comparison(driver, COMMAND).data(named + short)
+    results = Comparison(driver, COMMAND, "edges").data(named + short)
     if results[0][0] != SAMPLE_DUMP + b"\n":
         sys.exit(f"the dump of the sample changed:\n{first_difference(results[0][0], SAMPLE_DUMP + b"\n")}")
     kinds = {line.split()[1].decode() for line in SAMPLE_DUMP.splitlines()}
@@ -508,12 +509,13 @@ def limits(driver):
     def source(count):
         return b'test "" { expect "' + b"\xff" * count + b'" }'
 
-    comparison = Comparison(driver, COMMAND)
+    comparison = Comparison(driver, COMMAND, "limits")
     size = len(comparison.data([("a long dump", source(800_000))])[0][0])
     path = comparison.write("over", source(900_000))
-    dump, _, status = reference(path, COMMAND)
-    if status != 0 or len(dump) <= MAX_ITEMS:
-        sys.exit("kite dump-ast should print more than the driver's limit")
+    if pins.SWIFT_REFERENCE:
+        dump, _, status = reference(path, COMMAND, REFERENCE)
+        if status != 0 or len(dump) <= MAX_ITEMS:
+            sys.exit("Swift should print more than the driver's limit")
     problem = over_the_limit("a dump over the limit", run(driver, COMMAND, path), "this String")
     if problem:
         sys.exit(problem)
@@ -560,7 +562,7 @@ CHAINS = {
 
 
 def nesting(driver):
-    comparison = Comparison(driver, COMMAND)
+    comparison = Comparison(driver, COMMAND, "nesting")
     # A tuple type's source is copied once for each type around it, so those stay shallower.
     shallow = {name: 2_000 if name == "tuple types" else 10_000 for name in NESTED}
     deep = {name: 55_000 if name == "tuple types" else 110_000 for name in NESTED}
@@ -573,9 +575,9 @@ def nesting(driver):
 
     def one(name):
         path = comparison.write(name, NESTED[name](deep[name]))
-        (_, _, accepted), (out, err, status) = comparison.one(path)
-        if accepted != 0:
-            return f"kite dump-ast should parse {deep[name]} nested {name}"
+        if pins.SWIFT_REFERENCE and reference(path, COMMAND, REFERENCE)[2] != 0:
+            return f"Swift should parse {deep[name]} nested {name}"
+        out, err, status = run(driver, COMMAND, path)
         if out or status != 3 or not re.fullmatch(trapped, err):
             return f"{deep[name]} nested {name} should trap, but exited with {status}\n{out[:300]!r}\n{err[:2000]!r}"
         return None
@@ -620,7 +622,8 @@ GROUPS = {
 def main():
     if len(sys.argv) < 3 or sys.argv[2] not in GROUPS:
         sys.exit(__doc__)
-    print(GROUPS[sys.argv[2]](os.path.abspath(sys.argv[1]), *sys.argv[3:]))
+    line = GROUPS[sys.argv[2]](os.path.abspath(sys.argv[1]), *sys.argv[3:])
+    print(line + pins.finish())
 
 
 if __name__ == "__main__":
