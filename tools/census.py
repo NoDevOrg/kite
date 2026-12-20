@@ -123,6 +123,20 @@ def _expression(text, start):
     return text[start:i]
 
 
+def _arm(expression):
+    """Whether an expression is a match arm: a `->` outside brackets before any string literal."""
+    depth, i = 0, 0
+    while i < len(expression) and expression[i] != '"':
+        if expression[i] in "([{":
+            depth += 1
+        elif expression[i] in ")]}":
+            depth -= 1
+        elif expression.startswith("->", i) and depth == 0:
+            return True
+        i += 1
+    return False
+
+
 def made(name, functions):
     """The messages that functions of a part make and return for a caller to pass on: each expression with a
     string literal that starts a line, or follows `{`, `->` or `return`, in their bodies."""
@@ -141,7 +155,7 @@ def made(name, functions):
             starts.add(at.end())
         for start in sorted(starts):
             expression = _expression(body, start)
-            if not re.match(r"[\w\"]", expression) or re.match(r"(if|match|let|var|for|while)\b|[^\"\n]*->", expression):
+            if not re.match(r"[\w\"]", expression) or re.match(r"(if|match|let|var|for|while)\b", expression) or _arm(expression):
                 continue
             shape = pattern(expression)
             if shape is None or not shape.pattern.replace(".*", ""):
