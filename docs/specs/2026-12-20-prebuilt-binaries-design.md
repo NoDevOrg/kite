@@ -8,7 +8,7 @@ The seed design left out prebuilt binaries, a release and a WebAssembly build. T
 2. **The archives are reproducible.** `tar` sorts the names, sets the owner to 0 and the time to the last commit's, and `gzip -n` leaves out its own. Neither the binaries nor the archives hold a path, a date or a user name. Two builds give the same bytes, one of them from a copy of the sources in another folder.
 3. **`install.sh` is unchanged.** There is no release to download from yet, so an opt-in path would point at nothing.
 4. **The release workflow is its own file.** It starts by hand or on a tag that starts with `v`, builds on Linux, runs each archive on Linux x86_64, Linux arm64, macOS arm64 and macOS x86_64, and on a tag makes a draft release. Nothing publishes by itself.
-5. **`dist-check.sh` is part of `./check.sh programs`,** so both CI jobs that run it need no change in `ci.yml`. It builds twice, checks the sums, the files and the first bytes of each, and runs what the machine can run.
+5. **`dist-check.sh` has two jobs of its own in `ci.yml`, on Linux and macOS.** It builds ten binaries and takes three minutes, which put the two jobs of `check.sh programs` over seven minutes when it ran inside them. It builds twice, checks the sums, the files and the first bytes of each, and runs what the machine can run.
 
 ## WebAssembly
 

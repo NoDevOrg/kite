@@ -79,7 +79,7 @@ The code is C11 with GNU extensions, so it builds with `-std=gnu11` or `-std=c11
 
 `./dist.sh` builds `kite` from the seed with the pinned Zig and writes one archive for each of macOS arm64, macOS x86_64, Linux arm64, Linux x86_64 and WebAssembly into `dist/`, with `SHA256SUMS`. A binary is about 1.1 MB and an archive about 350 KB. The Linux builds are static with musl, so they run on any distribution. `VERSION` names the archives, and the default is `git describe`. The same sources, version and time give the same bytes, also from another folder. It needs GNU tar, which is `gtar` on macOS (`brew install gnu-tar`).
 
-[release.yml](.github/workflows/release.yml) builds the archives when you start it by hand and on a tag that starts with `v`. It runs each archive on a machine of its kind, uploads them as workflow artifacts, and on a tag attaches them to a draft release, which a person publishes. `./dist-check.sh` is the check that it runs, and `./check.sh programs` runs it too.
+[release.yml](.github/workflows/release.yml) builds the archives when you start it by hand and on a tag that starts with `v`. It runs each archive on a machine of its kind, uploads them as workflow artifacts, and on a tag attaches them to a draft release, which a person publishes. `./dist-check.sh` is the check that it runs. CI runs it on Linux and macOS, in the jobs called Archives.
 
 The WebAssembly archive holds `kite.wasm` and `kite.mjs`, which runs it with Node's WASI. It has `check`, `emit-program`, `test` with `--record`, and `watch`, with the output and exit status of the other builds. It needs Node 24 or later: the module uses WebAssembly exceptions for the traps that C does with `longjmp`, and Node 22 crashes on it.
 
