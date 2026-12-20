@@ -71,6 +71,7 @@ jobs:
           PREFIX="$RUNNER_TEMP/kite" ./install.sh
           "$RUNNER_TEMP/kite/bin/kite" test examples/todos.kite --quiet
 
+  # The same parts again, in three jobs of 6 to 8 minutes. The Linux machines get through them faster than the macOS ones.
   linux-compiler:
     name: Linux compiler, ${{ matrix.name }}
     runs-on: ubuntu-latest
