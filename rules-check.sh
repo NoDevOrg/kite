@@ -1,10 +1,19 @@
 #!/usr/bin/env bash
 # Compiles examples/rules.kite and calls it from Swift (native) and Node (Wasm).
+#
+# usage: [KITE=<kite>] [CC=<compiler>] ./rules-check.sh [--no-swift]
+#
+# KITE is the kite to check, .build/release/kite unless it's set. --no-swift leaves out the caller in Swift.
 set -euo pipefail
 cd "$(dirname "$0")"
+case "$#:${1:-}" in
+  0:) swift=1 ;;
+  1:--no-swift) swift= ;;
+  *) echo "usage: ./rules-check.sh [--no-swift]" >&2; exit 2 ;;
+esac
 # Put the tools pinned in mise.toml on PATH. The script changes directory later.
 eval "$(mise env -s bash)"
-kite="$PWD/.build/release/kite"
+kite=$(realpath "${KITE:-.build/release/kite}")
 source="$PWD/examples/rules.kite"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -35,9 +44,11 @@ precondition(button(items: 11).label == .overLimit)
 precondition(button(card: nil).label == .addCard && !button(card: nil).disabled)
 precondition(button(card: .cardExpired).label == .updateCard)
 SWIFT
-clang -O2 -Wall -Wextra -Werror -include rules.h -c rules.c
-swiftc -import-objc-header rules.h rules.swift main.swift rules.o -o native
-./native
+${CC:-clang} -O2 -Wall -Wextra -Werror -include rules.h -c rules.c
+if [ -n "$swift" ]; then
+  swiftc -import-objc-header rules.h rules.swift main.swift rules.o -o native
+  ./native
+fi
 zig cc -target wasm32-freestanding -Oz -s -nostdlib -Wl,--no-entry \
   -Wl,--export=__heap_base -Wl,--export=kite_room_left \
   -Wl,--export=kiter_0_summary -Wl,--export=kiter_1_summary -Wl,--export=kiter_2_summary \

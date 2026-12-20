@@ -1,30 +1,24 @@
 #!/usr/bin/env bash
+# Calls compiled folds from Swift (native), TypeScript and Node (Wasm).
+#
+# usage: [KITE=<kite>] [CC=<compiler>] ./fold-check.sh [--no-swift]
+#
+# KITE is the kite to check, .build/release/kite unless it's set. --no-swift leaves out the caller in Swift.
 set -euo pipefail
 cd "$(dirname "$0")"
+case "$#:${1:-}" in
+  0:) swift=1 ;;
+  1:--no-swift) swift= ;;
+  *) echo "usage: ./fold-check.sh [--no-swift]" >&2; exit 2 ;;
+esac
 # Put the tools pinned in mise.toml on PATH. The script changes directory later.
 eval "$(mise env -s bash)"
-kite="$PWD/.build/release/kite"
+kite=$(realpath "${KITE:-.build/release/kite}")
+source="$PWD/fixtures/typed/folds.kite"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cd "$work"
-cat > folds.kite <<'KITE'
-enum Sign { plusSign, minusSign }
-type Row { amount: Int, active: Bool, sign: Sign }
-type Stats { total: Int, seen: Bool }
-fn stats(xs: List<Row>) -> Stats {
-  xs.fold(Stats { total: 0, seen: false }, (a,x) -> Stats {
-    total: if !x.active { a.total } else if x.sign == plusSign { a.total + x.amount } else { a.total - x.amount },
-    seen: a.seen || x.active
-  })
-}
-fn scan(start: Int, xs: List<Int>, plus: Bool) -> Int {
-  xs.fold(start, (a, x) -> if plus { a + x } else { x - a })
-}
-fn shadow(xs: List<Int>, a: Int) -> Int { xs.fold(a, (a, x) -> a + x) - a }
-fn ignore(xs: List<Int>) -> Int { xs.fold(8, (a, x) -> a) }
-fn nested(xs: List<Int>) -> Int { xs.fold(0, (a, x) -> xs.fold(a, (b, y) -> b + x)) }
-KITE
-cp folds.kite tests.kite
+cp "$source" tests.kite
 cat >>tests.kite <<'KITE'
 test "empty" { expect scan(7, [], false) == 7 }
 test "order" { expect scan(7, [2, 4, 8], false) == -1 }
@@ -32,10 +26,10 @@ test "shadow" { expect shadow([1, 3], 5) == 4 }
 test "nested" { expect nested([2, 3]) == 10 }
 KITE
 "$kite" test tests.kite --json | jq -e '.passed == 4 and .failed == 0 and .snapshots_written == 0' >/dev/null
-"$kite" emit-c folds.kite > folds.c
-"$kite" emit-header folds.kite > folds.h
-"$kite" emit-swift folds.kite > folds.swift
-"$kite" emit-ts folds.kite > folds.ts
+"$kite" emit-c "$source" > folds.c
+"$kite" emit-header "$source" > folds.h
+"$kite" emit-swift "$source" > folds.swift
+"$kite" emit-ts "$source" > folds.ts
 cat >main.swift <<'SWIFT'
 let stats = call_stats([KiteRow(amount: 5, active: true, sign: .plusSign),
                         KiteRow(amount: 2, active: true, sign: .minusSign)])
@@ -47,9 +41,11 @@ precondition(call_shadow([1, 3], 5) == 4)
 precondition(call_ignore([3]) == 8)
 precondition(call_nested([2, 3]) == 10)
 SWIFT
-clang -O2 -Wall -Wextra -Werror -include folds.h -c folds.c
-swiftc -import-objc-header folds.h folds.swift main.swift folds.o -o native
-./native
+${CC:-clang} -O2 -Wall -Wextra -Werror -include folds.h -c folds.c
+if [ -n "$swift" ]; then
+  swiftc -import-objc-header folds.h folds.swift main.swift folds.o -o native
+  ./native
+fi
 zig cc -target wasm32-freestanding -Oz -s -nostdlib -Wl,--no-entry \
   -Wl,--export=__heap_base -Wl,--export=kite_scan -Wl,--export=kite_shadow \
   -Wl,--export=kiter_0_stats -Wl,--export=kiter_1_stats -Wl,--export=kite_ignore -Wl,--export=kite_nested folds.c -o folds.wasm

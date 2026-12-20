@@ -1,0 +1,14 @@
+// Scalars, records and enums, with names that C reserves. compiler-check.sh calls this from C.
+
+fn switch(int: Int, register: Bool, unused: Int) -> Bool {
+  int == int && (int >= 9007199254740993 || !register)
+}
+type Keywords { int: Int, register: Bool }
+fn keywords() -> Keywords { Keywords { register: true, int: 42 } }
+fn zero() -> Int { 0 }
+fn forward(x: Bool) -> Int { match choose(x) { cold -> 10 hot -> 20 } }
+fn choose(x: Bool) -> Mode { match x { true -> hot false -> cold } }
+fn check(x: Bool) -> Bool { x && match choose(x) { hot -> true _ -> false } }
+enum Mode { cold, hot }
+type Input { mode: Mode, count: Int }
+fn pick(x: Input, y: Mode) -> Mode { if x.count > 1 && x.mode == hot { y } else { hot } }

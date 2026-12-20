@@ -1,16 +1,23 @@
-#!/usr/bin/env bash
-set -euo pipefail
+#!/bin/sh
+# Checks what the typed compiler rejects, and calls what it compiles from C.
+#
+# usage: [KITE=<kite>] [CC=<compiler>] ./compiler-check.sh
+#
+# KITE is the kite to check, .build/release/kite unless it's set. seed-check.sh runs this too, so it needs only a
+# C compiler and a POSIX shell.
+set -eu
 cd "$(dirname "$0")"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-kite=.build/release/kite
+trap 'exit 1' HUP INT TERM
+kite=${KITE:-.build/release/kite}
 
 usage_error() {
-  local status=0
+  status=0
   "$kite" "$@" > "$work/out" 2> "$work/error" || status=$?
   test "$status" -eq 2
   test ! -s "$work/out"
-  grep -q 'usage: kite' "$work/error"
+  grep -q '^ *usage: ' "$work/error"
 }
 
 for emitter in emit-c emit-header emit-swift emit-ts; do
@@ -119,21 +126,7 @@ reject 'type T { x: Option<Int> } fn f() -> Int { T { x: none }.x }'
 grep -Fq 'flat record' "$work/error"
 reject 'type T { x: Option<Option<Int>> } fn f() -> Int { 0 }'
 
-cat > "$work/test.kite" <<'KITE'
-fn switch(int: Int, register: Bool, unused: Int) -> Bool {
-  int == int && (int >= 9007199254740993 || !register)
-}
-type Keywords { int: Int, register: Bool }
-fn keywords() -> Keywords { Keywords { register: true, int: 42 } }
-fn zero() -> Int { 0 }
-fn forward(x: Bool) -> Int { match choose(x) { cold -> 10 hot -> 20 } }
-fn choose(x: Bool) -> Mode { match x { true -> hot false -> cold } }
-fn check(x: Bool) -> Bool { x && match choose(x) { hot -> true _ -> false } }
-enum Mode { cold, hot }
-type Input { mode: Mode, count: Int }
-fn pick(x: Input, y: Mode) -> Mode { if x.count > 1 && x.mode == hot { y } else { hot } }
-KITE
-"$kite" emit-c "$work/test.kite" > "$work/test.c"
+"$kite" emit-c fixtures/typed/scalars.kite > "$work/test.c"
 cat >> "$work/test.c" <<'C'
 int main(void) {
   return kiter_0_keywords() != 42 || !kiter_1_keywords()
@@ -142,7 +135,7 @@ int main(void) {
     || !kite_switch(9007199254740993LL, 1, 0) || !kite_switch(0, 0, 0);
 }
 C
-clang -std=c11 -Wall -Wextra -Werror -Wno-tautological-compare "$work/test.c" -o "$work/test"
+${CC:-clang} -std=c11 -Wall -Wextra -Werror -Wno-tautological-compare "$work/test.c" -o "$work/test"
 "$work/test"
 
 reject "type List { a: Int } fn f() -> Int { 1 }"
