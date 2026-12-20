@@ -66,9 +66,9 @@ fixed_point() {
   echo "seed-check: the seed is a fixed point: $2 bytes, cksum $1, from the kite it builds and from the one that kite builds"
 }
 
-# Every .kite file in the checkout. The six with errors continue another file. Change the numbers when you
+# Every .kite file in the checkout. The seven with errors continue another file. Change the numbers when you
 # add or remove a file.
-files=32 clean=26 errors=478
+files=37 clean=30 errors=525
 check_files() {
   (cd "$root" && find . \( -name .git -o -name .build -o -name build \) -prune -o -name '*.kite' -type f -print) > files.txt
   seen=0 good=0 bad=0
@@ -119,15 +119,43 @@ checker.kite:2:27: error: unknown name 'nope'; did you mean 'none'?
 2 error(s)" "" "$kite" check checker.kite
   says 1 "" "checker.kite:1:23: error: unknown name 'b'; did you mean 'a'?" "$kite" emit-program checker.kite
   says 1 "" "gone.kite:1:1: error: can't read gone.kite" "$kite" emit-program gone.kite
+  echo 'fn f(x: Int) -> Int { 1 * x }' > typed.kite
   for command in emit-c emit-header emit-swift emit-ts; do
-    says 2 "" "kite: $command needs the kite that is built with Swift for now, see README.md" "$kite" "$command" checker.kite
+    says 1 "" "typed.kite:1:25: error: unsupported operator *" "$kite" "$command" typed.kite
+    says 1 "" "gone.kite:1:1: error: can't read gone.kite" "$kite" "$command" gone.kite
   done
   says 2 "" "usage: $kite dump-tokens|dump-ast|emit-program <file.kite>
+       $kite emit-c|emit-header|emit-swift|emit-ts <file.kite>
        $kite check <file.kite> [--json]
        $kite test <file.kite> [--json] [--quiet] [--record] [--max-failures N]
        $(printf '%*s' "${#kite}" "")                  [--max-steps N] [--max-update-steps N] [--max-memory MB] [--max-items N]
        $kite watch <file.kite>" "$kite"
   echo "seed-check: $said commands with an error print the message and exit with the status they should"
+}
+
+# The typed compiler: what it rejects, calls from C into what it compiles, and the cksum of all that it prints
+# for five files. typedcheck.py compares the same output with the Swift build's, and typed-check.sh calls the C,
+# the Swift and the TypeScript. Those need Swift or Node.
+printed="3390840754 48090"
+typed() {
+  KITE="$kite" "$root/compiler-check.sh" || fail "compiler-check.sh fails"
+  mkdir typed
+  for name in arithmetic folds records rules scalars; do
+    file=$root/fixtures/typed/$name.kite
+    [ "$name" != rules ] || file=$root/examples/rules.kite
+    for command in emit-c emit-header emit-swift emit-ts; do
+      "$kite" "$command" "$file" > "typed/$name.$command" || fail "kite $command $file fails"
+      [ -s "typed/$name.$command" ] || fail "kite $command $file prints nothing"
+    done
+    cp "typed/$name.emit-c" "typed/$name.c"
+    # shellcheck disable=SC2086
+    $CC -std=gnu11 $CFLAGS -Wno-tautological-compare -include "typed/$name.emit-header" -c "typed/$name.c" -o typed/object.o ||
+      fail "what kite emit-c prints for $file doesn't build with its header"
+  done
+  sum=$(cat typed/*.emit-* | cksum)
+  [ "$sum" = "$printed" ] ||
+    fail "the cksum of what the typed compiler prints is $sum, not $printed. If bootstrap-check.sh typed passes and you changed one of the files, change it here"
+  echo "seed-check: emit-c, emit-header, emit-swift and emit-ts print what they should for 5 files, with the cksum $sum. The C builds and returns, traps and is rejected as it should"
 }
 
 # Programs, each with how many of its tests pass and fail. The same files as in program-check.sh, then the
@@ -156,10 +184,10 @@ update-plain 0 1
 update-pair 0 1
 cart 9 0
 search 6 0
-compiler 55 0"
+compiler 62 0"
 # The cksum of all the reports without their times. program-check.sh compares the same reports with the
 # interpreter's. This one says that they don't depend on the C compiler, the C library or the host.
-reports="733588005 145504"
+reports="2369560478 145504"
 number() { sed -n "s/^  \"$2\" : \([0-9]*\),\$/\1/p" "$1.${3:-json}"; }
 program() {
   "$kite" emit-program "$1.kite" > "$1.c" || fail "kite can't compile $1.kite"
@@ -296,6 +324,7 @@ $CC -std=gnu11 $CFLAGS -pthread -I "$root/runtime" -c "$root/runtime/kite.c" -o 
 start fixed_point
 start check_files
 start check_messages
+start typed
 start record
 passed=0 failed=0 names=
 while read -r name p f; do

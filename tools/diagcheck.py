@@ -163,7 +163,7 @@ def files(driver, wanted, joined):
     expect_count(names, wanted)
     paths = [(name, os.path.join(ROOT, name)) for name in names] + [("the joined compiler", joined)]
     # These continue another file, so alone they have errors.
-    parts = ["compiler/checker.kite", "compiler/emitter.kite", "compiler/interpreter.kite", "compiler/parser.kite"] + [
+    parts = ["compiler/checker.kite", "compiler/emitter.kite", "compiler/interpreter.kite", "compiler/parser.kite", "compiler/typed.kite"] + [
         f"trials/2026-12-08-fresh-agent/cores/hidden/{name}_hidden.kite" for name in ("cart", "search")]
     total = 0
     for (name, _), diagnostics in zip(paths, Comparison(driver).paths(paths)):

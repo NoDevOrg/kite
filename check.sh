@@ -37,11 +37,10 @@ check rules 3
 check todos 3
 
 ./expect-check.sh
-./compiler-check.sh
-./binding-check.sh
-./arithmetic-check.sh
-./fold-check.sh
-./rules-check.sh
+# The typed compiler from both builds of kite.
+./typed-check.sh
+./build.sh "$scratch/kite"
+KITE="$scratch/kite" ./typed-check.sh
 ./cross-check.sh
 if [ "$part" = programs ]; then
   ./program-check.sh
