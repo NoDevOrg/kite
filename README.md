@@ -35,9 +35,9 @@ Kite is an early spike. Expect the language to change without notice.
 
 - **The interpreter runs the whole language.** `kite check` and `kite test` cover everything in [REFERENCE.md](REFERENCE.md), including app cores with effects and rollback.
 - **Whole programs compile to C.** `kite emit-program` turns a file and its tests into C that prints the same report as `kite test`, app cores included. Compiled programs have no step or memory budget.
-- **The compiler to C is also written in Kite, and compiles itself.** [compiler/](compiler/) gives the same tokens, syntax tree, diagnostics and C as the Swift code. The C it prints for itself is committed, so a C compiler is enough to build a `kite` with `check`, `test`, `watch` and `emit-program`.
-- **`kite test` is also written in Kite.** It gives the same reports as the Swift one, with app cores, under the same budgets, and `--record` writes the same bytes. Only the typed compiler still needs the Swift build.
-- **The typed compiler covers a small part of it.** `kite emit-c` turns pure functions over Int, Bool, enums, flat records and one borrowed list into C, with typed Swift and TypeScript callers. The same C builds as a native object and as WebAssembly. It has no strings, multiplication, division or effects yet.
+- **The compiler to C is also written in Kite, and compiles itself.** [compiler/](compiler/) gives the same tokens, syntax tree, diagnostics and C as the Swift code. The C it prints for itself is committed, so a C compiler is enough to build a `kite` with every command.
+- **`kite test` is also written in Kite.** It gives the same reports as the Swift one, with app cores, under the same budgets, and `--record` writes the same bytes.
+- **The typed compiler covers a small part of it.** `kite emit-c` turns pure functions over Int, Bool, enums, flat records and one borrowed list into C, with typed Swift and TypeScript callers. The same C builds as a native object and as WebAssembly. It has no strings, multiplication, division or effects yet. It is written in Swift and in Kite too, and both print the same bytes.
 - **No app can host a core yet.** Effects and rollback exist only in the test host, and budgets only in the interpreter.
 - **Type annotations are parsed and not checked.** A misspelled field fails when the test runs it.
 - **There is no release yet.** [dist.sh](dist.sh) builds archives for macOS and Linux on both processors and for WebAssembly, and a tag that starts with `v` makes a draft release of them. `install.sh` still builds from this repository, and nothing builds for Windows.
@@ -51,7 +51,7 @@ There are two builds of `kite`.
 | Needs | GCC or Clang | Swift 6.2 or later |
 | `check`, `emit-program`, `dump-tokens`, `dump-ast` | yes | yes |
 | `test` with all its flags, `watch` | yes | yes |
-| `emit-c`, `emit-header`, `emit-swift`, `emit-ts` | no | yes |
+| `emit-c`, `emit-header`, `emit-swift`, `emit-ts` | yes | yes |
 
 ### From the seed, with a C compiler
 
@@ -91,7 +91,7 @@ node kite.mjs test examples/todos.kite
 
 ### With Swift
 
-This build has every command. It needs macOS 13 or later or Linux.
+This build has the same commands. It needs macOS 13 or later or Linux.
 
 ```sh
 swift build -c release
@@ -205,10 +205,10 @@ It prints `hello!`. The status is `K_RETURNED` for a String or an `ok`, and `K_R
 
 ## The compiler in Kite
 
-The compiler behind `kite emit-program` and the interpreter behind `kite test` are also written in Kite, so that Kite builds with only a C compiler. There are five parts: the lexer, the parser, the checker, the emitter and the interpreter. Each part has to print the same bytes as its Swift counterpart. They are pure functions from the source to tokens, to a syntax tree, to diagnostics, to C and to a test report, and [compiler/main.c](compiler/main.c) reads the file and prints the result. Kite has no imports, so the parts are joined into one file.
+The compiler behind `kite emit-program`, the interpreter behind `kite test` and the typed compiler behind `kite emit-c` are also written in Kite, so that Kite builds with only a C compiler. There are six parts: the lexer, the parser, the checker, the emitter, the interpreter and the typed compiler. Each part has to print the same bytes as its Swift counterpart. They are pure functions from the source to tokens, to a syntax tree, to diagnostics, to C, to a test report and to bindings, and [compiler/main.c](compiler/main.c) reads the file and prints the result. Kite has no imports, so the parts are joined into one file.
 
 ```sh
-cat compiler/lexer.kite compiler/parser.kite compiler/checker.kite compiler/emitter.kite compiler/interpreter.kite > /tmp/compiler.kite
+cat compiler/lexer.kite compiler/parser.kite compiler/checker.kite compiler/emitter.kite compiler/interpreter.kite compiler/typed.kite > /tmp/compiler.kite
 .build/release/kite emit-program /tmp/compiler.kite > /tmp/compiler.c
 clang -std=c11 -O2 -pthread -DKITE_NO_MAIN -I runtime /tmp/compiler.c compiler/main.c runtime/kite.c -o /tmp/compiler
 /tmp/compiler dump-tokens examples/todos.kite
@@ -217,6 +217,7 @@ clang -std=c11 -O2 -pthread -DKITE_NO_MAIN -I runtime /tmp/compiler.c compiler/m
 /tmp/compiler check examples/todos.kite --json
 /tmp/compiler test examples/algorithms.kite
 /tmp/compiler emit-program examples/todos.kite > /tmp/todos.c
+/tmp/compiler emit-ts examples/rules.kite > /tmp/rules.ts
 ```
 
 The compiler can also compile itself. This builds a second one from the C that the first one prints, and the second prints the same C again:
@@ -229,7 +230,7 @@ clang -std=c11 -O2 -pthread -DKITE_NO_MAIN -I runtime /tmp/second.c compiler/mai
 
 The C holds the path that the command was given, so use the same path each time. `seed/compiler.c` is this C for the path `compiler.kite`. After a change to `compiler/`, `./seed/update.sh` writes it again, starting from the old seed.
 
-`kite dump-tokens`, `kite dump-ast`, `kite check`, `kite test` and `kite emit-program` print the same from the Swift code, except for the time that `check` and `test` took and what [REFERENCE.md](REFERENCE.md) says about Strings. [bootstrap-check.sh](bootstrap-check.sh) compares the two on every `.kite` file in the repository, on files with errors, on random programs and edits, and on thousands of sets of patterns for `match`. It also checks that the compiler compiles itself to the same C. The driver exits with 0, with 1 for an error in the source, with 2 for wrong usage and with 3 when the Kite code traps. It traps when its source or its output is over 20,000,000 bytes, and on code nested deeper than 100,000 calls can follow, which is between 11,000 and 100,000 levels. The Swift code has neither limit. The designs of the [lexer](docs/specs/2026-12-19-kite-lexer-design.md), the [parser](docs/specs/2026-12-19-kite-parser-design.md), the [checker](docs/specs/2026-12-19-kite-checker-design.md), the [emitter](docs/specs/2026-12-19-kite-emitter-design.md) and the [interpreter](docs/specs/2026-12-19-kite-interpreter-design.md) have the formats, the syntax tree, every diagnostic and runtime error, the order of the C, the rules of the budgets and the conventions of the code.
+Every command prints the same from the Swift code, except for the time that `check` and `test` took and what [REFERENCE.md](REFERENCE.md) says about Strings. [bootstrap-check.sh](bootstrap-check.sh) compares the two on every `.kite` file in the repository, on files with errors, on random programs and edits, and on thousands of sets of patterns for `match`. It also checks that the compiler compiles itself to the same C. The driver exits with 0, with 1 for an error in the source, with 2 for wrong usage and with 3 when the Kite code traps. It traps when its source or its output is over 20,000,000 bytes, and on code nested deeper than 100,000 calls can follow, which is between 11,000 and 100,000 levels. The Swift code has neither limit. The designs of the [lexer](docs/specs/2026-12-19-kite-lexer-design.md), the [parser](docs/specs/2026-12-19-kite-parser-design.md), the [checker](docs/specs/2026-12-19-kite-checker-design.md), the [emitter](docs/specs/2026-12-19-kite-emitter-design.md), the [interpreter](docs/specs/2026-12-19-kite-interpreter-design.md) and the [typed compiler](docs/specs/2026-12-20-kite-typed-design.md) have the formats, the syntax tree, every diagnostic and runtime error, the order of the C, the rules of the budgets and the conventions of the code.
 
 To compare them on 10,000 other random inputs, build both and run
 
@@ -240,13 +241,15 @@ python3 tools/diagcheck.py /tmp/compiler random 10000 4
 python3 tools/diagcheck.py /tmp/compiler matches 10000 5
 python3 tools/emitcheck.py /tmp/compiler trees 10000 6
 python3 tools/emitcheck.py /tmp/compiler edits 10000 7
+python3 tools/typedcheck.py /tmp/compiler programs 10000 8
+python3 tools/typedcheck.py /tmp/compiler mutations 10000 9
 ```
 
 ## Compile a rule and generate bindings
 
 `emit-c`, `emit-header`, `emit-swift` and `emit-ts` are a separate, typed compiler for small pure functions that an app calls directly.
 
-[examples/rules.kite](examples/rules.kite) decides a shop's checkout button. `summary` folds the cart lines into a count, a backorder count and a blocked flag. `checkout_button` takes the buyer, with a card that may be absent, and returns a label and a disabled flag. A Swift caller passes `KiteBuyer(signedIn: true, card: nil)`, and a TypeScript caller passes `{ signedIn: true, card: null }`. [rules-check.sh](rules-check.sh) compiles the file and calls it both ways.
+[examples/rules.kite](examples/rules.kite) decides a shop's checkout button. `summary` folds the cart lines into a count, a backorder count and a blocked flag. `checkout_button` takes the buyer, with a card that may be absent, and returns a label and a disabled flag. A Swift caller passes `KiteBuyer(signedIn: true, card: nil)`, and a TypeScript caller passes `{ signedIn: true, card: null }`. [rules-check.sh](rules-check.sh) compiles the file and calls it both ways. Both builds of `kite` have these commands. The ones below use the Swift build, and `build/kite` from the seed prints the same.
 
 After building the CLI, run
 

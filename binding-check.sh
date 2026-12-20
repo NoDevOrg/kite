@@ -1,61 +1,25 @@
 #!/usr/bin/env bash
+# Calls compiled records and optionals from Swift (native), TypeScript and Node (Wasm).
+#
+# usage: [KITE=<kite>] [CC=<compiler>] ./binding-check.sh [--no-swift]
+#
+# KITE is the kite to check, .build/release/kite unless it's set. --no-swift leaves out the caller in Swift.
 set -euo pipefail
 cd "$(dirname "$0")"
+case "$#:${1:-}" in
+  0:) swift=1 ;;
+  1:--no-swift) swift= ;;
+  *) echo "usage: ./binding-check.sh [--no-swift]" >&2; exit 2 ;;
+esac
 # Put the tools pinned in mise.toml on PATH. The script changes directory later.
 eval "$(mise env -s bash)"
-kite="$PWD/.build/release/kite"
+kite=$(realpath "${KITE:-.build/release/kite}")
+source="$PWD/fixtures/typed/records.kite"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cd "$work"
 
-cat > api.kite <<'KITE'
-enum Choice { default, other }
-type Request { item: Item, fallback: Int }
-type Item { choice: Option<Choice>, amount: Option<Int>, active: Option<Bool> }
-fn selectItem(x: Request) -> Int {
-  match x.item.choice {
-    some(c) -> if c == default && enabled(x.item.active) {
-      match x.item.amount { some(n) -> n none -> x.fallback }
-    } else { 0 }
-    none -> x.fallback
-  }
-}
-type Data { class: Choice, enabled: Bool, amount: Int }
-type Underscore { _: Int }
-fn underscore() -> Underscore { Underscore { _: 42 } }
-fn switch(input: Data) -> Choice {
-  if input.enabled && input.amount >= 9007199254740993 { input.class } else { other }
-}
-fn unpack(x: Data) -> Data { echoData(copy(x)) }
-fn copy(x: Data) -> Data {
-  match x.class {
-    default -> Data { amount: x.amount, class: other, enabled: !x.enabled }
-    other -> if x.enabled { x } else { echoData(x) }
-  }
-}
-fn echoData(x: Data) -> Data { x }
-fn read(x: Data) -> Int { unpack(x).amount }
-fn flag(x: Bool) -> Bool { x }
-fn maybe(x: Int, keep: Bool) -> Option<Int> { if keep { some(x) } else { none } }
-fn resolve(x: Option<Int>) -> Result<Int, Choice> {
-  match x { some(n) -> ok(n) none -> err(other) }
-}
-fn enabled(x: Option<Bool>) -> Bool { match x { some(b) -> b none -> false } }
-fn value(x: Result<Int,Choice>) -> Int {
-  match x { ok(n) -> n err(reason) -> if reason == other { 7 } else { 8 } }
-}
-fn probe(n: Int, keep: Bool) -> Int { value(resolve(maybe(n, enabled(some(keep))))) }
-enum Box { empty, full(Int) }
-fn box(n: Int) -> Box { full(n) }
-fn number(x: Int) -> Int { nested(box(x), 0) }
-fn nested(b: Box, x: Int) -> Int {
-  match b {
-    empty -> 0
-    full(x) -> match box(x) { full(y) -> if y == x { x } else { 0 } empty -> 0 }
-  }
-}
-KITE
-cp api.kite interpreter.kite
+cp "$source" interpreter.kite
 cat >> interpreter.kite <<'KITE'
 test "present field" { expect selectItem(Request { item: Item { choice: some(default), amount: some(42), active: some(true) }, fallback: 4 }) == 42 }
 test "absent field" { expect selectItem(Request { item: Item { choice: none, amount: none, active: none }, fallback: 4 }) == 4 }
@@ -65,12 +29,12 @@ test "error result" { expect probe(42, false) == 7 }
 KITE
 "$kite" test interpreter.kite --json |
   jq -e '.passed == 5 and .failed == 0 and .snapshots_written == 0' >/dev/null
-"$kite" emit-swift api.kite > api.swift
-"$kite" emit-ts api.kite > api.ts
-"$kite" emit-header api.kite > api.h
-"$kite" emit-c api.kite > api.c
+"$kite" emit-swift "$source" > api.swift
+"$kite" emit-ts "$source" > api.ts
+"$kite" emit-header "$source" > api.h
+"$kite" emit-c "$source" > api.c
 if grep -E 'KiteBox|(kite|call)_(nested|box|maybe|resolve|enabled|value)' api.h api.swift api.ts; then exit 1; fi
-clang -c api.c -o api.o
+${CC:-clang} -c api.c -o api.o
 cat > main.swift <<'SWIFT'
 precondition(call_selectItem(KiteRequest(item: KiteItem(choice: .default, amount: 9007199254740993, active: true), fallback: 4)) == 9007199254740993)
 precondition(call_selectItem(KiteRequest(item: KiteItem(choice: nil, amount: nil, active: nil), fallback: 4)) == 4)
@@ -84,8 +48,10 @@ precondition(call_flag(true) && !call_flag(false))
 precondition(call_probe(.max, true) == Int64.max && call_probe(.min, false) == 7)
 precondition(call_number(.min) == Int64.min)
 SWIFT
-swiftc -warnings-as-errors -import-objc-header api.h api.swift main.swift api.o -o native
-./native
+if [ -n "$swift" ]; then
+  swiftc -warnings-as-errors -import-objc-header api.h api.swift main.swift api.o -o native
+  ./native
+fi
 
 cat > caller.ts <<'TS'
 import { call_switch } from "./api.js";

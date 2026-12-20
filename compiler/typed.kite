@@ -1,0 +1,1373 @@
+// Kite's typed compiler, written in Kite. Sources/kite/Compiler.swift, Layout.swift and Bindings.swift are the
+// reference. ./bootstrap-check.sh requires `dump_c`, `dump_header`, `dump_swift` and `dump_ts` to give the bytes
+// that `kite emit-c`, `emit-header`, `emit-swift` and `emit-ts` print. This file continues interpreter.kite, and
+// completes the compiler.
+//
+// It compiles pure functions over Int, Bool, enums, flat records and one borrowed list. Every function passes
+// the same checks whatever is printed, and the first error wins, so the order of the checks is the order of the
+// Swift code. The checker has run before, and some comments here rely on what it has made sure of.
+//
+// An expression can be deeper than calls can nest, so nothing here calls itself on one. `typed_function` keeps
+// what it still has to do in a list, the next one last, and holds all the state.
+
+// The types of compiled code. Only the first three cross into C by themselves, as one argument or one result.
+enum TypedType {
+  ty_int
+  ty_bool
+  // An enum without values.
+  ty_tag(String)
+  ty_record(String)
+  // An enum with a value in some case, or an `Option` or a `Result`, as written.
+  ty_sum(String)
+  // By the name of its items' type.
+  ty_list(String)
+}
+
+type TypedField { name: String, kind: TypedType }
+type TypedVariant { name: String, payload: Option<TypedType> }
+
+// What the declarations of a program say. `constructors` has the enum of each case in `sums`, and `tags` the type
+// and the number of every other case. `plain` has the enums without values.
+type TypedLayout {
+  program: Program
+  plain: Set<String>
+  constructors: Dict<String, String>
+  sums: Dict<String, List<TypedVariant>>
+  records: Dict<String, List<TypedField>>
+  tags: Dict<String, (TypedType, Int)>
+}
+
+// What an argument in C is: a value, whether an optional is there, or the value of an optional.
+enum TypedPart { ty_value, ty_presence, ty_payload }
+
+// One argument of a C function: the parameter it comes from and the fields that lead to it.
+type TypedSlot { argument: Int, path: List<String>, part: TypedPart, kind: TypedType }
+
+// One C function, which gives the whole result or one field of it.
+type TypedOutput { symbol: String, field: Option<String>, kind: TypedType }
+
+// A function as its callers see it. Without `outputs` it is private to the module. `arguments` is the C that packs
+// the slots into the parameters. `list` is the index of the parameter that is a list, or the number of parameters,
+// and `row` has the fields of its items if they are records.
+type TypedSignature {
+  decl: FnDecl
+  parameters: List<TypedType>
+  result: TypedType
+  slots: List<TypedSlot>
+  outputs: List<TypedOutput>
+  arguments: List<String>
+  list: Int
+  row: Option<List<TypedField>>
+}
+
+// C in pieces. A `match` writes the type of its subject before the subject, and that type is known last, so the
+// text can't be written from left to right.
+enum TypedCode { ty_text(String), ty_code(List<TypedCode>) }
+
+// The C for an expression.
+type TypedTerm { kind: TypedType, code: TypedCode }
+
+// A name that a match arm or a fold binds.
+type TypedVariable { name: String, kind: TypedType, code: String }
+
+// What the body of a function can refer to.
+type TypedScope { layout: TypedLayout, signatures: Dict<String, TypedSignature>, own: TypedSignature }
+
+// What is still to do. The terms that the steps leave are in a list, the newest last.
+enum TypedOp {
+  // An expression, the type that its place asks for, and the place of the expression around it.
+  ty_expr(Expr, Option<TypedType>, Loc)
+  // The last term needs this type. If not, the error is the message, and ends with the type it has if that is true.
+  ty_need(TypedType, String, Bool, Loc)
+  // Replaces the last terms with one. Their code goes between the texts, so there is one less of them.
+  ty_build(TypedType, List<String>)
+  ty_fail(String, Loc)
+  ty_called(String)
+  ty_field(String, Loc)
+  // An operator after both its sides, and an `if` after all its parts.
+  ty_operator(String, Loc)
+  ty_branches(Loc)
+  ty_bind(TypedVariable)
+  // The arms of a match on the last term.
+  ty_match(List<Arm>, Option<TypedType>, Loc)
+  // The end of the body of an arm: its index, and how many variables there were before it.
+  ty_arm(Int, Int, Loc)
+  // The end of a match: its subject, the local that holds it, and the numbers of the cases.
+  ty_matched(TypedTerm, String, List<Int>)
+  // A fold over the last term, with these arguments. Then, after the seed, the body of its lambda. Then its end: the
+  // number of the fold, the list, the type of its items and how many variables there were.
+  ty_fold(List<Arg>, Loc)
+  ty_seeded(TypedTerm, List<String>, Expr, Loc)
+  ty_folded(Int, TypedTerm, TypedType, Int)
+}
+
+// What each command prints, or its error.
+fn dump_c(path: String, source: String) -> Result<String, String> { typed_dump(path, source, "c") }
+fn dump_header(path: String, source: String) -> Result<String, String> { typed_dump(path, source, "header") }
+fn dump_swift(path: String, source: String) -> Result<String, String> { typed_dump(path, source, "swift") }
+fn dump_ts(path: String, source: String) -> Result<String, String> { typed_dump(path, source, "ts") }
+
+fn typed_dump(path: String, source: String, form: String) -> Result<String, String> {
+  match typed_source(source, form) {
+    ok(text) -> ok(text)
+    err(e) -> err(source_error_line(path, e))
+  }
+}
+
+fn typed_source(source: String, form: String) -> Result<String, SourceError> {
+  let own = parse(source)?
+  let program = check_merge(own)?
+  let size = source.bytes().count
+  match check(program, size).first() {
+    some(e) -> { return err(e) }
+    none -> {}
+  }
+  let layout = typed_layout(own)?
+  if own.fns.count == 0 { return err(check_report(Loc { line: 1, col: 1 }, "expected a function")) }
+  var signatures = []
+  for decl in own.fns { signatures = signatures.append(typed_signature(decl, layout)?) }
+  var by_name = dict()
+  for s in signatures { by_name = by_name.set(s.decl.name, s) }
+  var calls = dict()
+  var bodies = []
+  for s in signatures {
+    let (body, callees) = typed_function(TypedScope { layout: layout, signatures: by_name, own: s }, size)?
+    calls = calls.set(s.decl.name, callees.items().sort())
+    bodies = bodies.append(body)
+  }
+  match typed_recursion(signatures, calls, size) {
+    some(e) -> { return err(e) }
+    none -> {}
+  }
+  // The text can be far longer than the source, so it waits until nothing is wrong.
+  var parts = [if form == "c" { typed_declarations(layout, signatures) } else { typed_types(layout, form) }]
+  for (i, s) in signatures.enumerated() {
+    parts = parts.append(match form {
+      "c" -> typed_definition(s, bodies[i])
+      "header" -> typed_exports(s, true)
+      "swift" -> typed_swift(s)
+      _ -> typed_ts(s)
+    })
+  }
+  ok(parts.filter(part -> part != "").join("\n") + "\n")
+}
+
+// The first call that comes back to a function that is still running. The walk starts at each function in order,
+// and takes the functions that one calls by name. Each call in the source takes one round, and each function one.
+fn typed_recursion(signatures: List<TypedSignature>, calls: Dict<String, List<String>>, size: Int) -> Option<SourceError> {
+  var locs = dict()
+  for s in signatures { locs = locs.set(s.decl.name, s.decl.loc) }
+  // Whether the walk has left a function that it has entered.
+  var finished = dict()
+  for s in signatures {
+    var path = []
+    if !finished.has(s.decl.name) {
+      path = [(s.decl.name, 0)]
+      finished = finished.set(s.decl.name, false)
+    }
+    while path.count > 0, max size {
+      let (name, i) = path[path.count - 1]
+      let callees = calls.get(name).or([])
+      if i == callees.count {
+        finished = finished.set(name, true)
+        path = path.drop_last()
+      } else {
+        let next = callees[i]
+        path[path.count - 1] = (name, i + 1)
+        match finished.get(next) {
+          none -> {
+            path = path.append((next, 0))
+            finished = finished.set(next, false)
+          }
+          some(false) -> { return some(check_report(locs.get(next).or(s.decl.loc), "recursive call to " + next)) }
+          some(true) -> {}
+        }
+      }
+    }
+  }
+  none
+}
+
+// Types
+
+fn typed_name(kind: TypedType) -> String {
+  match kind {
+    ty_int -> "Int"
+    ty_bool -> "Bool"
+    ty_tag(name) -> name
+    ty_record(name) -> name
+    ty_sum(name) -> name
+    ty_list(element) -> "List<" + element + ">"
+  }
+}
+
+fn typed_c_type(kind: TypedType) -> String {
+  match kind {
+    ty_int -> "long long"
+    ty_bool -> "int"
+    ty_tag(_) -> "int"
+    ty_record(name) -> "struct kt_" + name
+    ty_sum(_) -> "struct kite_sum"
+    ty_list(_) -> "struct kite_list"
+  }
+}
+
+fn typed_is_sum(kind: TypedType) -> Bool { match kind { ty_sum(_) -> true, _ -> false } }
+
+fn typed_is_list(kind: TypedType) -> Bool { match kind { ty_list(_) -> true, _ -> false } }
+
+fn typed_is_scalar(kind: TypedType) -> Bool {
+  match kind {
+    ty_int -> true
+    ty_bool -> true
+    ty_tag(_) -> true
+    _ -> false
+  }
+}
+
+// An annotation as Swift spells it: `Result<Int, E>`. Annotations can nest deeper than calls.
+fn typed_spelling(annotation: TypeAnnotation) -> String {
+  if annotation.arguments.count == 0 { return annotation.base }
+  var out = []
+  // Text, and the annotations that come after it.
+  var waiting = [("", [annotation])]
+  // Each round writes a text or takes one annotation. The item limit stops `out` long before this cap.
+  while waiting.count > 0, max 1000000000000 {
+    let (text, below) = waiting[waiting.count - 1]
+    waiting = waiting.drop_last()
+    if text != "" { out = out.append(text) }
+    for a in below {
+      out = out.append(a.base)
+      if a.arguments.count > 0 {
+        out = out.append("<")
+        waiting = waiting.append((">", []))
+        for (i, argument) in a.arguments.reverse().enumerated() {
+          waiting = waiting.append(("", [argument]))
+          if i < a.arguments.count - 1 { waiting = waiting.append((", ", [])) }
+        }
+      }
+    }
+  }
+  out.join("")
+}
+
+// Layout
+
+fn typed_fail(loc: Loc, message: String) -> Result<String, SourceError> { err(check_report(loc, message)) }
+
+fn typed_layout(own: Program) -> Result<TypedLayout, SourceError> {
+  var names = set()
+  for name in ["Int", "Bool", "List", "Result", "Option", "HttpError"] { names = names.add(name) }
+  var plain = set()
+  for e in own.enums {
+    if e.cases.all(case -> case.payloads.count == 0) { plain = plain.add(e.name) }
+  }
+  var constructors = dict()
+  var sums = dict()
+  var tags = dict()
+  for e in own.enums {
+    typed_declare(names, e.name, e.generic, e.cases.count == 0, e.loc)?
+    names = names.add(e.name)
+    let has_payload = !plain.has(e.name)
+    var variants = []
+    for (i, case) in e.cases.enumerated() {
+      if case.payloads.count > 1 { typed_fail(case.loc, "cannot compile case '" + case.name + "' with multiple payloads")? }
+      if ["http", "start", "range", "dict", "set", "min", "max", "abs"].contains(case.name) {
+        typed_fail(case.loc, "case '" + case.name + "' conflicts with a builtin")?
+      }
+      if has_payload {
+        constructors = constructors.set(case.name, e.name)
+        let payload = match case.payloads.first() {
+          some(annotation) -> some(typed_scalar(plain, annotation)?)
+          none -> none
+        }
+        variants = variants.append(TypedVariant { name: case.name, payload: payload })
+      } else {
+        tags = tags.set(case.name, (ty_tag(e.name), i))
+      }
+    }
+    if has_payload { sums = sums.set(e.name, variants) }
+  }
+  // The signatures come before the fields, also for what is wrong in them.
+  var annotations = []
+  for f in own.fns {
+    for a in f.parameter_types { annotations = annotations.append(a) }
+    annotations = annotations.append(f.result_type)
+  }
+  for t in own.types {
+    for a in t.field_types { annotations = annotations.append(a) }
+  }
+  for a in annotations {
+    let cases = match (a.base, a.arguments.count) {
+      ("Option", 1) -> ["some"]
+      ("Result", 2) -> ["ok", "err"]
+      _ -> []
+    }
+    if cases.count > 0 {
+      var variants = []
+      for (i, name) in cases.enumerated() {
+        variants = variants.append(TypedVariant { name: name, payload: some(typed_scalar(plain, a.arguments[i])?) })
+      }
+      if a.base == "Option" { variants = variants.append(TypedVariant { name: "none", payload: none }) }
+      sums = sums.set(typed_spelling(a), variants)
+    }
+  }
+  var record_names = set()
+  for t in own.types { record_names = record_names.add(t.name) }
+  var records = dict()
+  // The records that hold others.
+  var parents = set()
+  for t in own.types {
+    typed_declare(names, t.name, t.generic, t.fields.count == 0, t.loc)?
+    names = names.add(t.name)
+    var seen = set()
+    var fields = []
+    for (i, field) in t.fields.enumerated() {
+      let a = t.field_types[i]
+      if seen.has(field) { typed_fail(a.loc, "duplicate field '" + t.name + "." + field + "'")? }
+      seen = seen.add(field)
+      let spelling = typed_spelling(a)
+      let kind = if record_names.has(spelling) {
+        parents = parents.add(t.name)
+        ty_record(spelling)
+      } else if a.base == "Option" && sums.has(spelling) { ty_sum(spelling) } else { typed_scalar(plain, a)? }
+      fields = fields.append(TypedField { name: field, kind: kind })
+    }
+    records = records.set(t.name, fields)
+  }
+  // A record in a record can hold optional scalars, and no more records.
+  for t in own.types {
+    for field in records.get(t.name).or([]) {
+      match field.kind {
+        ty_record(child) -> { if parents.has(child) { typed_fail(t.loc, "record nesting limited to one level")? } }
+        _ -> {}
+      }
+    }
+  }
+  ok(TypedLayout { program: own, plain: plain, constructors: constructors, sums: sums, records: records, tags: tags })
+}
+
+fn typed_declare(names: Set<String>, name: String, generic: Bool, empty: Bool, loc: Loc) -> Result<String, SourceError> {
+  if names.has(name) { return typed_fail(loc, "type '" + name + "' is reserved or already declared") }
+  if generic { return typed_fail(loc, "cannot compile generic type '" + name + "'") }
+  if empty { return typed_fail(loc, "cannot compile empty type '" + name + "'") }
+  ok(name)
+}
+
+fn typed_scalar(plain: Set<String>, annotation: TypeAnnotation) -> Result<TypedType, SourceError> {
+  match typed_spelling(annotation) {
+    "Int" -> ok(ty_int)
+    "Bool" -> ok(ty_bool)
+    name -> {
+      if plain.has(name) { return ok(ty_tag(name)) }
+      err(check_report(annotation.loc, "expected Int, Bool or enum, found " + name))
+    }
+  }
+}
+
+fn typed_annotated(layout: TypedLayout, annotation: TypeAnnotation) -> Result<TypedType, SourceError> {
+  let spelling = typed_spelling(annotation)
+  if layout.sums.has(spelling) { return ok(ty_sum(spelling)) }
+  if layout.records.has(spelling) { return ok(ty_record(spelling)) }
+  typed_scalar(layout.plain, annotation)
+}
+
+// The fields of a record that holds only scalars.
+fn typed_flat(layout: TypedLayout, name: String) -> Option<List<TypedField>> {
+  let fields = layout.records.get(name)?
+  if fields.all(field -> typed_is_scalar(field.kind)) { some(fields) } else { none }
+}
+
+// Signatures
+
+fn typed_signature(decl: FnDecl, layout: TypedLayout) -> Result<TypedSignature, SourceError> {
+  var seen = set()
+  for name in decl.params { seen = seen.add(name) }
+  if seen.count != decl.params.count { typed_fail(decl.loc, "duplicate parameter")? }
+  if decl.result_type.base == "List" { typed_fail(decl.result_type.loc, "cannot return a list")? }
+  let result = typed_annotated(layout, decl.result_type)?
+  let outputs = match result {
+    ty_record(name) -> match typed_flat(layout, name) {
+      some(fields) -> fields.enumerated().map((item) -> TypedOutput {
+        symbol: "kiter_" + item.0.to_string() + "_" + decl.name, field: some(item.1.name), kind: item.1.kind
+      })
+      none -> { return err(check_report(decl.result_type.loc, "result must be a flat record")) }
+    }
+    _ -> [TypedOutput { symbol: "kite_" + decl.name, field: none, kind: result }]
+  }
+  var parameters = []
+  for a in decl.parameter_types {
+    if a.base == "List" {
+      let element = a.arguments.map(typed_spelling).join(", ")
+      if a.arguments.count != 1 || (element != "Int" && typed_flat(layout, element) == none) {
+        typed_fail(a.loc, "list elements must be Int or flat records")?
+      }
+      parameters = parameters.append(ty_list(element))
+    } else {
+      parameters = parameters.append(typed_annotated(layout, a)?)
+    }
+  }
+  var list = parameters.count
+  for (i, kind) in parameters.reverse().enumerated() { if typed_is_list(kind) { list = parameters.count - 1 - i } }
+  if parameters.filter(typed_is_list).count > 1 { typed_fail(decl.loc, "expected only one list parameter")? }
+  if list < parameters.count {
+    if parameters.any(kind -> !typed_is_list(kind) && !typed_is_scalar(kind)) {
+      typed_fail(decl.loc, "list functions support only scalar companions")?
+    }
+    if typed_is_sum(result) { typed_fail(decl.loc, "list functions cannot return payload enums")? }
+  }
+  let row = match parameters.at(list) {
+    some(ty_list(element)) -> typed_flat(layout, element)
+    _ -> none
+  }
+  var signature = TypedSignature {
+    decl: decl, parameters: parameters, result: result, slots: [], outputs: [], arguments: [], list: list, row: row
+  }
+  // An enum with a value has no form in C, so a function with one in its signature stays in the module.
+  if typed_is_sum(result) || parameters.any(typed_is_sum) { return ok(signature) }
+  var slots = []
+  var arguments = []
+  for (i, kind) in parameters.enumerated() {
+    let (code, more) = typed_unpack(layout, TypedField { name: "", kind: kind }, i, [], slots.count)
+    arguments = arguments.append(code)
+    for slot in more { slots = slots.append(slot) }
+  }
+  ok(signature.with(slots: slots, outputs: outputs, arguments: arguments))
+}
+
+// The C that packs the arguments from number `first` on into one value, and those arguments. The value is a
+// parameter or a field of one. This calls itself for the fields of a record, which nest one level.
+fn typed_unpack(layout: TypedLayout, field: TypedField, argument: Int, path: List<String>, first: Int) -> (String, List<TypedSlot>) {
+  let slot = TypedSlot { argument: argument, path: path, part: ty_value, kind: field.kind }
+  let name = "s" + first.to_string()
+  match field.kind {
+    ty_list(_) -> ("(struct kite_list){ data, count }", [])
+    ty_sum(option) -> {
+      // Only an Option can be a field.
+      let payload = match layout.sums.get(option).or([]).first() {
+        some(variant) -> variant.payload.or(ty_int)
+        none -> ty_int
+      }
+      let code = "(struct kite_sum){ " + name + ", s" + (first + 1).to_string() + " }"
+      (code, [slot.with(part: ty_presence, kind: ty_bool), slot.with(part: ty_payload, kind: payload)])
+    }
+    ty_record(record) -> {
+      var values = []
+      var slots = []
+      for inner in layout.records.get(record).or([]) {
+        let (code, more) = typed_unpack(layout, inner, argument, path.append(inner.name), first + slots.count)
+        values = values.append(code)
+        slots = slots + more
+      }
+      ("(" + typed_c_type(field.kind) + "){ " + values.join(", ") + " }", slots)
+    }
+    _ -> (name, [slot])
+  }
+}
+
+// Bodies
+
+// The C for the body of a function, and the functions it calls. `size` is the number of bytes in the source.
+fn typed_function(scope: TypedScope, size: Int) -> Result<(TypedCode, Set<String>), SourceError> {
+  let own = scope.own
+  let loc = own.decl.loc
+  var terms = []
+  var variables = []
+  var calls = set()
+  var matches = 0
+  var folds = 0
+  var sums = 0
+  let message = "expected " + typed_name(own.result) + " result, found "
+  var waiting = [ty_need(own.result, message, true, loc), ty_expr(ex_block(own.decl.body), some(own.result), loc)]
+  // A token makes at most two expressions, as `-` does, and each of those at most four steps.
+  while waiting.count > 0, max 8 * size {
+    let op = waiting[waiting.count - 1]
+    waiting = waiting.drop_last()
+    var below = []
+    match op {
+      ty_expr(expr, expected, around) -> { below = typed_expr(scope, variables, expr, expected, around) }
+      ty_fail(text, at) -> { return err(check_report(at, text)) }
+      ty_called(name) -> { calls = calls.add(name) }
+      ty_bind(variable) -> { variables = variables.append(variable) }
+      ty_need(kind, text, found, at) -> {
+        let has = terms[terms.count - 1].kind
+        if has != kind { return err(check_report(at, if found { text + typed_name(has) } else { text })) }
+      }
+      ty_build(kind, texts) -> {
+        var pieces = [ty_text(texts[0])]
+        for i in range(1, texts.count) {
+          pieces = pieces.append(terms[terms.count - texts.count + i].code)
+          pieces = pieces.append(ty_text(texts[i]))
+        }
+        for _ in range(1, texts.count) { terms = terms.drop_last() }
+        terms = terms.append(TypedTerm { kind: kind, code: ty_code(pieces) })
+      }
+      ty_field(name, at) -> {
+        let object = terms[terms.count - 1]
+        terms = terms.drop_last()
+        let fields = match object.kind {
+          ty_record(record) -> scope.layout.records.get(record).or([])
+          _ -> []
+        }
+        match fields.enumerated().filter((item) -> item.1.name == name).first() {
+          some((i, field)) -> {
+            let code = ty_code([ty_text("("), object.code, ty_text(").f" + i.to_string())])
+            terms = terms.append(TypedTerm { kind: field.kind, code: code })
+          }
+          none -> { return err(check_report(at, "unknown field " + typed_name(object.kind) + "." + name)) }
+        }
+      }
+      ty_operator(symbol, at) -> {
+        let right = terms[terms.count - 1]
+        let left = terms[terms.count - 2]
+        let required = match symbol {
+          "&&" -> ty_bool
+          "||" -> ty_bool
+          "==" -> left.kind
+          "!=" -> left.kind
+          _ -> ty_int
+        }
+        if ["*", "/", "%"].contains(symbol) { return err(check_report(at, "unsupported operator " + symbol)) }
+        if !typed_is_scalar(required) { return err(check_report(at, "cannot compare records or payload enums")) }
+        if left.kind != required || right.kind != required {
+          return err(check_report(at, symbol + " needs two " + typed_name(required) + " operands"))
+        }
+        if symbol == "+" || symbol == "-" {
+          let local = "arithmetic" + sums.to_string()
+          let builtin = if symbol == "+" { "__builtin_add_overflow(" } else { "__builtin_sub_overflow(" }
+          sums = sums + 1
+          below = [ty_build(ty_int, [
+            "({ long long " + local + "; if (" + builtin, ", ", ", &" + local + ")) __builtin_trap(); " + local + "; })",
+          ])]
+        } else {
+          below = [ty_build(ty_bool, ["(", " " + symbol + " ", ")"])]
+        }
+      }
+      ty_branches(at) -> {
+        let then = terms[terms.count - 2].kind
+        if typed_is_list(then) { return err(check_report(at, "unsupported list expression")) }
+        if then != terms[terms.count - 1].kind { return err(check_report(at, "branches have different types")) }
+        below = [ty_build(then, ["(", " ? ", " : ", ")"])]
+      }
+      ty_match(arms, expected, at) -> {
+        let subject = terms[terms.count - 1]
+        terms = terms.drop_last()
+        let local = "subject" + matches.to_string()
+        matches = matches + 1
+        below = typed_arms(scope.layout, subject, local, arms, expected, variables.count, at)
+      }
+      ty_arm(i, outer, at) -> {
+        while variables.count > outer, max variables.count { variables = variables.drop_last() }
+        let kind = terms[terms.count - 1].kind
+        if typed_is_list(kind) { return err(check_report(at, "unsupported list expression")) }
+        if terms[terms.count - 1 - i].kind != kind { return err(check_report(at, "match arms have different types")) }
+      }
+      ty_matched(subject, local, numbers) -> {
+        // The last arm needs no test, because the arms cover every case.
+        let tag = if typed_is_sum(subject.kind) { local + ".tag" } else { local }
+        let start = "({ " + typed_c_type(subject.kind) + " " + local + " = "
+        var pieces = [ty_text(start), subject.code, ty_text("; (void)" + local + "; ")]
+        let first = terms.count - numbers.count
+        for (i, number) in numbers.enumerated() {
+          if i < numbers.count - 1 { pieces = pieces.append(ty_text(tag + " == " + number.to_string() + " ? ")) }
+          pieces = pieces.append(terms[first + i].code)
+          pieces = pieces.append(ty_text(if i < numbers.count - 1 { " : " } else { "; })" }))
+        }
+        let kind = terms[first].kind
+        for _ in numbers { terms = terms.drop_last() }
+        terms = terms.append(TypedTerm { kind: kind, code: ty_code(pieces) })
+      }
+      ty_fold(args, at) -> {
+        let list = terms[terms.count - 1]
+        terms = terms.drop_last()
+        if !typed_is_list(list.kind) { return err(check_report(at, "fold needs a list")) }
+        below = typed_fold(list, args, at)
+      }
+      ty_seeded(list, names, body, at) -> {
+        let seed = terms[terms.count - 1].kind
+        let folds_to = match seed {
+          ty_int -> true
+          ty_record(name) -> typed_flat(scope.layout, name) != none
+          _ -> false
+        }
+        if !folds_to { return err(check_report(at, "fold seed must be Int or a record")) }
+        let id = folds.to_string()
+        let item = match list.kind {
+          ty_list(name) -> if typed_flat(scope.layout, name) == none { ty_int } else { ty_record(name) }
+          _ -> ty_int
+        }
+        below = [
+          ty_bind(TypedVariable { name: names[0], kind: seed, code: "acc" + id }),
+          ty_bind(TypedVariable { name: names[1], kind: item, code: "item" + id }), ty_expr(body, none, at),
+          ty_need(seed, "fold body must match seed type " + typed_name(seed), false, at),
+          ty_folded(folds, list, item, variables.count),
+        ]
+        folds = folds + 1
+      }
+      ty_folded(number, list, item, outer) -> {
+        while variables.count > outer, max variables.count { variables = variables.drop_last() }
+        let body = terms[terms.count - 1]
+        let seed = terms[terms.count - 2]
+        terms = terms.drop_last().drop_last()
+        terms = terms.append(TypedTerm { kind: seed.kind, code: typed_fold_code(scope.layout, number, list, item, seed, body) })
+      }
+    }
+    for next in below.reverse() { waiting = waiting.append(next) }
+  }
+  ok((terms[0].code, calls))
+}
+
+// The steps for an expression. `expected` is the type that its place asks for, which `some`, `none`, `ok` and `err`
+// need. `around` is for the errors of an expression that doesn't know its own place.
+fn typed_expr(scope: TypedScope, variables: List<TypedVariable>, expr: Expr, expected: Option<TypedType>, around: Loc) -> List<TypedOp> {
+  match expr {
+    ex_int(n) -> [ty_build(ty_int, [n.to_string() + "LL"])]
+    ex_bool(b) -> [ty_build(ty_bool, [if b { "1" } else { "0" }])]
+    ex_name(name, loc) -> match typed_find(variables, name) {
+      some(variable) -> [ty_build(variable.kind, [variable.code])]
+      none -> typed_global(scope, name, expected, loc)
+    }
+    ex_field(object, name, loc) -> [ty_expr(object, none, loc), ty_field(name, loc)]
+    ex_record(name, given, loc) -> typed_record(scope.layout, name, given, loc)
+    ex_block(stmts) -> match (stmts.count, stmts.first()) {
+      (1, some(st_expr(value))) -> [ty_expr(value, expected, around)]
+      _ -> [ty_fail("expected one expression per block", around)]
+    }
+    ex_not(value, loc) -> [ty_expr(value, none, loc), ty_need(ty_bool, "! needs Bool", false, loc), ty_build(ty_bool, ["(!", ")"])]
+    ex_binary(op, left, right, loc) -> [ty_expr(left, none, loc), ty_expr(right, none, loc), ty_operator(op, loc)]
+    ex_if(condition, then, otherwise, loc) -> match otherwise {
+      some(other) -> [
+        ty_expr(condition, none, loc), ty_need(ty_bool, "if needs Bool", false, loc), ty_expr(then, expected, loc),
+        ty_expr(other, expected, loc), ty_branches(loc),
+      ]
+      none -> [ty_fail("expected else", loc)]
+    }
+    ex_match(subject, arms, loc) -> [ty_expr(subject, none, loc), ty_match(arms, expected, loc)]
+    ex_call(ex_field(list, "fold", _), args, loc) -> [ty_expr(list, none, loc), ty_fold(args, loc)]
+    ex_call(callee, args, loc) -> typed_call(scope, variables, callee, args, expected, loc)
+    _ -> [ty_fail("unsupported expression in " + scope.own.decl.name, around)]
+  }
+}
+
+fn typed_find(variables: List<TypedVariable>, name: String) -> Option<TypedVariable> {
+  var i = variables.count - 1
+  while i >= 0, max variables.count {
+    if variables[i].name == name { return some(variables[i]) }
+    i = i - 1
+  }
+  none
+}
+
+// A name that no arm and no fold binds.
+fn typed_global(scope: TypedScope, name: String, expected: Option<TypedType>, loc: Loc) -> List<TypedOp> {
+  match typed_case(scope.layout, name, none, expected, loc) {
+    some(steps) -> { return steps }
+    none -> {}
+  }
+  match scope.layout.tags.get(name) {
+    some((kind, number)) -> { return [ty_build(kind, [number.to_string()])] }
+    none -> {}
+  }
+  for (i, param) in scope.own.decl.params.enumerated() {
+    if param == name { return [ty_build(scope.own.parameters[i], ["p" + i.to_string()])] }
+  }
+  [ty_fail("expected a parameter or case, found " + name, loc)]
+}
+
+// The steps for a case of an enum with values, or none if `name` isn't one. `args` is none without parentheses.
+fn typed_case(layout: TypedLayout, name: String, args: Option<List<Arg>>, expected: Option<TypedType>, loc: Loc) -> Option<List<TypedOp>> {
+  var sum = ""
+  if typed_is_prelude(name) {
+    match expected {
+      some(ty_sum(context)) -> { sum = context }
+      _ -> { return some([ty_fail(name + " needs a concrete Option or Result type", loc)]) }
+    }
+  } else {
+    sum = layout.constructors.get(name)?
+  }
+  let found = layout.sums.get(sum).or([]).enumerated().filter((item) -> item.1.name == name).first()
+  some(match found {
+    none -> [ty_fail(name + " is not a case of " + sum, loc)]
+    some((i, variant)) -> {
+      let start = "(struct kite_sum){ " + i.to_string() + ", "
+      match (variant.payload, args) {
+        (some(payload), some(given)) -> {
+          if given.count == 1 && given[0].label == none {
+            let message = name + " needs " + typed_name(payload)
+            [ty_expr(given[0].value, none, loc), ty_need(payload, message, false, loc), ty_build(ty_sum(sum), [start, " }"])]
+          } else { [ty_fail(name + " needs one positional value", loc)] }
+        }
+        (some(_), none) -> [ty_fail(name + " needs one positional value", loc)]
+        (none, some(_)) -> [ty_fail(name + " takes no value", loc)]
+        (none, none) -> [ty_build(ty_sum(sum), [start + "0 }"])]
+      }
+    }
+  })
+}
+
+fn typed_is_prelude(name: String) -> Bool { ["some", "none", "ok", "err"].contains(name) }
+
+fn typed_record(layout: TypedLayout, name: String, given: List<(String, Expr)>, loc: Loc) -> List<TypedOp> {
+  let fields = match typed_flat(layout, name) {
+    some(fields) -> fields
+    none -> { return [ty_fail("only flat record literals are supported", loc)] }
+  }
+  var values = dict()
+  for (field, value) in given { values = values.set(field, value) }
+  if fields.count != given.count || values.count != given.count {
+    return [ty_fail("unsupported record or duplicate fields in " + name, loc)]
+  }
+  var steps = []
+  var texts = ["(struct kt_" + name + "){ "]
+  for (i, field) in fields.enumerated() {
+    // The checker has made sure that every field is there.
+    steps = steps.append(ty_expr(values.get(field.name).or(ex_block([])), none, loc))
+    steps = steps.append(ty_need(field.kind, name + "." + field.name + " needs " + typed_name(field.kind), false, loc))
+    texts = texts.append(if i < fields.count - 1 { ", " } else { " }" })
+  }
+  steps.append(ty_build(ty_record(name), texts))
+}
+
+fn typed_call(scope: TypedScope, variables: List<TypedVariable>, callee: Expr, args: List<Arg>, expected: Option<TypedType>, loc: Loc) -> List<TypedOp> {
+  let name = match callee { ex_name(name, _) -> name, _ -> "" }
+  let indirect = [ty_fail("expected a direct function call", loc)]
+  if name == "" || scope.own.decl.params.contains(name) || typed_find(variables, name) != none { return indirect }
+  match typed_case(scope.layout, name, some(args), expected, loc) {
+    some(steps) -> { return steps }
+    none -> {}
+  }
+  let target = match scope.signatures.get(name) {
+    some(signature) -> signature
+    none -> { return indirect }
+  }
+  let count = target.parameters.count
+  if args.count != count || args.any(arg -> arg.label != none) {
+    return [ty_fail(name + " needs " + count.to_string() + " positional arguments", loc)]
+  }
+  var steps = [ty_called(name)]
+  var texts = ["impl_" + name + "("]
+  for (i, kind) in target.parameters.enumerated() {
+    steps = steps.append(ty_expr(args[i].value, some(kind), loc))
+    steps = steps.append(ty_need(kind, name + " expected " + typed_name(kind) + ", found ", true, loc))
+    if i > 0 { texts = texts.append(", ") }
+  }
+  steps.append(ty_build(target.result, if count == 0 { ["impl_" + name + "()"] } else { texts.append(")") }))
+}
+
+// The steps for the arms of a match, and for its end. An arm's pattern is wrong only after the arms before it are
+// right, so the steps stop there. `outer` is the number of variables around the match.
+fn typed_arms(layout: TypedLayout, subject: TypedTerm, local: String, arms: List<Arm>, expected: Option<TypedType>, outer: Int, loc: Loc) -> List<TypedOp> {
+  if subject.kind != ty_bool && (subject.kind == ty_int || !typed_is_sum(subject.kind) && !typed_is_scalar(subject.kind)) {
+    return [ty_fail("match needs Bool or an enum", loc)]
+  }
+  var steps = []
+  var numbers = []
+  var seen = set()
+  for (i, arm) in arms.enumerated() {
+    let (number, binds) = match typed_pattern(layout, subject.kind, local, arm.pattern) {
+      ok(found) -> found
+      err(message) -> { return steps.append(ty_fail(message, loc)) }
+    }
+    if seen.has(number) { return steps.append(ty_fail("duplicate match case", loc)) }
+    seen = seen.add(number)
+    numbers = numbers.append(number)
+    for variable in binds { steps = steps.append(ty_bind(variable)) }
+    steps = steps.append(ty_expr(arm.body, expected, loc))
+    steps = steps.append(ty_arm(i, outer, loc))
+  }
+  steps.append(ty_matched(subject, local, numbers))
+}
+
+// The number of the case that a pattern matches, or -1 for all, and the name that it binds. Or what is wrong.
+fn typed_pattern(layout: TypedLayout, kind: TypedType, local: String, pattern: Pattern) -> Result<(Int, List<TypedVariable>), String> {
+  let variants = match kind {
+    ty_sum(name) -> layout.sums.get(name).or([]).enumerated()
+    _ -> []
+  }
+  match pattern {
+    pat_wildcard -> ok((-1, []))
+    pat_bool(b) -> if kind == ty_bool { ok((if b { 1 } else { 0 }, [])) } else { typed_no_pattern(kind) }
+    pat_variant(name, parts, _) -> {
+      if !typed_is_sum(kind) { return typed_no_pattern(kind) }
+      match (variants.filter((item) -> item.1.name == name && item.1.payload != none).first(), parts.count) {
+        (some((i, variant)), 1) -> match parts[0] {
+          pat_wildcard -> ok((i, []))
+          pat_bind(bound, _) -> {
+            if layout.tags.has(bound) || layout.constructors.has(bound) || typed_is_prelude(bound) {
+              return err("expected a binding or _")
+            }
+            ok((i, [TypedVariable { name: bound, kind: variant.payload.or(ty_int), code: local + ".value" }]))
+          }
+          _ -> err("expected a binding or _")
+        }
+        _ -> err("expected one payload in " + typed_name(kind) + " pattern")
+      }
+    }
+    pat_bind(name, _) -> {
+      if typed_is_sum(kind) {
+        return match variants.filter((item) -> item.1.name == name && item.1.payload == none).first() {
+          some((i, _)) -> ok((i, []))
+          none -> err("expected a payload-free case of " + typed_name(kind))
+        }
+      }
+      match layout.tags.get(name) {
+        some((owner, number)) -> { if owner == kind { return ok((number, [])) } }
+        none -> {}
+      }
+      err("expected a case of " + typed_name(kind) + ", found " + name)
+    }
+    _ -> typed_no_pattern(kind)
+  }
+}
+
+fn typed_no_pattern(kind: TypedType) -> Result<(Int, List<TypedVariable>), String> {
+  err("unsupported pattern for " + typed_name(kind))
+}
+
+fn typed_fold(list: TypedTerm, args: List<Arg>, loc: Loc) -> List<TypedOp> {
+  let lambda = match args.last() {
+    some(arg) -> arg.value
+    none -> ex_block([])
+  }
+  match lambda {
+    ex_lambda(names, body, _) -> {
+      if args.count == 2 && args.all(arg -> arg.label == none) && names.count == 2 {
+        if names[0] == names[1] { return [ty_fail("expected distinct fold parameters", loc)] }
+        return [ty_expr(args[0].value, none, loc), ty_seeded(list, names, body, loc)]
+      }
+    }
+    _ -> {}
+  }
+  [ty_fail("fold needs a seed and a two-parameter lambda", loc)]
+}
+
+fn typed_fold_code(layout: TypedLayout, number: Int, list: TypedTerm, item: TypedType, seed: TypedTerm, body: TypedTerm) -> TypedCode {
+  let id = number.to_string()
+  let kind = typed_c_type(seed.kind)
+  var pieces = [
+    ty_text("({ " + kind + " acc" + id + " = "), seed.code, ty_text("; for (int i" + id + " = 0; i" + id + " < ("), list.code,
+    ty_text(").count; ++i" + id + ") { " + typed_c_type(item) + " item" + id + " = "),
+  ]
+  match item {
+    ty_record(name) -> {
+      let fields = typed_flat(layout, name).or([])
+      for (i, field) in fields.enumerated() {
+        let start = (if i == 0 { "{ " } else { ", " }) + "(" + typed_c_type(field.kind) + ")("
+        let place = ").data[(long long)i" + id + " * " + fields.count.to_string() + " + " + i.to_string() + "]"
+        pieces = pieces + [ty_text(start), list.code, ty_text(place)]
+      }
+      pieces = pieces.append(ty_text(" }"))
+    }
+    _ -> { pieces = pieces + [ty_text("("), list.code, ty_text(").data[i" + id + "]")] }
+  }
+  let next = "; (void)item" + id + "; " + kind + " next" + id + " = "
+  ty_code(pieces + [ty_text(next), body.code, ty_text("; acc" + id + " = next" + id + "; } acc" + id + "; })")])
+}
+
+fn typed_text(code: TypedCode) -> String {
+  var out = []
+  var waiting = [code]
+  // Every text is in the output, so the item limit stops `out` long before this cap.
+  while waiting.count > 0, max 1000000000000 {
+    let next = waiting[waiting.count - 1]
+    waiting = waiting.drop_last()
+    match next {
+      ty_text(text) -> { out = out.append(text) }
+      ty_code(pieces) -> { for piece in pieces.reverse() { waiting = waiting.append(piece) } }
+    }
+  }
+  out.join("")
+}
+
+// C
+
+// The types of the module and a prototype for each function.
+fn typed_declarations(layout: TypedLayout, signatures: List<TypedSignature>) -> String {
+  var lines = []
+  if layout.sums.count > 0 { lines = lines.append("struct kite_sum { int tag; long long value; };\n") }
+  if typed_uses_lists(layout) { lines = lines.append("struct kite_list { const long long *data; int count; };\n") }
+  // C needs a struct before the ones that hold it.
+  let holds = t -> layout.records.get(t.name).or([]).any(field -> match field.kind { ty_record(_) -> true, _ -> false })
+  let types = layout.program.types
+  let structs = (types.filter(t -> !holds(t)) + types.filter(holds)).map(t -> {
+    let fields = layout.records.get(t.name).or([]).enumerated().map((item) -> typed_c_type(item.1.kind) + " f" + item.0.to_string() + ";")
+    "struct kt_" + t.name + " { " + fields.join(" ") + " };"
+  })
+  lines.join("") + structs.join("\n") + "\n" + signatures.map(s -> typed_prototype(s) + ";").join("\n")
+}
+
+fn typed_uses_lists(layout: TypedLayout) -> Bool { layout.program.fns.any(f -> f.parameter_types.any(a -> a.base == "List")) }
+
+fn typed_prototype(s: TypedSignature) -> String {
+  let parameters = s.parameters.enumerated().map((item) -> typed_c_type(item.1) + " p" + item.0.to_string())
+  let unused = if s.outputs.count == 0 { "__attribute__((unused)) " } else { "" }
+  "static " + unused + typed_c_type(s.result) + " impl_" + s.decl.name + "(" + typed_or_void(parameters) + ")"
+}
+
+fn typed_or_void(parameters: List<String>) -> String { if parameters.count == 0 { "void" } else { parameters.join(", ") } }
+
+fn typed_definition(s: TypedSignature, body: TypedCode) -> String {
+  let uses = s.parameters.enumerated().map((item) -> "  (void)p" + item.0.to_string() + ";\n").join("")
+  typed_prototype(s) + " {\n" + uses + "  return " + typed_text(body) + ";\n}\n" + typed_exports(s, false)
+}
+
+// The C functions that the host calls, or their prototypes.
+fn typed_exports(s: TypedSignature, header: Bool) -> String {
+  let slots = s.slots.enumerated().map((item) -> typed_c_type(item.1.kind) + " s" + item.0.to_string())
+  let parameters = typed_with_list(s, slots, "const long long *data, int count")
+  s.outputs.enumerated().map((item) -> {
+    let (i, output) = item
+    let prototype = typed_c_type(output.kind) + " " + output.symbol + "(" + typed_or_void(parameters) + ")"
+    if header { prototype + ";" } else {
+      let field = if output.field == none { "" } else { ".f" + i.to_string() }
+      prototype + " { return impl_" + s.decl.name + "(" + s.arguments.join(", ") + ")" + field + "; }"
+    }
+  }).join("\n")
+}
+
+// `items` with one more where the list is. The other parameters of such a function take one slot each.
+fn typed_with_list(s: TypedSignature, items: List<String>, list: String) -> List<String> {
+  if s.list == s.parameters.count { items } else { items.slice(0, s.list) + [list] + items.slice(s.list, items.count) }
+}
+
+// Bindings
+
+// The types of the host that the wrappers use.
+fn typed_types(layout: TypedLayout, form: String) -> String {
+  if form == "header" { return "" }
+  let swift = form == "swift"
+  var lines = []
+  if !swift {
+    lines = lines.append(typed_ts_checks())
+    if typed_uses_lists(layout) { lines = lines.append(typed_ts_list_checks()) }
+  }
+  for e in layout.program.enums {
+    if layout.plain.has(e.name) {
+      if swift {
+        lines = lines.append("enum Kite" + e.name + ": Int32 { case " + e.cases.map(case -> "`" + case.name + "`").join(", ") + " }")
+      } else {
+        let names = e.cases.map(case -> "\"" + case.name + "\"").join(", ")
+        lines = lines.append("const tags_" + e.name + " = [" + names + "] as const;")
+        lines = lines.append("export type Kite" + e.name + " = typeof tags_" + e.name + "[number];")
+      }
+    }
+  }
+  for t in layout.program.types {
+    let fields = t.fields.enumerated().map((item) -> {
+      let a = t.field_types[item.0]
+      let optional = a.base == "Option"
+      let name = typed_host_type(typed_spelling(if optional { a.arguments[0] } else { a }), swift)
+      if swift { "  let `" + item.1 + "`: " + name + (if optional { "?" } else { "" }) } else {
+        "  readonly \"" + item.1 + "\": " + name + (if optional { " | null" } else { "" }) + ";"
+      }
+    }).join("\n")
+    lines = lines.append(if swift { "struct Kite" + t.name + " {\n" + fields + "\n}" } else {
+      "export type Kite" + t.name + " = {\n" + fields + "\n};"
+    })
+  }
+  lines.join("\n")
+}
+
+fn typed_host_type(name: String, swift: Bool) -> String {
+  match name {
+    "Int" -> if swift { "Int64" } else { "bigint" }
+    "Bool" -> if swift { "Bool" } else { "boolean" }
+    _ -> "Kite" + name
+  }
+}
+
+fn typed_swift(s: TypedSignature) -> String {
+  if s.outputs.count == 0 { return "" }
+  let parameters = s.parameters.enumerated().map((item) -> {
+    let name = match item.1 {
+      ty_list(element) -> "[" + typed_host_type(element, true) + "]"
+      kind -> typed_host_type(typed_name(kind), true)
+    }
+    "_ a" + item.0.to_string() + ": " + name
+  })
+  let has_list = s.list < s.parameters.count
+  let list = "a" + s.list.to_string()
+  let arguments = typed_with_list(s, s.slots.map(typed_swift_argument), "buffer.baseAddress, Int32(" + list + ".count)").join(", ")
+  var lines = []
+  match s.row {
+    some(fields) -> {
+      let packed = fields.map(field -> {
+        let value = "row.`" + field.name + "`"
+        match field.kind {
+          ty_int -> value
+          ty_bool -> value + " ? 1 : 0"
+          _ -> "Int64(" + value + ".rawValue)"
+        }
+      })
+      lines = lines.append("let items = " + list + ".flatMap { row -> [Int64] in [" + packed.join(", ") + "] }")
+    }
+    none -> {}
+  }
+  let buffer = if s.row == none { list } else { "items" }
+  var values = []
+  for (i, output) in s.outputs.enumerated() {
+    let raw = if output.field == none { "raw" } else { "raw" + i.to_string() }
+    let call = output.symbol + "(" + arguments + ")"
+    let given = if has_list { buffer + ".withUnsafeBufferPointer { buffer in " + call + " }" } else { call }
+    lines = lines.append("let " + raw + " = " + given)
+    let value = match output.kind {
+      ty_int -> raw
+      ty_bool -> {
+        lines = lines.append("precondition(" + raw + " == 0 || " + raw + " == 1)")
+        raw + " == 1"
+      }
+      kind -> {
+        let local = "value" + i.to_string()
+        let name = "Kite" + typed_name(kind)
+        lines = lines.append(
+          "guard let " + local + " = " + name + "(rawValue: " + raw + ") else { preconditionFailure(\"invalid " + name + " tag\") }")
+        local
+      }
+    }
+    values = values.append(match output.field {
+      // Swift reads a bare underscore as no label.
+      some("_") -> "`_`: " + value
+      some(field) -> field + ": " + value
+      none -> value
+    })
+  }
+  let kind = typed_host_type(typed_name(s.result), true)
+  let result = match s.result {
+    ty_record(_) -> kind + "(" + values.join(", ") + ")"
+    _ -> values.join(", ")
+  }
+  lines = lines.append("return " + result)
+  "func call_" + s.decl.name + "(" + parameters.join(", ") + ") -> " + kind + " {\n  " + lines.join("\n  ") + "\n}"
+}
+
+fn typed_swift_argument(slot: TypedSlot) -> String {
+  let value = "a" + slot.argument.to_string() + slot.path.map(field -> ".`" + field + "`").join("")
+  match (slot.part, slot.kind) {
+    (ty_presence, _) -> value + " == nil ? 1 : 0"
+    (ty_payload, ty_int) -> value + " ?? 0"
+    (ty_payload, ty_bool) -> value + " == true ? 1 : 0"
+    (ty_payload, _) -> value + "?.rawValue ?? 0"
+    (_, ty_int) -> value
+    (_, ty_bool) -> value + " ? 1 : 0"
+    _ -> value + ".rawValue"
+  }
+}
+
+fn typed_ts(s: TypedSignature) -> String {
+  if s.outputs.count == 0 { return "" }
+  let parameters = s.parameters.enumerated().map((item) -> {
+    let name = match item.1 {
+      ty_list(element) -> "readonly " + typed_host_type(element, false) + "[]"
+      kind -> typed_host_type(typed_name(kind), false)
+    }
+    "a" + item.0.to_string() + ": " + name
+  })
+  let has_list = s.list < s.parameters.count
+  let width = match s.row {
+    some(fields) -> fields.count.to_string()
+    none -> "1"
+  }
+  var lines = []
+  if has_list {
+    let packed = match s.row {
+      some(fields) -> fields.map(field -> {
+        let value = typed_ts_input(field.kind, "row[\"" + field.name + "\"]")
+        if field.kind == ty_int { value } else { "BigInt(" + value + ")" }
+      }).join(", ")
+      none -> "int64(row)"
+    }
+    let list = "a" + s.list.to_string()
+    lines = lines.append("const items = snapshotList(" + list + ", " + width + ", (out, row) => out.push(" + packed + "));")
+  }
+  // A record in a record and an optional are read once, even when they give several arguments.
+  var snapshots = dict()
+  for (i, slot) in s.slots.enumerated() {
+    var value = "a" + slot.argument.to_string()
+    for (depth, field) in slot.path.enumerated() {
+      let access = value + "[\"" + field + "\"]"
+      if depth + 1 == slot.path.count && slot.part == ty_value {
+        value = access
+      } else {
+        match snapshots.get(access) {
+          some(saved) -> { value = saved }
+          none -> {
+            value = "v" + snapshots.count.to_string()
+            snapshots = snapshots.set(access, value)
+            lines = lines.append("const " + value + " = " + access + ";")
+          }
+        }
+      }
+    }
+    let absent = value + " === null ? "
+    let argument = match slot.part {
+      ty_value -> typed_ts_input(slot.kind, value)
+      ty_presence -> absent + "1 : 0"
+      ty_payload -> absent + (if slot.kind == ty_int { "0n" } else { "0" }) + " : " + typed_ts_input(slot.kind, value)
+    }
+    lines = lines.append("const p" + i.to_string() + " = " + argument + ";")
+  }
+  let names = s.slots.enumerated().map((item) -> "p" + item.0.to_string())
+  let arguments = typed_with_list(s, names, "ptr, items.length / " + width).join(", ")
+  for (i, output) in s.outputs.enumerated() {
+    let local = "fn" + i.to_string()
+    lines = lines.append("const " + local + " = wasm[\"" + output.symbol + "\"];")
+    lines = lines.append("if (typeof " + local + " !== \"function\") throw new TypeError(\"missing " + output.symbol + "\");")
+  }
+  if has_list { lines = lines.append("const ptr = writeList(wasm, items);") }
+  let values = s.outputs.enumerated().map((item) -> {
+    let (i, output) = item
+    let raw = "fn" + i.to_string() + "(" + arguments + ")"
+    let value = match output.kind {
+      ty_int -> "int64(" + raw + ")"
+      ty_bool -> "booleanResult(" + raw + ")"
+      kind -> "fromTag(tags_" + typed_name(kind) + ", " + raw + ")"
+    }
+    match output.field {
+      some(field) -> "[\"" + field + "\"]: " + value
+      none -> value
+    }
+  }).join(", ")
+  lines = lines.append(match s.result {
+    ty_record(_) -> "return { " + values + " };"
+    _ -> "return " + values + ";"
+  })
+  let head = "export function call_" + s.decl.name + "(" + (["wasm: WebAssembly.Exports"] + parameters).join(", ") + "): "
+  head + typed_host_type(typed_name(s.result), false) + " {\n  " + lines.join("\n  ") + "\n}"
+}
+
+// A value from the caller, checked and turned into what C takes.
+fn typed_ts_input(kind: TypedType, value: String) -> String {
+  match kind {
+    ty_int -> "int64(" + value + ")"
+    ty_bool -> "booleanInput(" + value + ")"
+    _ -> "tag(tags_" + typed_name(kind) + ", " + value + ")"
+  }
+}
+
+// JavaScript can pass anything, and so can a module that isn't this one, so the wrappers check both.
+fn typed_ts_checks() -> String {
+  [
+    "function int64(x: unknown): bigint {",
+    "  if (typeof x !== \"bigint\" || BigInt.asIntN(64, x) !== x) throw new TypeError(\"expected signed 64-bit bigint\");",
+    "  return x;",
+    "}",
+    "function booleanInput(x: unknown): number {",
+    "  if (typeof x !== \"boolean\") throw new TypeError(\"expected boolean\");",
+    "  return Number(x);",
+    "}",
+    "function booleanResult(x: unknown): boolean {",
+    "  if (x !== 0 && x !== 1) throw new TypeError(\"invalid boolean result\");",
+    "  return x === 1;",
+    "}",
+    "function tag(names: readonly string[], value: string): number {",
+    "  const index = names.indexOf(value);",
+    "  if (index < 0) throw new TypeError(\"unknown enum case\");",
+    "  return index;",
+    "}",
+    "function fromTag<T extends string>(names: readonly T[], index: number): T {",
+    "  if (!Number.isInteger(index) || index < 0 || index >= names.length) throw new RangeError(\"invalid enum tag\");",
+    "  return names[index]!;",
+    "}",
+  ].join("\n")
+}
+
+// These modules have no allocator. The list stays in the memory after the module's own for one call.
+fn typed_ts_list_checks() -> String {
+  [
+    "function snapshotList<T>(input: readonly T[], width: number, append: (out: bigint[], row: T) => void): bigint[] {",
+    "  if (!Array.isArray(input)) throw new TypeError(\"expected array\");",
+    "  const count = input.length;",
+    "  if (!Number.isInteger(count) || count < 0 || count > 0x1fffffff / width) throw new RangeError(\"list too long\");",
+    "  const values: bigint[] = [];",
+    "  for (let i = 0; i < count; i++) append(values, input[i]!);",
+    "  return values;",
+    "}",
+    "function writeList(wasm: WebAssembly.Exports, values: bigint[]): number {",
+    "  const memory = wasm.memory;",
+    "  const base = wasm.__heap_base;",
+    "  if (!(memory instanceof WebAssembly.Memory) || !(base instanceof WebAssembly.Global))",
+    "    throw new TypeError(\"expected memory and __heap_base\");",
+    "  const start = base.value;",
+    "  const size = values.length * 8;",
+    "  if (!Number.isInteger(start) || start < 0 || start % 8 !== 0 || start + size > 0x100000000)",
+    "    throw new RangeError(\"invalid list memory range\");",
+    "  const extra = start + size - memory.buffer.byteLength;",
+    "  if (extra > 0) memory.grow(Math.ceil(extra / 65536));",
+    "  const view = new DataView(memory.buffer, start, size);",
+    "  for (let i = 0; i < values.length; i++) view.setBigInt64(i * 8, values[i]!, true);",
+    "  return start;",
+    "}",
+  ].join("\n")
+}
+
+// Tests
+
+// The place and the message of the error in a program, without the path.
+fn typed_error(source: String) -> String {
+  match dump_c("", source) {
+    ok(text) -> text
+    err(line) -> line.slice(1, line.count - 1)
+  }
+}
+
+test "typed: numbers, Bools and cases" {
+  let source = "enum E { a, b }\nfn f(x: Int, e: E) -> Bool { !(x - 1 < 2) || e == b }\nfn g() -> E { if f(1, a) { b } else { a } }"
+  expect dump_c("a.kite", source) == ok([
+    "", "static int impl_f(long long p0, int p1);", "static int impl_g(void);", "static int impl_f(long long p0, int p1) {", "  (void)p0;",
+    "  (void)p1;",
+    "  return ((!(({ long long arithmetic0; if (__builtin_sub_overflow(p0, 1LL, &arithmetic0)) __builtin_trap(); arithmetic0; }) < 2LL)) || (p1 == 1));",
+    "}", "int kite_f(long long s0, int s1) { return impl_f(s0, s1); }", "static int impl_g(void) {", "  return (impl_f(1LL, 0) ? 1 : 0);", "}",
+    "int kite_g(void) { return impl_g(); }", "",
+  ].join("\n"))
+  expect dump_header("a.kite", source) == ok([
+    "int kite_f(long long s0, int s1);", "int kite_g(void);", "",
+  ].join("\n"))
+  expect dump_swift("a.kite", source) == ok([
+    "enum KiteE: Int32 { case `a`, `b` }", "func call_f(_ a0: Int64, _ a1: KiteE) -> Bool {", "  let raw = kite_f(a0, a1.rawValue)",
+    "  precondition(raw == 0 || raw == 1)", "  return raw == 1", "}", "func call_g() -> KiteE {", "  let raw = kite_g()",
+    "  guard let value0 = KiteE(rawValue: raw) else { preconditionFailure(\"invalid KiteE tag\") }", "  return value0", "}", "",
+  ].join("\n"))
+  expect dump_ts("a.kite", source) == ok([
+    "function int64(x: unknown): bigint {",
+    "  if (typeof x !== \"bigint\" || BigInt.asIntN(64, x) !== x) throw new TypeError(\"expected signed 64-bit bigint\");", "  return x;", "}",
+    "function booleanInput(x: unknown): number {", "  if (typeof x !== \"boolean\") throw new TypeError(\"expected boolean\");",
+    "  return Number(x);", "}", "function booleanResult(x: unknown): boolean {",
+    "  if (x !== 0 && x !== 1) throw new TypeError(\"invalid boolean result\");", "  return x === 1;", "}",
+    "function tag(names: readonly string[], value: string): number {", "  const index = names.indexOf(value);",
+    "  if (index < 0) throw new TypeError(\"unknown enum case\");", "  return index;", "}",
+    "function fromTag<T extends string>(names: readonly T[], index: number): T {",
+    "  if (!Number.isInteger(index) || index < 0 || index >= names.length) throw new RangeError(\"invalid enum tag\");", "  return names[index]!;",
+    "}", "const tags_E = [\"a\", \"b\"] as const;", "export type KiteE = typeof tags_E[number];",
+    "export function call_f(wasm: WebAssembly.Exports, a0: bigint, a1: KiteE): boolean {", "  const p0 = int64(a0);", "  const p1 = tag(tags_E, a1);",
+    "  const fn0 = wasm[\"kite_f\"];", "  if (typeof fn0 !== \"function\") throw new TypeError(\"missing kite_f\");",
+    "  return booleanResult(fn0(p0, p1));", "}", "export function call_g(wasm: WebAssembly.Exports): KiteE {", "  const fn0 = wasm[\"kite_g\"];",
+    "  if (typeof fn0 !== \"function\") throw new TypeError(\"missing kite_g\");", "  return fromTag(tags_E, fn0());", "}", "",
+  ].join("\n"))
+}
+
+test "typed: a record in a record, an optional, and one function for each field of the result" {
+  let source = "type A { b: B, n: Option<Int> }\ntype B { x: Bool }\ntype R { x: Int, _: Bool }\nfn f(a: A) -> R { R { _: a.b.x, x: match a.n { some(v) -> v, none -> 0 } } }"
+  expect dump_c("a.kite", source) == ok([
+    "struct kite_sum { int tag; long long value; };", "struct kt_B { int f0; };", "struct kt_R { long long f0; int f1; };",
+    "struct kt_A { struct kt_B f0; struct kite_sum f1; };", "static struct kt_R impl_f(struct kt_A p0);",
+    "static struct kt_R impl_f(struct kt_A p0) {", "  (void)p0;",
+    "  return (struct kt_R){ ({ struct kite_sum subject0 = (p0).f1; (void)subject0; subject0.tag == 0 ? subject0.value : 0LL; }), ((p0).f0).f0 };",
+    "}", "long long kiter_0_f(int s0, int s1, long long s2) { return impl_f((struct kt_A){ (struct kt_B){ s0 }, (struct kite_sum){ s1, s2 } }).f0; }",
+    "int kiter_1_f(int s0, int s1, long long s2) { return impl_f((struct kt_A){ (struct kt_B){ s0 }, (struct kite_sum){ s1, s2 } }).f1; }", "",
+  ].join("\n"))
+  expect dump_header("a.kite", source) == ok([
+    "long long kiter_0_f(int s0, int s1, long long s2);", "int kiter_1_f(int s0, int s1, long long s2);", "",
+  ].join("\n"))
+  expect dump_swift("a.kite", source) == ok([
+    "struct KiteA {", "  let `b`: KiteB", "  let `n`: Int64?", "}", "struct KiteB {", "  let `x`: Bool", "}", "struct KiteR {", "  let `x`: Int64",
+    "  let `_`: Bool", "}", "func call_f(_ a0: KiteA) -> KiteR {", "  let raw0 = kiter_0_f(a0.`b`.`x` ? 1 : 0, a0.`n` == nil ? 1 : 0, a0.`n` ?? 0)",
+    "  let raw1 = kiter_1_f(a0.`b`.`x` ? 1 : 0, a0.`n` == nil ? 1 : 0, a0.`n` ?? 0)", "  precondition(raw1 == 0 || raw1 == 1)",
+    "  return KiteR(x: raw0, `_`: raw1 == 1)", "}", "",
+  ].join("\n"))
+  expect dump_ts("a.kite", source) == ok([
+    "function int64(x: unknown): bigint {",
+    "  if (typeof x !== \"bigint\" || BigInt.asIntN(64, x) !== x) throw new TypeError(\"expected signed 64-bit bigint\");", "  return x;", "}",
+    "function booleanInput(x: unknown): number {", "  if (typeof x !== \"boolean\") throw new TypeError(\"expected boolean\");",
+    "  return Number(x);", "}", "function booleanResult(x: unknown): boolean {",
+    "  if (x !== 0 && x !== 1) throw new TypeError(\"invalid boolean result\");", "  return x === 1;", "}",
+    "function tag(names: readonly string[], value: string): number {", "  const index = names.indexOf(value);",
+    "  if (index < 0) throw new TypeError(\"unknown enum case\");", "  return index;", "}",
+    "function fromTag<T extends string>(names: readonly T[], index: number): T {",
+    "  if (!Number.isInteger(index) || index < 0 || index >= names.length) throw new RangeError(\"invalid enum tag\");", "  return names[index]!;",
+    "}", "export type KiteA = {", "  readonly \"b\": KiteB;", "  readonly \"n\": bigint | null;", "};", "export type KiteB = {",
+    "  readonly \"x\": boolean;", "};", "export type KiteR = {", "  readonly \"x\": bigint;", "  readonly \"_\": boolean;", "};",
+    "export function call_f(wasm: WebAssembly.Exports, a0: KiteA): KiteR {", "  const v0 = a0[\"b\"];", "  const p0 = booleanInput(v0[\"x\"]);",
+    "  const v1 = a0[\"n\"];", "  const p1 = v1 === null ? 1 : 0;", "  const p2 = v1 === null ? 0n : int64(v1);",
+    "  const fn0 = wasm[\"kiter_0_f\"];", "  if (typeof fn0 !== \"function\") throw new TypeError(\"missing kiter_0_f\");",
+    "  const fn1 = wasm[\"kiter_1_f\"];", "  if (typeof fn1 !== \"function\") throw new TypeError(\"missing kiter_1_f\");",
+    "  return { [\"x\"]: int64(fn0(p0, p1, p2)), [\"_\"]: booleanResult(fn1(p0, p1, p2)) };", "}", "",
+  ].join("\n"))
+}
+
+test "typed: a fold over records" {
+  let source = "type P { x: Int, y: Bool }\nfn f(k: Int, ps: List<P>) -> Int { ps.fold(k, (a, p) -> if p.y { a + p.x } else { a }) }"
+  expect dump_c("a.kite", source) == ok([
+    "struct kite_list { const long long *data; int count; };", "struct kt_P { long long f0; int f1; };",
+    "static long long impl_f(long long p0, struct kite_list p1);", "static long long impl_f(long long p0, struct kite_list p1) {", "  (void)p0;",
+    "  (void)p1;",
+    "  return ({ long long acc0 = p0; for (int i0 = 0; i0 < (p1).count; ++i0) { struct kt_P item0 = { (long long)(p1).data[(long long)i0 * 2 + 0], (int)(p1).data[(long long)i0 * 2 + 1] }; (void)item0; long long next0 = ((item0).f1 ? ({ long long arithmetic0; if (__builtin_add_overflow(acc0, (item0).f0, &arithmetic0)) __builtin_trap(); arithmetic0; }) : acc0); acc0 = next0; } acc0; });",
+    "}", "long long kite_f(long long s0, const long long *data, int count) { return impl_f(s0, (struct kite_list){ data, count }); }", "",
+  ].join("\n"))
+  expect dump_swift("a.kite", source) == ok([
+    "struct KiteP {", "  let `x`: Int64", "  let `y`: Bool", "}", "func call_f(_ a0: Int64, _ a1: [KiteP]) -> Int64 {",
+    "  let items = a1.flatMap { row -> [Int64] in [row.`x`, row.`y` ? 1 : 0] }",
+    "  let raw = items.withUnsafeBufferPointer { buffer in kite_f(a0, buffer.baseAddress, Int32(a1.count)) }", "  return raw", "}", "",
+  ].join("\n"))
+  expect dump_ts("a.kite", source) == ok([
+    "function int64(x: unknown): bigint {",
+    "  if (typeof x !== \"bigint\" || BigInt.asIntN(64, x) !== x) throw new TypeError(\"expected signed 64-bit bigint\");", "  return x;", "}",
+    "function booleanInput(x: unknown): number {", "  if (typeof x !== \"boolean\") throw new TypeError(\"expected boolean\");",
+    "  return Number(x);", "}", "function booleanResult(x: unknown): boolean {",
+    "  if (x !== 0 && x !== 1) throw new TypeError(\"invalid boolean result\");", "  return x === 1;", "}",
+    "function tag(names: readonly string[], value: string): number {", "  const index = names.indexOf(value);",
+    "  if (index < 0) throw new TypeError(\"unknown enum case\");", "  return index;", "}",
+    "function fromTag<T extends string>(names: readonly T[], index: number): T {",
+    "  if (!Number.isInteger(index) || index < 0 || index >= names.length) throw new RangeError(\"invalid enum tag\");", "  return names[index]!;",
+    "}", "function snapshotList<T>(input: readonly T[], width: number, append: (out: bigint[], row: T) => void): bigint[] {",
+    "  if (!Array.isArray(input)) throw new TypeError(\"expected array\");", "  const count = input.length;",
+    "  if (!Number.isInteger(count) || count < 0 || count > 0x1fffffff / width) throw new RangeError(\"list too long\");",
+    "  const values: bigint[] = [];", "  for (let i = 0; i < count; i++) append(values, input[i]!);", "  return values;", "}",
+    "function writeList(wasm: WebAssembly.Exports, values: bigint[]): number {", "  const memory = wasm.memory;", "  const base = wasm.__heap_base;",
+    "  if (!(memory instanceof WebAssembly.Memory) || !(base instanceof WebAssembly.Global))",
+    "    throw new TypeError(\"expected memory and __heap_base\");", "  const start = base.value;", "  const size = values.length * 8;",
+    "  if (!Number.isInteger(start) || start < 0 || start % 8 !== 0 || start + size > 0x100000000)",
+    "    throw new RangeError(\"invalid list memory range\");", "  const extra = start + size - memory.buffer.byteLength;",
+    "  if (extra > 0) memory.grow(Math.ceil(extra / 65536));", "  const view = new DataView(memory.buffer, start, size);",
+    "  for (let i = 0; i < values.length; i++) view.setBigInt64(i * 8, values[i]!, true);", "  return start;", "}", "export type KiteP = {",
+    "  readonly \"x\": bigint;", "  readonly \"y\": boolean;", "};",
+    "export function call_f(wasm: WebAssembly.Exports, a0: bigint, a1: readonly KiteP[]): bigint {",
+    "  const items = snapshotList(a1, 2, (out, row) => out.push(int64(row[\"x\"]), BigInt(booleanInput(row[\"y\"]))));", "  const p0 = int64(a0);",
+    "  const fn0 = wasm[\"kite_f\"];", "  if (typeof fn0 !== \"function\") throw new TypeError(\"missing kite_f\");",
+    "  const ptr = writeList(wasm, items);", "  return int64(fn0(p0, ptr, items.length / 2));", "}", "",
+  ].join("\n"))
+}
+
+test "typed: a function with an enum that has values stays in the module" {
+  let source = "enum E { a, b(Int) }\nfn f(x: Int) -> E { if x < 0 { a } else { b(x) } }\nfn g(x: Int) -> Int { match f(x) { b(y) -> y, _ -> match x == 1 { true -> 1, false -> 2 } } }"
+  expect dump_c("a.kite", source) == ok([
+    "struct kite_sum { int tag; long long value; };", "", "static __attribute__((unused)) struct kite_sum impl_f(long long p0);",
+    "static long long impl_g(long long p0);", "static __attribute__((unused)) struct kite_sum impl_f(long long p0) {", "  (void)p0;",
+    "  return ((p0 < 0LL) ? (struct kite_sum){ 0, 0 } : (struct kite_sum){ 1, p0 });", "}", "", "static long long impl_g(long long p0) {",
+    "  (void)p0;",
+    "  return ({ struct kite_sum subject0 = impl_f(p0); (void)subject0; subject0.tag == 1 ? subject0.value : ({ int subject1 = (p0 == 1LL); (void)subject1; subject1 == 1 ? 1LL : 2LL; }); });",
+    "}", "long long kite_g(long long s0) { return impl_g(s0); }", "",
+  ].join("\n"))
+  expect dump_header("a.kite", source) == ok([
+    "long long kite_g(long long s0);", "",
+  ].join("\n"))
+}
+
+test "typed: what it can't compile" {
+  expect typed_error("") == "1:1: error: expected a function"
+  expect typed_error("fn f() -> Int { x }") == "1:17: error: unknown name 'x'; did you mean 'f'?"
+  expect typed_error("fn f() -> Int { 1 * 2 }") == "1:19: error: unsupported operator *"
+  expect typed_error("type Int { x: Int }\nfn f() -> Int { 1 }") == "1:1: error: type 'Int' is reserved or already declared"
+  expect typed_error("enum E { a(Int, Int) }\nfn f() -> Int { 1 }") == "1:10: error: cannot compile case 'a' with multiple payloads"
+  expect typed_error("type A { b: B }\ntype B { c: C }\ntype C { x: Int }\nfn f() -> Int { 1 }") == "1:1: error: record nesting limited to one level"
+  expect typed_error("fn f(x: Result<Option<Int>, String>) -> Int { 1 }") == "1:16: error: expected Int, Bool or enum, found Option<Int>"
+  expect typed_error("fn f() -> Int { let x = 1 x }") == "1:1: error: expected one expression per block"
+  expect typed_error("fn f(x: Bool) -> Int { if x { 1 } else { true } }") == "1:24: error: branches have different types"
+  expect typed_error("fn f(x: Int) -> Int { match x { 1 -> 1, _ -> 2 } }") == "1:23: error: match needs Bool or an enum"
+  expect typed_error("fn f(x: Int) -> Int { some(1) }") == "1:27: error: some needs a concrete Option or Result type"
+  expect typed_error("fn f(xs: List<Int>) -> Int { xs.fold(0, (a, a) -> a) }") == "1:37: error: expected distinct fold parameters"
+  expect typed_error("fn f() -> Bool { 1 }") == "1:1: error: expected Bool result, found Int"
+}
+
+test "typed: the first error wins" {
+  expect typed_error("fn f() -> Int { true }\nfn g() -> String { 1 }") == "2:11: error: expected Int, Bool or enum, found String"
+  expect typed_error("fn f() -> Int { f() }\nfn g() -> Int { true }") == "2:1: error: expected Int result, found Bool"
+  expect typed_error("fn f() -> Bool { (1 * 2) == true }") == "1:21: error: unsupported operator *"
+  expect typed_error("fn f() -> Bool { (1 == true) == (1 * 2) }") == "1:21: error: == needs two Int operands"
+}
+
+test "typed: a call that comes back" {
+  expect typed_error("fn f() -> Int { f() }") == "1:1: error: recursive call to f"
+  expect typed_error("fn f() -> Int { h() }\nfn g() -> Int { f() }\nfn h() -> Int { g() }") == "1:1: error: recursive call to f"
+  expect typed_error("fn f() -> Int { h() + g() }\nfn g() -> Int { f() }\nfn h() -> Int { h() }") == "1:1: error: recursive call to f"
+  expect typed_error("fn f() -> Int { g() + g() }\nfn g() -> Int { 1 * 1 }") == "2:19: error: unsupported operator *"
+}

@@ -1,0 +1,47 @@
+// Records, optionals and enums with values, and the functions that stay private because of them.
+
+enum Choice { default, other }
+type Request { item: Item, fallback: Int }
+type Item { choice: Option<Choice>, amount: Option<Int>, active: Option<Bool> }
+fn selectItem(x: Request) -> Int {
+  match x.item.choice {
+    some(c) -> if c == default && enabled(x.item.active) {
+      match x.item.amount { some(n) -> n none -> x.fallback }
+    } else { 0 }
+    none -> x.fallback
+  }
+}
+type Data { class: Choice, enabled: Bool, amount: Int }
+type Underscore { _: Int }
+fn underscore() -> Underscore { Underscore { _: 42 } }
+fn switch(input: Data) -> Choice {
+  if input.enabled && input.amount >= 9007199254740993 { input.class } else { other }
+}
+fn unpack(x: Data) -> Data { echoData(copy(x)) }
+fn copy(x: Data) -> Data {
+  match x.class {
+    default -> Data { amount: x.amount, class: other, enabled: !x.enabled }
+    other -> if x.enabled { x } else { echoData(x) }
+  }
+}
+fn echoData(x: Data) -> Data { x }
+fn read(x: Data) -> Int { unpack(x).amount }
+fn flag(x: Bool) -> Bool { x }
+fn maybe(x: Int, keep: Bool) -> Option<Int> { if keep { some(x) } else { none } }
+fn resolve(x: Option<Int>) -> Result<Int, Choice> {
+  match x { some(n) -> ok(n) none -> err(other) }
+}
+fn enabled(x: Option<Bool>) -> Bool { match x { some(b) -> b none -> false } }
+fn value(x: Result<Int,Choice>) -> Int {
+  match x { ok(n) -> n err(reason) -> if reason == other { 7 } else { 8 } }
+}
+fn probe(n: Int, keep: Bool) -> Int { value(resolve(maybe(n, enabled(some(keep))))) }
+enum Box { empty, full(Int) }
+fn box(n: Int) -> Box { full(n) }
+fn number(x: Int) -> Int { nested(box(x), 0) }
+fn nested(b: Box, x: Int) -> Int {
+  match b {
+    empty -> 0
+    full(x) -> match box(x) { full(y) -> if y == x { x } else { 0 } empty -> 0 }
+  }
+}
