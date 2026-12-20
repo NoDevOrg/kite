@@ -39,7 +39,7 @@ check todos 3
 ./expect-check.sh
 # The typed compiler from both builds of kite.
 KITE=.build/release/kite ./typed-check.sh
-./build.sh "$scratch/kite"
+CC="${CC:-clang}" ./build.sh "$scratch/kite"
 KITE="$scratch/kite" ./typed-check.sh
 ./cross-check.sh
 if [ "$part" = programs ]; then
