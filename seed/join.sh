@@ -6,4 +6,4 @@ set -eu
 [ "$#" = 1 ] || { echo "usage: seed/join.sh <folder>" >&2; exit 2; }
 parts=$(cd "$(dirname "$0")/../compiler" && pwd)
 cat "$parts/lexer.kite" "$parts/parser.kite" "$parts/checker.kite" "$parts/emitter.kite" \
-  "$parts/interpreter.kite" > "$1/compiler.kite"
+  "$parts/interpreter.kite" "$parts/typed.kite" > "$1/compiler.kite"

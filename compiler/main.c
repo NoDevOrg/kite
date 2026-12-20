@@ -1,10 +1,12 @@
-// The `kite` that is written in Kite. `dump-tokens <file>`, `dump-ast <file>`, `check <file> [--json]`,
-// `test <file> [flags]`, `watch <file>` and `emit-program <file>` have the output and exit status of the Swift-built
+// The `kite` that is written in Kite. Every command has the output and exit status that it has in the Swift-built
 // kite. build.sh compiles this with seed/compiler.c, the C for the parts in this folder, and with runtime/kite.c.
 #define _XOPEN_SOURCE 700  // POSIX, with realpath and SIGXFSZ
 #define _DARWIN_C_SOURCE  // st_mtimespec
 #include <errno.h>
+#include <fcntl.h>
+#ifndef __wasi__
 #include <signal.h>
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -14,6 +16,22 @@
 
 #include "kite.h"
 
+#ifdef __wasi__
+// WASI has no file owners or modes, and no mkstemp. A new file is named from a counter, which --record
+// needs only to write one file next to the one it replaces.
+#define fchown(file, user, group) ((void)(user), (void)(group), 0)
+#define fchmod(file, mode) 0
+static int mkstemp(char *name) {
+  char *x = name + strlen(name) - 6;
+  for (unsigned n = 0; n < 1000000; n++) {
+    snprintf(x, 7, "%06u", n);
+    int file = open(name, O_RDWR | O_CREAT | O_EXCL, 0600);
+    if (file >= 0 || errno != EEXIST) return file;
+  }
+  return -1;
+}
+#endif
+
 #ifdef __APPLE__
 #define MODIFIED(file) (file).st_mtimespec
 #else
@@ -21,21 +39,25 @@
 #endif
 
 extern KFn kv_dump_tokens, kv_dump_ast, kv_dump_diagnostics, kv_dump_diagnostics_json, kv_check_unreadable, kv_dump_program, kv_dump_tests;
+extern KFn kv_dump_c, kv_dump_header, kv_dump_swift, kv_dump_ts;
 static const struct {
   const char *name, *flag;
   KFn *function;
   KFn *unreadable;  // prints the error for a file that can't be read, if that isn't a line of text
   bool timed;  // the result of a program that parses ends where the time goes
-  bool apart;  // errors go to stderr, because stdout is for the C
+  bool apart;  // errors go to stderr, because stdout is for code
 } commands[] = {
   {"dump-tokens", NULL, &kv_dump_tokens, NULL, false, false},
   {"dump-ast", NULL, &kv_dump_ast, NULL, false, false},
   {"check", NULL, &kv_dump_diagnostics, NULL, true, false},
   {"check", "--json", &kv_dump_diagnostics_json, &kv_check_unreadable, false, false},
   {"emit-program", NULL, &kv_dump_program, NULL, false, true},
+  {"emit-c", NULL, &kv_dump_c, NULL, false, true},
+  {"emit-header", NULL, &kv_dump_header, NULL, false, true},
+  {"emit-swift", NULL, &kv_dump_swift, NULL, false, true},
+  {"emit-ts", NULL, &kv_dump_ts, NULL, false, true},
 };
 enum { COMMANDS = sizeof commands / sizeof *commands };
-static const char *const swift_only[] = {"emit-c", "emit-header", "emit-swift", "emit-ts"};
 
 // Reads a whole file into memory that the caller frees. Returns false if it can't.
 static bool read_file(const char *path, KText *text) {
@@ -70,11 +92,12 @@ static double milliseconds(void) {
 static int print_usage(const char *program) {
   fprintf(stderr,
           "usage: %s dump-tokens|dump-ast|emit-program <file.kite>\n"
+          "       %s emit-c|emit-header|emit-swift|emit-ts <file.kite>\n"
           "       %s check <file.kite> [--json]\n"
           "       %s test <file.kite> [--json] [--quiet] [--record] [--max-failures N]\n"
           "       %*s [--max-steps N] [--max-update-steps N] [--max-memory MB] [--max-items N]\n"
           "       %s watch <file.kite>\n",
-          program, program, program, (int)strlen(program) + 17, "", program);
+          program, program, program, program, (int)strlen(program) + 17, "", program);
   return 2;
 }
 
@@ -303,14 +326,10 @@ int main(int argc, char **argv) {
     // As in the Swift build, the flags of a watch do nothing.
     if (watches) return watch(options.path);
     // At a limit on the size of files, a write fails then, and doesn't end the process.
+#ifdef SIGXFSZ
     if (options.record) signal(SIGXFSZ, SIG_IGN);
+#endif
     return test(&options, started);
-  }
-  for (size_t j = 0; argc > 1 && j < sizeof swift_only / sizeof *swift_only; j++) {
-    if (strcmp(argv[1], swift_only[j]) == 0) {
-      fprintf(stderr, "kite: %s needs the kite that is built with Swift for now, see README.md\n", argv[1]);
-      return 2;
-    }
   }
   const char *flag = argc == 4 ? argv[3] : NULL;
   int i = 0;
