@@ -94,7 +94,7 @@ fn lex_digits_end(src: List<Int>, start: Int) -> Int {
 // that the parser can say that Kite doesn't have them.
 fn lex_symbol_size(src: List<Int>, i: Int) -> Int {
   let pair = src.slice(i, i + 2).decode_utf8()
-  if ["->", "==", "!=", "<=", ">=", "&&", "||", "+=", "-=", "*="].contains(pair) { return 2 }
+  if ["->", "==", "!~", "<=", ">=", "&&", "||", "+=", "-=", "*="].contains(pair) { return 2 }
   // { } ( ) [ ] , : . + - * / % < > ! = ?
   let single = [123, 125, 40, 41, 91, 93, 44, 58, 46, 43, 45, 42, 47, 37, 60, 62, 33, 61, 63]
   if single.contains(src[i]) { 1 } else { 0 }
