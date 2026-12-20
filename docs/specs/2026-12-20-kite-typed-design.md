@@ -123,8 +123,16 @@ Each break below compiled, and the script named exited with a status other than 
 | The driver's usage lacks `emit-swift` | `bootstrap-check.sh` |
 | The C doesn't trap on overflow | `seed-check.sh`, by the `cksum`, and `typed-check.sh --no-swift`, where Node expects a trap |
 | A parameter can be there twice | `seed-check.sh`, through `compiler-check.sh` |
+| A `kite` exits with 3 for a rejected source | `compiler-check.sh` |
 | The Swift wrapper turns a Bool around | `typed-check.sh`, and not with `--no-swift`, which leaves Swift out |
 | TypeScript passes an absent value as present | `typed-check.sh --no-swift` |
+
+## Code review
+
+Two rounds with gpt-6.2-sol, which approved the second. It found no input on which the builds differ, in 532 of its own.
+
+- Fixed: with `KITE` set, `check.sh` skipped the Swift build in the typed scripts. `compiler-check.sh` took any status for a rejected source, and `typedcheck.py` counted one error of the checker as one of the typed compiler. `seed-check.sh` claimed more than it ran, and a field in `typed.kite` was never read.
+- Declined: a `KITE` that is a bare name on the `PATH`. It works in `compiler-check.sh` and not in the others, which exit with 1 and no message. `KITE` is a path in every script.
 
 ## Not in this change
 
