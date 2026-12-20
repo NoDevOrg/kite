@@ -112,7 +112,15 @@ exercise() {
   echo "$out" | grep -q '^5 passed, 0 failed in ' || fail "$label: test effects.kite says: $(echo "$out" | tail -n 1)"
   (cd "$work/run" && "$@" emit-program compiler.kite) > "$work/run/out.c" || fail "$label: emit-program of the compiler fails"
   cmp -s seed/compiler.c "$work/run/out.c" || fail "$label: emit-program of the compiler doesn't print seed/compiler.c"
-  say "ran $label: check, test and the seed, which it reproduces byte for byte"
+  # --record replaces the file through a temporary one, which the WebAssembly build makes in its own way.
+  rm -rf "$work/record"
+  mkdir "$work/record"
+  printf 'test "sum" {\n  expect 1 + 2\n}\n' > "$work/record/sum.kite"
+  out=$(cd "$work/record" && "$@" test sum.kite --record 2>&1) || fail "$label: test --record exits $? and says: $out"
+  [ "$(cat "$work/record/sum.kite")" = "$(printf 'test "sum" {\n  expect 1 + 2 == 3\n}')" ] ||
+    fail "$label: test --record left: $(cat "$work/record/sum.kite")"
+  [ "$(ls -A "$work/record")" = sum.kite ] || fail "$label: test --record left other files: $(ls -A "$work/record" | tr '\n' ' ')"
+  say "ran $label: check, test, --record and the seed, which it reproduces byte for byte"
 }
 
 ran=0
