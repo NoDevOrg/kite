@@ -22,7 +22,8 @@
 6. **Messages that can't appear are left out (my call).** The checker runs first and rejects the sources that would reach them. The table below has the reason for each, and `tools/typedcheck.py` fails when Swift has a message that is neither pinned nor in that list.
 7. **The five scripts take `KITE` and `--no-swift` (coordinator for either build, my call for the form).** `typed-check.sh` runs all five. `--no-swift` leaves out the callers that are written in Swift. C, TypeScript and WebAssembly stay.
 8. **The sources that the scripts compile move to `fixtures/typed/` (my call).** The scripts, `seed-check.sh` and `typedcheck.py` then read the same files.
-9. **`seed-check.sh` checks the four commands with only a C compiler and a shell (my call for the split).** It runs `compiler-check.sh`, pins the `cksum` of the 20 outputs, and calls the compiled C from a C program. Node and Zig come from mise, so the Linux seed jobs install mise after `seed-check.sh` has finished and then run `typed-check.sh --no-swift` with the same `kite`.
+9. **`seed-check.sh` checks the four commands with only a C compiler and a shell (my call for the split).** It runs `compiler-check.sh`, which calls compiled code from C, pins the `cksum` of 20 outputs and compiles the C among them. Node and Zig come from mise, so the Linux seed jobs install mise after `seed-check.sh` has finished, build `kite` from the seed again and run `typed-check.sh --no-swift` with it.
+10. **Nothing is printed before everything is checked (from the review).** The wrappers of one function can be thousands of times as long as the source, and an error in a later function has to win over the item limit. Only the text that the command prints is made.
 
 ## Order
 
@@ -39,11 +40,15 @@ Inside a body, these are easy to get wrong:
 
 - An `if` without `else` fails before its condition is looked at. An operator fails after both its sides.
 - The number of a `match` is given after its subject and before its arms. The number of an addition is given after both sides. The number of a `fold` is given after its list and its seed.
-- The pattern of an arm is checked after the body of the arm before it.
+- The pattern of an arm is checked after the body of the arm before it, and so is whether that body is a list. An `if` checks for a list after both its branches.
+- The fields of a record literal are compiled in the order of the declaration, and each is checked before the next. Whether the record is flat and has every field once comes before all of them.
+- A call checks the number and the labels of its arguments first, then each argument as soon as it is compiled. A `fold` checks its list, the shape of its arguments and their names before the seed.
+- A subtraction and a minus sign count as additions. The three counters start at 0 in each function.
+- The result of a function and the parameters of a call give the expected type, which blocks, branches and arms pass on. The value in a case, a field, an operand, a subject, a seed and the body of a `fold` get none.
 - A name is first a local, then a case, then a parameter.
 - A block has no place of its own, so its error is at the place of what is around it.
 
-Swift's sets and dictionaries have another order in every process. Four are in use. `seen`, `names` and `recordNames` only answer whether something is in them. `calls` is sorted before the walk. `tags.values` is only counted, and `snapshots` is only looked up and counted. So the output doesn't depend on them, and the `runs` group checks that.
+Swift's sets and dictionaries have another order in every process. They only matter where something goes through them in order, and nothing does. `seen`, `names` and `recordNames` only answer whether something is in them. `calls` is sorted before the walk. `tags.values` is only counted, and `snapshots` is only looked up and counted. So the output doesn't depend on them, and the `runs` group checks that.
 
 ## Messages that can't appear
 
@@ -59,16 +64,19 @@ Swift's sets and dictionaries have another order in every process. Four are in u
 As for the other commands:
 
 - Wrong usage exits with 2 and prints usage on stderr. Each build prints its own.
-- The driver's limit of 20,000,000 items holds for the source and for the output. The Kite code traps over it, and the driver exits with 3.
+- The driver's limit of 20,000,000 items holds for the source, the output and every text in between. The Kite code traps over it, and the driver exits with 3.
 - Code that nests deeper than 100,000 calls can follow stops the parser.
-- The driver reads anything that `fopen` can read, and Swift only regular files.
+- The driver reads anything that `fopen` can read, and Swift only regular files. Swift also repairs a path that isn't UTF-8 before it opens the file, and the driver opens the path as given.
+- When stdout can't be written, the driver exits with 3 and Swift with 0.
+- Swift crashes on an expression that is too deep for its stack of 1 GB, such as a sum of 2,250,000 numbers. The Kite code goes through it.
 
 ## Checks
 
 `tools/typedcheck.py` runs both builds on each input with all four commands and compares stdout, stderr and the exit status.
 
-- **Files.** Every tracked `.kite` file and the joined compiler. Then every function of those files by itself, with the types and enums of its file and the functions it calls, because a file stops at its first error.
+- **Files.** Every tracked `.kite` file and the joined compiler. Then every function of those files by itself, with the types and enums of its file and the functions it calls, because a file stops at its first error. The group says how many of them compile and how many get past the checker.
 - **Scripts.** Every source that the five scripts compile or reject, read from the scripts and from `fixtures/typed/`.
+- **Limits.** A source of 1.5 KB whose C is over the item limit, with an error in a later function.
 - **Errors.** At least one source for each place in the three Swift files that throws, with the place and the message written out.
 - **Runs.** Swift's output is the same in 20 runs.
 - **Nesting.** Deep and long sources.

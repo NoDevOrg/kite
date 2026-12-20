@@ -18,6 +18,21 @@ Goal: the `kite` that a C compiler builds from the seed prints for `emit-c`, `em
 
 The order of errors. When each number is given out. What an expression gets as the expected type. Which messages are claimed to be out of reach. Checks that can't fail.
 
+## Changes from review
+
+A different model reviewed the design and this plan against the code. These points win over the tasks below.
+
+1. `typed_source` makes no text before every body and the recursion have been checked. It built each function's C on the way, and a source of 1.5 KB trapped at the item limit where Swift reports an error in a later function.
+2. The design now has the order inside record literals, calls and folds, the scope of the counters, and where the expected type goes. The draft already did all of it. The reviewer's programs are in the `errors` group.
+3. The design lists four more differences between the builds: paths that aren't UTF-8, texts in between that are over the item limit, a full disk, and expressions that crash Swift.
+4. The first update of the seed starts from the Swift build, because the committed seed has no `dump_c`.
+5. `seed-check.sh` deletes its `kite`, so the CI step after it builds one again, with the same compiler.
+6. The comparison says how many inputs compile, how many reach the typed compiler and how many it rejects, and fails if one of these is 0. It compares bytes in Python. It counts throwing places, not messages.
+7. A function that is compared by itself takes only the types that it needs, so that another type of its file can't reject it first.
+8. No `fixtures/typed/calls.c`. `compiler-check.sh` has a caller in C already, and needs neither mise nor Node. The rejected sources stay in the scripts.
+
+Not taken: nothing. The reviewer's note that the checker can take exponential time is true of both builds and older than this change.
+
 ## Tasks
 
 Each ends in a commit.
@@ -42,7 +57,7 @@ The groups of the design, as `typed` and `typed-sanitized`.
 
 ### 4. The seed without Swift, and CI
 
-Files: `seed-check.sh`, `fixtures/typed/calls.c`, `.github/workflows/ci.yml`.
+Files: `seed-check.sh`, `.github/workflows/ci.yml`.
 
 The typed step of `seed-check.sh` and its numbers. `typed` joins the job of the lexer and the parser, and `typed-sanitized` the sanitized one. The Linux seed jobs get mise as a later step.
 
