@@ -1,5 +1,4 @@
-# Tools that ./check.sh needs besides Swift. Run `mise install` to fetch them.
-# Clang comes with the Swift toolchain on Linux and with Xcode on macOS.
+# Tools that ./check.sh needs besides a C compiler (Clang), Python 3 and a shell. Run `mise install` to fetch them.
 [tools]
 jq = "1.8.2"
 node = "24"

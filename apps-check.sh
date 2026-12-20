@@ -10,8 +10,8 @@ apps="$PWD/examples/apps"
 cases() {
   local kite="${KITE:-}" work rows
   if [ -z "$kite" ]; then
-    swift build -c release
-    kite="$PWD/.build/release/kite"
+    ./build.sh build/kite
+    kite="$PWD/build/kite"
   fi
   work=$(mktemp -d)
   # shellcheck disable=SC2064 # Expand now, while the local is in scope.

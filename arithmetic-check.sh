@@ -3,12 +3,12 @@
 #
 # usage: [KITE=<kite>] [CC=<compiler>] ./arithmetic-check.sh
 #
-# KITE is the kite to check, .build/release/kite unless it's set.
+# KITE is the kite to check, build/kite unless it's set.
 set -euo pipefail
 cd "$(dirname "$0")"
 # Put the tools pinned in mise.toml on PATH. The script changes directory later.
 eval "$(mise env -s bash)"
-kite=$(realpath "${KITE:-.build/release/kite}")
+kite=$(realpath "${KITE:-build/kite}")
 source="$PWD/fixtures/typed/arithmetic.kite"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

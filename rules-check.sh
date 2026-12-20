@@ -1,19 +1,16 @@
 #!/usr/bin/env bash
 # Compiles examples/rules.kite and calls it from Swift (native) and Node (Wasm).
 #
-# usage: [KITE=<kite>] [CC=<compiler>] ./rules-check.sh [--no-swift]
+# usage: [KITE=<kite>] [CC=<compiler>] ./rules-check.sh
 #
-# KITE is the kite to check, .build/release/kite unless it's set. --no-swift leaves out the caller in Swift.
+# KITE is the kite to check, build/kite unless it's set. The caller in Swift runs where there is a swiftc, and is
+# skipped with a line that says so where there isn't.
 set -euo pipefail
 cd "$(dirname "$0")"
-case "$#:${1:-}" in
-  0:) swift=1 ;;
-  1:--no-swift) swift= ;;
-  *) echo "usage: ./rules-check.sh [--no-swift]" >&2; exit 2 ;;
-esac
+if [ "$#" -ne 0 ]; then echo "usage: ./rules-check.sh" >&2; exit 2; fi
 # Put the tools pinned in mise.toml on PATH. The script changes directory later.
 eval "$(mise env -s bash)"
-kite=$(realpath "${KITE:-.build/release/kite}")
+kite=$(realpath "${KITE:-build/kite}")
 source="$PWD/examples/rules.kite"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -45,9 +42,11 @@ precondition(button(card: nil).label == .addCard && !button(card: nil).disabled)
 precondition(button(card: .cardExpired).label == .updateCard)
 SWIFT
 ${CC:-clang} -O2 -Wall -Wextra -Werror -include rules.h -c rules.c
-if [ -n "$swift" ]; then
+if command -v swiftc >/dev/null; then
   swiftc -import-objc-header rules.h rules.swift main.swift rules.o -o native
   ./native
+else
+  echo "rules-check: skipped the Swift caller, because there is no swiftc"
 fi
 zig cc -target wasm32-freestanding -Oz -s -nostdlib -Wl,--no-entry \
   -Wl,--export=__heap_base -Wl,--export=kite_room_left \

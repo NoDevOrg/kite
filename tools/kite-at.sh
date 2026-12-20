@@ -4,7 +4,8 @@
 #   tools/kite-at.sh HEAD build/kite-head
 #   KITE_REFERENCE=build/kite-head ./bootstrap-check.sh lexer
 #
-# The checks then print the first line that differs between that build and the driver for each input.
+# The checks then print the first line that differs between that build and the driver for each input. It also builds
+# the kite for ./seed/update.sh when the committed seed no longer fits runtime/.
 #
 # usage: tools/kite-at.sh <commit> <output>
 set -eu

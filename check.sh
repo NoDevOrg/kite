@@ -1,19 +1,20 @@
 #!/usr/bin/env bash
-# Builds kite and runs every check. CI runs it in parts, as separate jobs.
+# Builds kite from the seed and runs every check. CI runs it in parts, as separate jobs.
 #
 # usage: ./check.sh [programs | <part of bootstrap-check.sh>...]
 #
-# `./check.sh lexer checker` compares those two parts of the compiler that is written in Kite with the Swift
-# ones, as ./bootstrap-check.sh does. `./seed-check.sh` checks the kite that a C compiler builds from the
-# seed, and `./check.sh programs` everything else.
+# `./check.sh lexer checker` checks those two parts of the compiler that is written in Kite against their pins, as
+# ./bootstrap-check.sh does. `./seed-check.sh` checks the kite that a C compiler builds from the seed, and
+# `./check.sh programs` everything else. CC is the C compiler, clang unless it's set.
 set -euo pipefail
 cd "$(dirname "$0")"
 # Put the tools pinned in mise.toml on PATH. The script changes directory later.
 eval "$(mise env -s bash)"
 
-swift build -c release
 part="${1:-all}"
 if [ "$#" -gt 0 ] && [ "$*" != programs ]; then exec ./bootstrap-check.sh "$@"; fi
+CC="${CC:-clang}" ./build.sh build/kite
+export KITE="$PWD/build/kite"
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 
@@ -22,7 +23,7 @@ check() {
   local file="$1.kite" count="$2"
   cp "examples/$file" "$scratch/$file"
   echo "$file"
-  .build/release/kite test "$scratch/$file" --json |
+  "$KITE" test "$scratch/$file" --json |
     tee "$scratch/report.json"
   jq -e --argjson count "$count" \
     '.passed == $count and .failed == 0 and .snapshots_written == 0' \
@@ -37,10 +38,7 @@ check rules 3
 check todos 3
 
 ./expect-check.sh
-# The typed compiler from both builds of kite.
-KITE=.build/release/kite ./typed-check.sh
-CC="${CC:-clang}" ./build.sh "$scratch/kite"
-KITE="$scratch/kite" ./typed-check.sh
+./typed-check.sh
 ./cross-check.sh
 if [ "$part" = programs ]; then
   ./program-check.sh
