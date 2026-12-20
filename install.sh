@@ -11,7 +11,7 @@ root=$(cd "$(dirname "$0")" && pwd)
 prefix=${PREFIX:-$HOME/.local}
 work=$(mktemp -d)
 staged=
-trap 'rm -rf "$work" $staged' EXIT
+trap 'rm -rf "$work"; [ -z "$staged" ] || rm -f -- "$staged"' EXIT
 trap 'exit 1' HUP INT TERM
 
 "$root/build.sh" "$work/kite"
