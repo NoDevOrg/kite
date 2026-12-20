@@ -28,8 +28,10 @@ done
 
 reject() {
   echo "$1" > "$work/bad.kite"
-  if "$kite" emit-c "$work/bad.kite" > "$work/out" 2> "$work/error"; then
-    echo "unexpectedly compiled $1" >&2
+  status=0
+  "$kite" emit-c "$work/bad.kite" > "$work/out" 2> "$work/error" || status=$?
+  if [ "$status" != 1 ]; then
+    echo "should exit with 1 and not $status: $1" >&2
     exit 1
   fi
   test ! -s "$work/out"

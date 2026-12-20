@@ -98,7 +98,7 @@ enum TypedOp {
   // number of the fold, the list, the type of its items and how many variables there were.
   ty_fold(List<Arg>, Loc)
   ty_seeded(TypedTerm, List<String>, Expr, Loc)
-  ty_folded(Int, TypedTerm, TypedType, Int, Loc)
+  ty_folded(Int, TypedTerm, TypedType, Int)
 }
 
 // What each command prints, or its error.
@@ -600,11 +600,11 @@ fn typed_function(scope: TypedScope, size: Int) -> Result<(TypedCode, Set<String
           ty_bind(TypedVariable { name: names[0], kind: seed, code: "acc" + id }),
           ty_bind(TypedVariable { name: names[1], kind: item, code: "item" + id }), ty_expr(body, none, at),
           ty_need(seed, "fold body must match seed type " + typed_name(seed), false, at),
-          ty_folded(folds, list, item, variables.count, at),
+          ty_folded(folds, list, item, variables.count),
         ]
         folds = folds + 1
       }
-      ty_folded(number, list, item, outer, at) -> {
+      ty_folded(number, list, item, outer) -> {
         while variables.count > outer, max variables.count { variables = variables.drop_last() }
         let body = terms[terms.count - 1]
         let seed = terms[terms.count - 2]

@@ -155,7 +155,7 @@ typed() {
   sum=$(cat typed/*.emit-* | cksum)
   [ "$sum" = "$printed" ] ||
     fail "the cksum of what the typed compiler prints is $sum, not $printed. If bootstrap-check.sh typed passes and you changed one of the files, change it here"
-  echo "seed-check: emit-c, emit-header, emit-swift and emit-ts print what they should for 5 files, with the cksum $sum. The C builds and returns, traps and is rejected as it should"
+  echo "seed-check: emit-c, emit-header, emit-swift and emit-ts print what they should for 5 files, with the cksum $sum. The C builds, and compiler-check.sh passes"
 }
 
 # Programs, each with how many of its tests pass and fail. The same files as in program-check.sh, then the

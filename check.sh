@@ -38,7 +38,7 @@ check todos 3
 
 ./expect-check.sh
 # The typed compiler from both builds of kite.
-./typed-check.sh
+KITE=.build/release/kite ./typed-check.sh
 ./build.sh "$scratch/kite"
 KITE="$scratch/kite" ./typed-check.sh
 ./cross-check.sh

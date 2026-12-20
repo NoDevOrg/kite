@@ -393,7 +393,9 @@ def message_kinds():
     for key in ERRORS:
         message = re.sub(r" \d$", "", key.split(": ", 1)[1])
         if message != "issue.message":
-            kinds[message] = "".join(".+" if i % 2 else re.escape(part) for i, part in enumerate(re.split(r"(\\\(.*?\))", message)))
+            # These two are always one word, which tells `some needs Int` from the checker's `for needs a pattern that`.
+            holes = {"\\(name)": r"\w+", "\\(payload.name)": r"\w+"}
+            kinds[message] = "".join(holes.get(part, ".+") if i % 2 else re.escape(part) for i, part in enumerate(re.split(r"(\\\(.*?\))", message)))
     return kinds
 
 
