@@ -25,6 +25,7 @@ import diagcheck
 import lexcheck
 import parsecheck
 import randomcheck
+import census
 import pins
 from lexcheck import KITE, MAX_ITEMS, REFERENCE, ROOT, calls_in_interpreter, expect_count, first_difference, is_utf8
 from lexcheck import over_the_limit, read, run, tracked
@@ -391,10 +392,12 @@ def constructs(driver):
         nodes |= set(re.findall(rb"(?m)^\d+ ((?:ex|st|pat)_\w+)", dump))
     if wrong:
         sys.exit("\n".join(wrong[:20]) + f"\n{len(wrong)} of {len(sources)} sources are wrong")
-    missing = {kind for kind in parsecheck.node_kinds() if re.match("(ex|st|pat)_", kind)} - {node.decode() for node in nodes}
+    kinds = parsecheck.node_kinds() | parsecheck.kite_node_kinds()
+    missing = {kind for kind in kinds if re.match("(ex|st|pat)_", kind)} - {node.decode() for node in nodes}
     # Every runtime name that the emitter can write.
     names = set(re.findall(r"\bk_[a-z_]+\b|\bK_[A-Z_]+\b", "\n".join(
         line for line in read("Sources/kite/ProgramCompiler.swift").decode().split("\n") if not line.strip().startswith("//"))))
+    names |= set(re.findall(r"\bk_[a-z_]+\b|\bK_[A-Z_]+\b", census.code("emitter")))
     missing |= names - {name.decode() for name in re.findall(rb"\bk_[a-z_]+\b|\bK_[A-Z_]+\b", written)}
     if missing or len(nodes) < 35 or len(names) < 60:
         sys.exit(f"no construct uses {sorted(missing)}, or too few are known: {len(nodes)} kinds of node and {len(names)} names")

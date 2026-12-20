@@ -26,6 +26,7 @@ import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 
+import census
 import pins
 from pins import KITE, REFERENCE, SWIFT_REFERENCE
 from lexcheck import ROOT, calls_in_interpreter, expect_count, first_difference, read, run, tracked
@@ -403,9 +404,13 @@ def coverage(driver):
             missing.append(text)
     if missing or len(named) != len(UNREACHABLE):
         sys.exit(f"no case in testcases.py has {missing}\nand Interpreter.swift doesn't have {set(UNREACHABLE) - named}")
+    kite_places = census.calls("interpreter", ["run_fail"], 0)
+    missing, _ = census.missing(kite_places, pinned)
+    if missing:
+        sys.exit(f"no case in testcases.py has the message of {missing} in compiler/interpreter.kite")
     return (
         f"{len(messages())} messages in Interpreter.swift and Runner.swift are in a pinned case, except {len(UNREACHABLE)} that the checker "
-        "reports first")
+        f"reports first. So are the messages of {census.summary(kite_places, 'interpreter')}")
 
 
 def steps(driver):

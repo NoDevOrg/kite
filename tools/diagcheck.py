@@ -26,6 +26,7 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 import parsecheck
+import census
 import pins
 from lexcheck import KITE, MAX_ITEMS, REFERENCE, ROOT, calls_in_interpreter, expect_count, first_difference, is_utf8
 from lexcheck import over_the_limit, read, reference, run, tracked
@@ -478,6 +479,10 @@ def errors(driver):
     if places != (labels - OTHERS) | CANNOT_REPORT | HELPERS:
         sys.exit(f"Checker.swift reports in other places than ERRORS lists: {sorted(places ^ ((labels - OTHERS) | CANNOT_REPORT | HELPERS))}")
     cases = error_cases()
+    kite_places = census.calls("checker", ["check_report"], 1)
+    missing, _ = census.missing(kite_places, [message.split(" ", 1)[1] for _, _, wanted, _ in cases for message in wanted])
+    if missing:
+        sys.exit(f"no case in ERRORS has the message of {missing} in compiler/checker.kite")
     comparison = Comparison(driver, group="errors")
     found = comparison.data([(repr(source.decode()), source) for _, source, _, _ in cases])
     wrong = []
@@ -492,7 +497,7 @@ def errors(driver):
     count = sum(len(wanted) for _, _, wanted, _ in cases)
     return (
         f"{len(cases)} sources with {count} errors give the same text and JSON, from all {len(labels - OTHERS)} places in Checker.swift "
-        "that can report, and so do 3 unreadable paths")
+        f"that can report, and so do 3 unreadable paths. They have the messages of {census.summary(kite_places, 'checker')}")
 
 
 # Every byte in a string, and characters of each length in UTF-8. The parser's error shows the string.

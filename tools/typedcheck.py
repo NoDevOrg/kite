@@ -23,6 +23,7 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 import parsecheck
+import census
 import pins
 from lexcheck import KITE, MAX_ITEMS, REFERENCE, ROOT, calls_in_interpreter, expect_count, first_difference, is_utf8
 from lexcheck import over_the_limit, read, run, tracked
@@ -431,6 +432,10 @@ def errors(driver):
     if wrong or not all(ERRORS.values()):
         sys.exit(f"typedcheck.py should have a source or a reason for each place that throws, and has not for {sorted(wrong)}")
     cases = pinned()
+    kite_places = census.calls("typed", ["check_report", "typed_fail"], 1) + census.calls("typed", ["ty_fail", "err"], 0)
+    missing, _ = census.missing(kite_places, [message for _, _, message in cases])
+    if missing:
+        sys.exit(f"no case in ERRORS has the message of {missing} in compiler/typed.kite")
     for (source, place, message), (error, _) in zip(cases, Comparison(driver, "errors").data([(repr(source), source) for source, _, _ in cases])):
         if error != f"{place}: error: {message}".encode():
             sys.exit(f"{source.decode(errors='replace')}\nshould have the error {place}: {message}\nbut has {error}")
@@ -439,7 +444,8 @@ def errors(driver):
         sys.exit("the commands should say that they can't read a missing file")
     return (
         f"{len(cases)} sources give the pinned errors, from {len(ERRORS)} of the {len(places)} places that throw, and the other "
-        f"{len(UNREACHABLE)} can't be reached. 2 paths that can't be read give the same error")
+        f"{len(UNREACHABLE)} can't be reached. 2 paths that can't be read give the same error. They have the messages of "
+        f"{census.summary(kite_places, 'typed')}")
 
 
 def script_sources():

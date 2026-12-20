@@ -18,6 +18,7 @@ import re
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
+import census
 import pins
 from lexcheck import MAX_ITEMS, REFERENCE, ROOT, Comparison, expect_count, first_difference, in_interpreter, is_utf8
 from lexcheck import over_the_limit, read, reference, run, tracked
@@ -161,6 +162,10 @@ def errors(driver):
     if places != labels | CANNOT_FAIL | HELPERS:
         sys.exit(f"Parser.swift can fail in other places than ERRORS lists: {sorted(places ^ (labels | CANNOT_FAIL | HELPERS))}")
     cases = error_cases()
+    kite_places = kite_census()
+    missing, _ = census.missing(kite_places, [message for _, _, _, message in cases])
+    if missing:
+        sys.exit(f"no case in ERRORS has the message of {missing} in compiler/parser.kite")
     comparison = Comparison(driver, COMMAND, "errors")
     results = comparison.data([(repr(source), source) for _, source, _, _ in cases])
     wrong = []
@@ -171,7 +176,9 @@ def errors(driver):
             wrong.append(f"{label}: {source!r} should print {wanted!r} and exit with 1, but printed {out!r} and exited with {status}")
     if wrong:
         sys.exit("\n".join(wrong[:20]))
-    return f"{len(cases)} sources that don't parse give the same error, from all {len(labels)} places in Parser.swift that can fail"
+    return (
+        f"{len(cases)} sources that don't parse give the same error, from all {len(labels)} places in Parser.swift that can fail. "
+        f"They have the messages of {census.summary(kite_places, 'parser')}")
 
 
 # Every kind of node, and what isn't printable ASCII in each text.
@@ -317,6 +324,20 @@ def node_kinds():
     return set(re.findall(r'line\([^"\n]*"([a-z_]+)', source)) | {"arg"}
 
 
+def kite_node_kinds():
+    """Every kind of line that the dump in compiler/parser.kite prints: the first word of a literal that starts an
+    item, from parse_dump to parse_place."""
+    source = census.code("parser")
+    dump = source[source.index("fn parse_dump("):source.index("fn parse_place(")]
+    return set(re.findall(r'(?m)(?:\(|^\s*)"([a-z_]+)(?: |")', dump))
+
+
+def kite_census():
+    """The messages of compiler/parser.kite. parse_need says what it expected."""
+    needed = [(label, re.compile("expected '" + shape.pattern + "' but found", re.S)) for label, shape in census.calls("parser", ["parse_need"], 2)]
+    return census.calls("parser", ["parse_fail"], 2) + needed
+
+
 OPERATORS = ["||", "&&", "==", "!=", "<", ">", "<=", ">=", "+", "-", "*", "/", "%"]
 # What a line can end in and what the next one can start with.
 ENDS = [
@@ -385,8 +406,8 @@ def edges(driver):
     if results[0][0] != SAMPLE_DUMP + b"\n":
         sys.exit(f"the dump of the sample changed:\n{first_difference(results[0][0], SAMPLE_DUMP + b"\n")}")
     kinds = {line.split()[1].decode() for line in SAMPLE_DUMP.splitlines()}
-    if kinds != node_kinds():
-        sys.exit(f"the sample should have every kind of line: {sorted(kinds ^ node_kinds())}")
+    if kinds != node_kinds() or kinds != kite_node_kinds():
+        sys.exit(f"the sample should have every kind of line: {sorted(kinds ^ node_kinds())} {sorted(kinds ^ kite_node_kinds())}")
     for (name, _), (out, _, status) in zip(named, results):
         if status != 0:
             sys.exit(f"kite dump-ast fails on {name}: {out!r:.500}")
