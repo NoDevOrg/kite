@@ -4,6 +4,7 @@ name: Release binaries
 # artifacts. A tag that starts with v also puts them in a draft release, which a person publishes.
 on:
   workflow_dispatch:
+  pull_request: # Temporary, to run this workflow before it is on main.
   push:
     tags: ['v*']
 
