@@ -20,14 +20,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v2
-      - run: swift --version
+      # Xcode's swiftc compiles the callers of what emit-swift prints. Nothing else here uses Swift.
+      - run: swiftc --version
       - run: ./check.sh programs
       - name: Install and run the installed CLI
         run: |
           PREFIX="$RUNNER_TEMP/kite" ./install.sh
           "$RUNNER_TEMP/kite/bin/kite" test examples/todos.kite --quiet
-      # GitHub's macOS machines have a Swift, so this can't show that the seed builds without one. The Linux
-      # job below does.
       - run: cc --version
       - run: ./seed-check.sh
 
@@ -52,19 +51,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v2
-      - run: swift --version
       - run: ./check.sh ${{ matrix.parts }}
 
+  # The Linux jobs run in debian:13, which has no Swift, and tools/no-swift.sh shows that after mise has set up its
+  # tools. Git comes first, so that the checkout is a repository whose files the tools can list.
   linux:
     name: Linux
     runs-on: ubuntu-latest
-    container: swift:6.2
+    container: debian:13
     timeout-minutes: 20
     steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git ca-certificates curl xz-utils clang libclang-rt-dev libc6-dev python3
       - uses: actions/checkout@v4
-      - run: apt-get update && apt-get install -y --no-install-recommends curl ca-certificates xz-utils python3
       - uses: jdx/mise-action@v2
-      - run: swift --version
+      - run: tools/no-swift.sh
+      - run: clang --version
       - run: ./check.sh programs
       - name: Install and run the installed CLI
         run: |
@@ -75,7 +76,7 @@ jobs:
   linux-compiler:
     name: Linux compiler, ${{ matrix.name }}
     runs-on: ubuntu-latest
-    container: swift:6.2
+    container: debian:13
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -88,16 +89,15 @@ jobs:
           - name: lexer to test host, interpreter files 1 and 2
             parts: lexer parser emitter interpreter interpreter-files-1 interpreter-files-2 host
     steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git ca-certificates curl xz-utils clang libclang-rt-dev libc6-dev python3
       - uses: actions/checkout@v4
-      - run: apt-get update && apt-get install -y --no-install-recommends curl ca-certificates xz-utils python3
       - uses: jdx/mise-action@v2
-      - run: swift --version
+      - run: tools/no-swift.sh
+      - run: clang --version
       - run: ./check.sh ${{ matrix.parts }}
 
-  # Builds kite from the committed C where there is no Swift. Nothing here may install Swift, and nothing but
-  # the last steps may use mise. They call what the typed compiler prints from Node, after both seed checks, and
-  # compare two parts of the compiler in Kite with their pins alone. Git comes first, so that the checkout is a
-  # repository whose files the tools can list.
+  # Builds kite from the committed C with GCC and with Clang, and nothing else: no mise until the last steps. Those call
+  # what the typed compiler prints from Node, after both seed checks, and check two parts of the compiler in Kite.
   linux-seed:
     name: Linux seed, no Swift
     runs-on: ubuntu-latest
@@ -116,26 +116,33 @@ jobs:
           CC: clang
       - run: apt-get install -y --no-install-recommends curl ca-certificates xz-utils
       - uses: jdx/mise-action@v2
-      - run: ./build.sh build/kite && KITE=build/kite ./typed-check.sh --no-swift
+      - run: tools/no-swift.sh
+      - run: ./build.sh build/kite && KITE=build/kite ./typed-check.sh
         env:
           CC: gcc
-      - run: ./build.sh build/kite && KITE=build/kite ./typed-check.sh --no-swift
+      - run: ./build.sh build/kite && KITE=build/kite ./typed-check.sh
         env:
           CC: clang
-      - run: KITE_REFERENCE= ./bootstrap-check.sh lexer typed
+      - run: ./bootstrap-check.sh lexer typed
 
-  # The release archives, built twice, compared and run where they can run. It has jobs of its own, because the ten
-  # builds take three minutes. release.yml runs the same check on the other kinds of machine.
-  dist:
-    name: Archives on ${{ matrix.name }}
-    runs-on: ${{ matrix.os }}
+  # The release archives, built twice, compared and run where they can run. They have jobs of their own, because the
+  # ten builds take three minutes. release.yml runs the same check on the other kinds of machine.
+  dist-linux:
+    name: Archives on Linux
+    runs-on: ubuntu-latest
+    container: debian:13
     timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: Linux, os: ubuntu-latest }
-          - { name: macOS, os: macos-26 }
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git ca-certificates curl xz-utils
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v2
+      - run: tools/no-swift.sh
+      - run: ./dist-check.sh
+
+  dist-macos:
+    name: Archives on macOS
+    runs-on: macos-26
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v2

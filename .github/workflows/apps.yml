@@ -39,13 +39,14 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      # Android and the web page run on the runner itself, for KVM and for its Chrome. Its image has a Swift, which
+      # nothing here calls: kite comes from the seed.
       - &kite
-        name: Build kite in the pinned Swift image
+        name: Build kite from the seed
         run: |
-          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/src" -w /src swift:6.2 \
-            swift build -c release --static-swift-stdlib
-          "$PWD/.build/release/kite" test examples/todos.kite
-          echo "KITE=$PWD/.build/release/kite" >> "$GITHUB_ENV"
+          ./build.sh build/kite
+          "$PWD/build/kite" test examples/todos.kite
+          echo "KITE=$PWD/build/kite" >> "$GITHUB_ENV"
       - uses: jdx/mise-action@v2
         with:
           working_directory: examples/apps/android
@@ -55,7 +56,6 @@ jobs:
       - name: Make room for the emulator
         run: |
           df -h /
-          docker image rm swift:6.2
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup "$AGENT_TOOLSDIRECTORY/CodeQL"
           df -h /
       - name: Let the emulator use KVM
@@ -81,15 +81,16 @@ jobs:
   linux:
     name: Linux
     runs-on: ubuntu-latest
-    container: swift:6.2
+    container: debian:13
     timeout-minutes: 20
-    env: { CC: clang } # The image has no cc.
+    env: { CC: clang }
     steps:
-      - uses: actions/checkout@v4
       - run: >-
-          apt-get update && apt-get install -y --no-install-recommends curl ca-certificates xz-utils
+          apt-get update && apt-get install -y --no-install-recommends git curl ca-certificates xz-utils clang libc6-dev
           make pkg-config libgtk-4-dev xvfb xauth imagemagick fonts-dejavu-core adwaita-icon-theme
+      - uses: actions/checkout@v4
       - uses: jdx/mise-action@v2
+      - run: tools/no-swift.sh
       - run: ./apps-check.sh linux
       - run: ./apps-check.sh cases
       - name: Take a screenshot
