@@ -104,8 +104,8 @@ jobs:
       fail-fast: false
       matrix:
         parts:
-          - lexer parser
-          - lexer-sanitized parser-sanitized
+          - lexer parser typed
+          - lexer-sanitized parser-sanitized typed-sanitized
           - checker
           - checker-sanitized
           - emitter
@@ -127,7 +127,8 @@ jobs:
       - run: swift --version
       - run: ./check.sh ${{ matrix.parts }}
 
-  # Builds kite from the committed C where there is no Swift. Nothing here may install mise or Swift.
+  # Builds kite from the committed C where there is no Swift. Nothing here may install
+  # Swift, and nothing but the last steps may use mise. They call what the typed compiler prints from Node.
   linux-seed:
     name: Linux seed, no Swift (${{ matrix.cc }})
     runs-on: ubuntu-latest
@@ -144,6 +145,11 @@ jobs:
       - run: ./seed-check.sh --no-swift
         env:
           CC: ${{ matrix.cc }}
+      - run: apt-get install -y --no-install-recommends curl ca-certificates xz-utils
+      - uses: jdx/mise-action@v2
+      - run: ./build.sh build/kite && KITE=build/kite ./typed-check.sh --no-swift
+        env:
+          CC: ${{ matrix.cc }}
 
   # GitHub's macOS machines have a Swift, so this job can't show that the seed builds without one.
   macos-seed:
@@ -154,3 +160,6 @@ jobs:
       - uses: actions/checkout@v4
       - run: cc --version
       - run: ./seed-check.sh
+      # This job has time left for the typed compiler.
+      - uses: jdx/mise-action@v2
+      - run: ./check.sh typed typed-sanitized

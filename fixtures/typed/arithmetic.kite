@@ -1,0 +1,11 @@
+// Sums that overflow, also in places that run only sometimes.
+
+fn add(a: Int, b: Int) -> Int { a + b }
+fn sub(a: Int, b: Int) -> Int { a - b }
+fn neg(a: Int, b: Int) -> Int { -a }
+fn chained(a: Int, b: Int) -> Int { (a - b) + (b - -7) }
+fn lazy(a: Int, b: Int) -> Int {
+  if a > 0 || a + b > 0 {
+    match a > 0 { true -> if a < 0 && a + b > 0 { a + b } else { a } false -> a + b }
+  } else { a + b }
+}

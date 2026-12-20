@@ -4,15 +4,15 @@
 #
 # usage: ./bootstrap-check.sh [<part>|<part>-sanitized|interpreter-files-{1,2,3,4}|record-sanitized-{1,2}]...
 #
-# <part> is lexer, parser, checker, emitter, interpreter or host. `host` is the interpreter on app cores, --record
+# <part> is lexer, parser, checker, emitter, interpreter, typed or host. `host` is the interpreter on app cores, --record
 # and watch. It runs what it is given, or everything. Every run starts with the steps that they share.
 # Two comparisons are long, so they are split. `interpreter-files-1` to `-4` compare whole files, each with its
 # share of the sets of flags. `record-sanitized-1` and `-2` have what `host-sanitized` leaves out, --record
 # with the sanitizers, each on its share of the files.
 set -euo pipefail
 cd "$(dirname "$0")"
-groups=(lexer parser checker emitter interpreter host)
-groups+=(lexer-sanitized parser-sanitized checker-sanitized emitter-sanitized interpreter-sanitized host-sanitized)
+groups=(lexer parser checker emitter interpreter typed host)
+groups+=(lexer-sanitized parser-sanitized checker-sanitized emitter-sanitized interpreter-sanitized typed-sanitized host-sanitized)
 groups+=(interpreter-files-1 interpreter-files-2 interpreter-files-3 interpreter-files-4)
 groups+=(record-sanitized-1 record-sanitized-2)
 if [ "$#" = 0 ]; then set -- "${groups[@]}"; fi
@@ -33,7 +33,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cp fixtures/calls.kite fixtures/calls.c "$work"
 # Each part uses only itself and the parts before it, so the files make one program in this order.
-parts=(lexer parser checker emitter interpreter)
+parts=(lexer parser checker emitter interpreter typed)
 sources=()
 for part in "${parts[@]}"; do
   sources+=("$root/compiler/$part.kite")
@@ -121,7 +121,7 @@ called 35 env ASAN_OPTIONS=detect_leaks=0 ./calls.sanitized --traps
 echo "bootstrap-check: 51 calls from C return, fail or trap as they should, also with the sanitizers"
 
 # The compiler's own tests, in the interpreter and compiled.
-tests=55
+tests=62
 untimed() { grep -v '^  "milliseconds" : ' "$1"; }
 "$kite" test compiler.kite --json > interpreted.json || { cat interpreted.json >&2; fail "a test fails in the interpreter"; }
 ./tests --json > compiled.json || { cat compiled.json >&2; fail "a test fails when compiled"; }
@@ -132,7 +132,7 @@ echo "bootstrap-check: $tests tests in compiler/ pass in the interpreter and com
 
 # The compiled parts against the Swift ones. The number of .kite files that git tracks keeps an empty
 # list from passing. Change it when you add or remove a file.
-files=32
+files=37
 export ASAN_OPTIONS="detect_leaks=$leaks"
 # group <tool> <label> <arguments>: runs one group and prints its line.
 group() {
@@ -209,6 +209,23 @@ emitted_sanitized() {
   group emitcheck "emitter with sanitizers" ./driver.sanitized typed 10 101
   group emitcheck "emitter with sanitizers" ./driver.sanitized edits 300 2
 }
+typed() {
+  group typedcheck "typed compiler" ./driver scripts
+  group typedcheck "typed compiler" ./driver errors
+  group typedcheck "typed compiler" ./driver runs
+  group typedcheck "typed compiler" ./driver files "$files" compiler.kite
+  group typedcheck "typed compiler" ./driver nesting
+  group typedcheck "typed compiler" ./driver limits
+  group typedcheck "typed compiler" ./driver programs 500 1
+  group typedcheck "typed compiler" ./driver mutations 1500 1
+  group typedcheck "typed compiler" ./driver tokens 500 1
+}
+typed_sanitized() {
+  group typedcheck "typed compiler with sanitizers" ./driver.sanitized scripts
+  group typedcheck "typed compiler with sanitizers" ./driver.sanitized errors
+  group typedcheck "typed compiler with sanitizers" ./driver.sanitized programs 60 10001
+  group typedcheck "typed compiler with sanitizers" ./driver.sanitized mutations 200 10001
+}
 interpreted() {
   local name
   for name in errors coverage steps limits memory names; do group testcheck "interpreter" ./driver "$name"; done
@@ -281,6 +298,7 @@ if wants parser-sanitized; then start parser_sanitized; fi
 if wants checker-sanitized; then start checker_sanitized; fi
 if wants emitter-sanitized; then start emitted_sanitized; fi
 if wants interpreter-sanitized; then start interpreted_sanitized; fi
+if wants typed-sanitized; then start typed_sanitized; fi
 if wants host; then start hosted; fi
 if wants host-sanitized; then start hosted_sanitized; fi
 for share in 1 2 3 4; do
@@ -292,6 +310,10 @@ done
 if wants interpreter; then
   start interpreted
   start group testcheck "interpreter" ./driver interpreter "${sources[@]}"
+fi
+if wants typed; then
+  start typed
+  start group typedcheck "typed compiler" "${sources[0]}" interpreter "${sources[@]:1}"
 fi
 if wants lexer; then
   start lexer
@@ -320,6 +342,7 @@ driver_usage() {
   [ ! -s usage.txt ] || fail "$* should print nothing on stdout"
   cat > wanted.err <<END
 usage: $1 dump-tokens|dump-ast|emit-program <file.kite>
+       $1 emit-c|emit-header|emit-swift|emit-ts <file.kite>
        $1 check <file.kite> [--json]
        $1 test <file.kite> [--json] [--quiet] [--record] [--max-failures N]
        $(printf '%*s' "${#1}" "")                  [--max-steps N] [--max-update-steps N] [--max-memory MB] [--max-items N]
@@ -340,6 +363,14 @@ usage "$kite" emit-program compiler.kite compiler.kite
 usage "$kite" emit-program compiler.kite --quiet
 usage "$kite" emit-program compiler.kite --max-steps
 usage "$kite" check
+for command in emit-c emit-header emit-swift emit-ts; do
+  usage "$kite" "$command"
+  usage "$kite" "$command" compiler.kite --json
+  for driver in "${drivers[@]}"; do
+    driver_usage "$driver" "$command"
+    driver_usage "$driver" "$command" compiler.kite --json
+  done
+done
 for driver in "${drivers[@]}"; do
   driver_usage "$driver"
   driver_usage "$driver" compiler.kite

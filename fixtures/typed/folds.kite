@@ -1,0 +1,17 @@
+// Folds over a borrowed list of numbers or records.
+
+enum Sign { plusSign, minusSign }
+type Row { amount: Int, active: Bool, sign: Sign }
+type Stats { total: Int, seen: Bool }
+fn stats(xs: List<Row>) -> Stats {
+  xs.fold(Stats { total: 0, seen: false }, (a,x) -> Stats {
+    total: if !x.active { a.total } else if x.sign == plusSign { a.total + x.amount } else { a.total - x.amount },
+    seen: a.seen || x.active
+  })
+}
+fn scan(start: Int, xs: List<Int>, plus: Bool) -> Int {
+  xs.fold(start, (a, x) -> if plus { a + x } else { x - a })
+}
+fn shadow(xs: List<Int>, a: Int) -> Int { xs.fold(a, (a, x) -> a + x) - a }
+fn ignore(xs: List<Int>) -> Int { xs.fold(8, (a, x) -> a) }
+fn nested(xs: List<Int>) -> Int { xs.fold(0, (a, x) -> xs.fold(a, (b, y) -> b + x)) }
