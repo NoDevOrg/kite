@@ -99,3 +99,61 @@ The deletion is the easy part. Almost every check compares the Kite build with t
 - No change to the language, the runtime, the seed or `trials/`.
 - No new random checks to replace the second opinion that random edits lose.
 - Windows.
+
+## Checked
+
+### The first pull request
+
+Locally, on Linux arm64 with the Swift build:
+
+- `./bootstrap-check.sh` passes with the Swift build as the reference and the pins, in 2m58s, and `KITE_REFERENCE= ./bootstrap-check.sh` passes with the pins alone, in 3m53s.
+- `KITE_PINS=record ./bootstrap-check.sh` takes 1m37s, and two records in a row write the same files.
+- `KITE_REFERENCE= ./bootstrap-check.sh lexer typed` passes in `debian:13` with no Swift, in 55 s.
+- `KITE_PINS=off` without a reference exits with 1.
+
+Each break below was one change to the Kite implementation that still compiles. `git diff` showed it before each run. The group ran against its pins alone, exited with 1 for the reason in the last column, and passed again after the change was undone.
+
+| Part | Change | Group | What failed |
+|---|---|---|---|
+| lexer | `116 -> 9` to `116 -> 10` in `lex_string` | `lexcheck edges` | 1 of 1051 pins |
+| parser | `parse_fail(p, i + 1, ...)` to `i` | `parsecheck errors` | the tool's own expected places. With a kite from the last commit as the reference, the first differing line of 5 of 213 inputs |
+| parser | `"%" -> 6` to `5` | `parsecheck edges` | 6 of 2462 pins |
+| checker | `distance < least` to `<=` | `diagcheck files` | 2 of 62 pins. `ties` failed by its own rule, and `nesting` and `json` passed |
+| emitter | `k_int(INT64_C(` to `k_int((int64_t)INT64_C(` | `emitcheck errors` | 12 of 813 pins |
+| interpreter | `%` by zero says `remainder by zero` | `testcheck fixtures`, `files-1-of-4` | 3 of 14 and 6 of 124 pins |
+| test host | `"\n+ actual   "` to `"\n+ actual:  "` in `run_effect_error` | `testcheck record` | 4 of 824 pins |
+| typed compiler | `"func call_"` to `"public func call_"` | `typedcheck scripts` | 5 of 432 pins |
+| runtime | `if (first == 0xED) high = 0x9F` to `0xBF` in `kite.c` | `emitcheck text`, `lexcheck edges` | 5 of 576 and 1 of 1051 pins |
+| census | the messages of `run_effect_error`, `run_failure_error` and `run_change_error` reworded, one at a time | `testcheck coverage` | the census names the helper's message that no case has |
+
+The review found that the census missed a message that starts on the line after `{` or after another statement, and one that follows a lambda. The last row and a fourth run, which moved the start of a message of `run_app_errors` into a `let` and reworded its end, were made after the fixes.
+
+CI on `92bfb74`, runs 50688383011 and 50688382983, passed on every job. Each group of `bootstrap-check.sh` compared the driver with the Swift build and with the pins on macOS and on Linux, and `Linux seed, no Swift` also ran the lexer and the typed compiler with the pins alone.
+
+| Job | `main` at `ce6fed3` | `92bfb74` |
+|---|---|---|
+| macOS compiler, lexer to test host, typed | 12m22s | 13m13s |
+| macOS compiler, interpreter files, interpreter and test host with sanitizers | 11m30s | 7m03s |
+| macOS compiler, lexer, parser and checker with sanitizers, record 2 | 9m46s | 9m53s |
+| Linux compiler, lexer to test host, interpreter files 1 and 2 | 8m22s | 7m19s |
+| Linux compiler, record, checker, typed and other sanitized parts | 8m06s | 12m29s |
+| macOS compiler, emitter with sanitizers, record 1 | 7m34s | 8m31s |
+| Linux compiler, sanitized emitter, interpreter and test host, interpreter files 3 and 4 | 6m24s | 7m43s |
+| Archives on macOS | 4m59s | 5m01s |
+| Linux seed, no Swift | 4m22s | 7m41s |
+| macOS | 4m14s | 6m35s |
+| Linux | 3m18s | 4m20s |
+| Archives on Linux | 2m37s | 2m51s |
+| Apps: iOS and macOS | 9m23s | 10m14s |
+| Apps: Android | 5m39s | 5m07s |
+| Apps: Linux | 1m40s | 1m36s |
+| Apps: Web | 1m19s | 1m15s |
+
+The machines were slower in that run. On `c941446`, before the review's fixes, which touch only the tools, the Linux record job took 8m05s and the slowest job 11m09s. In `92bfb74`'s Linux record job every group finished about 1.6 times later than in `c941446`'s, the first as much as the last. On macOS `seed-check.sh`, which neither commit changes, took 65 s against 45 s on `main`. `Linux seed, no Swift` has one more step: the lexer and the typed compiler against their pins alone took 2m31s.
+
+The summary lines of every check script, per system, against `main`'s last run, 50673476363 and 50673476426:
+
+- 154 lines gain a clause and nothing else: `; N outputs match their pins` (108), the same with `and N that change with the compiler or with the files have none` (32), and the second census, `They have the messages of N places in compiler/<part>.kite...` (12, for the parser, the checker and the typed compiler) and `So are the messages of...` (2, for the interpreter).
+- The fixed point says `from the Swift kite` where it said `from the Swift emitter`, because the line now names whichever kite printed the C.
+- One line is new: the typed compiler's limits from the pins-only run of `Linux seed, no Swift`, `an error after a function with more than 20000000 bytes of C`. Without Swift it can't name Swift's size.
+- No line goes. Two lines of apt's `debconf` warnings differ in the version of Perl, which isn't a check.
