@@ -49,13 +49,13 @@ build() {
   clang "${cflags[@]}" -O2 "$1.c" runtime.o -o "$1"
 }
 "$root/tools/small-programs.sh" .
-small=(nul app-nul crlf update-arity update-case update-plain update-pair)
+small=(nul app-nul crlf update-arity update-case update-plain update-pair case-then full-list)
 # One test in language.kite needs a step budget, which compiled programs don't have. This is the
 # same file with that test's lines left blank, so every place in it stays the same.
 sed '/^test "a runaway update/,/^}/s/.*//' language.kite > language-without-runaway.kite
 examples=(algorithms effects language-without-runaway rules todos)
 cores=(cart search)
-passing=(programs cycles apps rollback "${examples[@]}" "${cores[@]}")
+passing=(programs cycles apps rollback blocks "${examples[@]}" "${cores[@]}")
 tests() { grep -c '^test ' "$1.kite"; }
 
 # Drops the timing, the only part of a report that may differ.
@@ -100,7 +100,7 @@ done
 join
 for name in failures limits app-failures app-limits "${small[@]}"; do counts "$name" 0 "$(tests "$name")"; done
 counts interpreter 21 414
-for name in programs cycles apps rollback "${cores[@]}"; do counts "$name" "$(tests "$name")" 0; done
+for name in programs cycles apps rollback blocks "${cores[@]}"; do counts "$name" "$(tests "$name")" 0; done
 # The same numbers as in check.sh, less the runaway test.
 counts algorithms 9 0
 counts effects 5 0
@@ -151,14 +151,22 @@ if [ "$(uname)" = Darwin ]; then
   leaks=0
   echo "program-check: skipped leak detection, which Apple's clang doesn't support"
 fi
-clean=(algorithms programs rules apps todos "${cores[@]}")
+clean=(algorithms programs blocks rules apps todos "${cores[@]}")
 for name in "${clean[@]}"; do start sanitized "$name" "$leaks"; done
+# The runtime only takes blocks that were given back without the address sanitizer.
+reuse() {
+  clang "${cflags[@]}" -O1 -g -fsanitize=undefined -fno-sanitize-recover=all blocks.c "$root/runtime/kite.c" -o blocks.reused
+  ./blocks.reused --json > blocks.reused.actual
+  diff <(untimed blocks--json.actual) <(untimed blocks.reused.actual) || fail "blocks fails with the undefined behavior sanitizer alone"
+}
+start reuse
 # A trap leaves what its test or its update held, and a lambda that reaches itself is never freed.
 leaky=(failures interpreter app-failures cycles rollback effects language-without-runaway "${small[@]}")
 for name in "${leaky[@]}"; do start sanitized "$name" 0; done
 join
 wait "$random" || fail "a step above failed"
 echo "program-check: the sanitizers found nothing in ${clean[*]} (leaks=$leaks)"
+echo "program-check: $(tests blocks) tests of the runtime's blocks pass in both, and with blocks that are used again under the undefined behavior sanitizer"
 echo "program-check: the sanitizers found nothing in ${leaky[*]} (leaks=0)"
 echo "program-check: randomcheck.py, $(cat random.txt)"
 
