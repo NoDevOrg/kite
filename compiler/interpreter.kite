@@ -2,10 +2,10 @@
 // ./bootstrap-check.sh requires `kite test` from this file to print what fixtures/pins holds.
 // This file continues emitter.kite.
 //
-// `run_test` is one loop over the parser's tree. It holds all the state, because a list changes in place
-// only while one variable holds it. What waits for a value is in a list, so calls in the program use no
-// calls here, however deep they are. A failure in the program is a message in a variable. Nothing that a
-// program does may trap here, so each operation checks its operands first.
+// `run_compile` turns every function, test and lambda into a list of operations, and `run_test` is one loop over
+// those. It holds all the state, because a list changes in place only while one variable holds it. Calls in the
+// program use no calls here, however deep they are. A failure in the program is a message in a variable. Nothing that
+// a program does may trap here, so each operation checks its operands first.
 
 // What an expression gives. The last number of a value that holds others, and of a String, says which
 // value it is: whatever is built or changed gets a new one. Places that share a value have the same
@@ -45,16 +45,10 @@ enum RunValue {
   val_empty
 }
 
-// A function and what it captured, the innermost variable first. A name can be there more than once, because
-// a cell that is still empty doesn't count.
-type RunClosure {
-  params: List<String>
-  body: Expr
-  names: List<String>
-  values: List<RunValue>
-  scopes: RunScopes
-  id: Int
-}
+// A function and what it captured. `start` is the index of its first operation. Only a lambda in a function with
+// early names has `names`. They say what the values are, the innermost variable first, and a name can be there
+// more than once, because a cell that is still empty doesn't count.
+type RunClosure { params: Int, start: Int, names: List<String>, values: List<RunValue>, id: Int }
 
 // What a function or a test needs to know about its variables. `early` has the names that a scope declares
 // after one of its lambdas has read them. The scope makes their cells when it opens. `shared` has the names
@@ -65,17 +59,12 @@ type RunScopes { early: Set<String>, shared: Set<String>, plain: Bool }
 // source.
 type RunLimits { failures: Int, steps: Int, memory: Int, items: Int, updates: Int, record: Bool }
 
-// What every test of a program shares.
+// What every test of a program shares. `globals` has what a name means that isn't a variable.
 type RunProgram {
   globals: Dict<String, RunValue>
   limits: RunLimits
   cases: Dict<String, (String, Int)>
-  types: Dict<String, List<String>>
-  // For the place of each lambda, the names that it or a lambda inside it reads, without its parameters.
-  captures: Dict<Int, List<String>>
-  // Whether a call has a label.
-  labels: Bool
-  methods: Set<String>
+  code: RunCode
 }
 
 // Text that replaces the bytes of the source from one offset up to another.
@@ -97,8 +86,14 @@ type RunFailure { message: RunValue, loc: Loc }
 // its memory because the result has many items.
 type RunDone { value: RunValue, error: String, items: Int, grown: Bool, large: Bool }
 
-// What a call has to restore. `nodes`, `vals`, `loops` and `counts` are the sizes of those lists.
-type RunCall { closure: RunClosure, base: Int, nodes: Int, vals: Int, loops: Int, counts: Int }
+// What a call has to restore. `pc` is the operation to go on with, `to` is where the result goes, and `vals` and
+// `counts` are the sizes of those lists. `asked` says that the result goes to the last of the tasks.
+type RunCall { closure: RunClosure, base: Int, pc: Int, to: Int, vals: Int, counts: Int, asked: Bool }
+
+// What the interpreter does with the result of a call that isn't in the source as such: 1 is a function that a
+// method calls for each item, 2 the `update` of `app.send`, and 3 the `on:` of `app.respond`. `loc` is the call in
+// the source, and `asked` says that its own result goes to the task before this one.
+type RunTask { role: Int, loc: Loc, asked: Bool }
 
 // An `update` that is running. A failure takes the test back to the `send` that called it: to the sizes of these
 // lists and to the function around it. `start` is the step before its first, and `deadline` the one at which a
@@ -110,23 +105,21 @@ type RunUpdate {
   deadline: Int
   closure: RunClosure
   base: Int
-  nodes: Int
+  pc: Int
   vals: Int
   slots: Int
   calls: Int
-  loops: Int
   counts: Int
+  tasks: Int
+  asked: Bool
 }
 
 // What a test can reach: its size in items of 48 bytes, and the cells among it.
 type RunLive { size: Int, cells: Set<Int> }
 
 // What one walk over a function or a test finds. `captures` has the names that each lambda reads, by the
-// lambda's place. `labeled` says whether a call has a label.
-type RunFound { scopes: RunScopes, captures: List<(Int, List<String>)>, labeled: Bool }
-
-// The sizes that `break` and `continue` go back to.
-type RunLoop { nodes: Int, vals: Int, counts: Int }
+// lambda's place. `constants` has the literals.
+type RunFound { scopes: RunScopes, captures: List<(Int, List<String>)>, constants: List<RunValue> }
 
 // What `kite test` prints. `form` is `text`, `quiet` or `json`, and the limits are numbers. It's `ok` if
 // every test passes. The text ends where the time goes, and the JSON has a NUL there.
@@ -172,40 +165,65 @@ fn run_diagnostics(path: String, form: String, found: List<SourceError>) -> Stri
   if form == "json" { check_json(path, found) } else { found.map(e -> source_error_line(path, e)).join("") }
 }
 
-// What the tests share, and the body of each test.
-fn run_prepare(c: Checker, program: Program, limits: RunLimits, size: Int) -> (RunProgram, List<RunClosure>) {
+// What the tests share, and the first operation of each test.
+fn run_prepare(c: Checker, program: Program, limits: RunLimits, size: Int) -> (RunProgram, List<Int>) {
   var captures = dict()
-  var labels = false
   var globals = run_globals(c)
-  var bodies = []
+  var functions = []
+  var held = []
   for (i, body) in (program.fns.map(f -> f.body) + program.tests.map(t -> t.body)).enumerated() {
     let found = run_find_scopes(c, body, size)
     for (place, names) in found.captures { captures = captures.set(place, names) }
-    labels = labels || found.labeled
+    held = held.append(found.constants)
     let params = if i < program.fns.count { program.fns[i].params } else { [] }
-    let closure = RunClosure { params: params, body: ex_block(body), names: [], values: [], scopes: found.scopes, id: 0 }
-    if i < program.fns.count { globals = globals.set(program.fns[i].name, val_closure(closure)) } else { bodies = bodies.append(closure) }
+    functions = functions.append(RunFunction {
+      params: params, body: ex_block(body), tested: i >= program.fns.count, held: [], cells: [], scopes: found.scopes, inside: false
+    })
   }
-  // The builtins win over cases and functions.
   for name in ["start", "range", "dict", "set", "min", "max", "abs"] { globals = globals.set(name, val_builtin(name)) }
   globals = globals.set("http", val_module)
-  let p = RunProgram {
-    globals: globals
-    limits: limits
-    cases: c.cases
-    types: c.types
-    captures: captures
-    labels: labels
-    methods: run_methods()
+  // A constant is known by its literal, or by a colon and its name. An operand is at least 3 below zero, so the
+  // first places are empty.
+  var values = [val_unit, val_unit, val_unit, val_unit, val_bool(true), val_bool(false), val_list([], 0), val_tuple([], 0)]
+  var constants = dict()
+  for constant in held {
+    for value in constant {
+      let key = run_key(value)
+      if !constants.has(key) {
+        constants = constants.set(key, values.count)
+        values = values.append(value)
+      }
+    }
   }
-  (p, bodies)
+  var arities = dict()
+  for (name, value) in globals.entries() {
+    match value { val_constructor(_, arity) -> { arities = arities.set(name, arity) }, _ -> {} }
+    constants = constants.set(":" + name, values.count)
+    values = values.append(value)
+  }
+  // The place of a function in the code isn't known yet.
+  var numbers = dict()
+  for (i, f) in program.fns.enumerated() {
+    numbers = numbers.set(f.name, i)
+    constants = constants.set(":" + f.name, values.count)
+    values = values.append(val_unit)
+  }
+  let code = run_compile(RunPlan {
+    cases: c.cases, types: c.types, captures: captures, constants: constants, numbers: numbers, arities: arities, texts: run_texts(c)
+  }, functions)
+  for (name, number) in numbers.entries() {
+    let closure = RunClosure { params: program.fns[number].params.count, start: code.starts[number], names: [], values: [], id: 0 }
+    globals = globals.set(name, val_closure(closure))
+    values[constants.get(":" + name).or(0)] = val_closure(closure)
+  }
+  (RunProgram { globals: globals, limits: limits, cases: c.cases, code: code.with(consts: values) }, code.starts.slice(program.fns.count, functions.count))
 }
 
-fn run_tests(p: RunProgram, tests: List<TestDecl>, bodies: List<RunClosure>) -> (List<RunResult>, List<RunEdit>) {
+fn run_tests(p: RunProgram, tests: List<TestDecl>, starts: List<Int>) -> (List<RunResult>, List<RunEdit>) {
   var meter = RunMeter { last: Loc { line: 1, col: 1 }, unsampled: 0, edits: [], settled: dict() }
   var results = []
   for (i, t) in tests.enumerated() {
-    let (result, after) = run_test(p, t, bodies[i], meter)
+    let (result, after) = run_test(p, t, starts[i], meter)
     results = results.append(result)
     meter = after
   }
@@ -220,17 +238,15 @@ fn run_globals(c: Checker) -> Dict<String, RunValue> {
   globals
 }
 
-// Every name that can follow a dot as a method. The message for a wrong call depends on it.
-fn run_methods() -> Set<String> {
-  let names = [
-    "with", "then", "append", "map", "filter", "send", "expect_effect", "respond", "expect_failure", "at", "set", "slice",
-    "reverse", "fold", "sort", "sort_by", "contains", "join", "chars", "lower", "is_alnum", "to_int", "to_string", "get",
-    "has", "remove", "keys", "values", "enumerated", "entries", "or", "or_err", "first", "last", "drop_last", "any", "all",
-    "sum", "add", "items", "bytes", "decode_utf8",
+// Every name that can follow a dot as a method. The message for a wrong call depends on it. The first ten may call a
+// function.
+fn run_methods() -> List<String> {
+  [
+    "map", "filter", "any", "all", "fold", "sort_by", "send", "respond", "expect_effect", "expect_failure", "with", "then",
+    "append", "at", "set", "slice", "reverse", "sort", "contains", "join", "chars", "lower", "is_alnum", "to_int",
+    "to_string", "get", "has", "remove", "keys", "values", "enumerated", "entries", "or", "or_err", "first", "last",
+    "drop_last", "sum", "add", "items", "bytes", "decode_utf8",
   ]
-  var methods = set()
-  for name in names { methods = methods.add(name) }
-  methods
 }
 
 // Variables that lambdas share
@@ -251,7 +267,7 @@ fn run_place(loc: Loc) -> Int { loc.line * 4294967296 + loc.col }
 // Walks a function or a test in the order of the source.
 fn run_find_scopes(c: Checker, body: List<Stmt>, size: Int) -> RunFound {
   var waiting = [do_block(body)]
-  var labeled = false
+  var constants = []
   var captures = []
   var assigned = set()
   var early = set()
@@ -311,13 +327,14 @@ fn run_find_scopes(c: Checker, body: List<Stmt>, size: Int) -> RunFound {
       do_expr(expr) -> {
         match expr {
           ex_name(name, _) -> { if starts.count > 0 { names = names.append(name) } }
+          ex_int(n) -> { constants = constants.append(val_int(n)) }
+          ex_string(text) -> { constants = constants.append(val_string(text, text.bytes().count, 0)) }
           ex_lambda(params, inner, loc) -> {
             starts = starts.append(names.count)
             below = [do_expr(inner), do_lambda(run_place(loc), params)]
           }
           ex_block(stmts) -> { below = [do_block(stmts)] }
           ex_call(callee, args, _) -> {
-            labeled = labeled || args.any(arg -> arg.label != none)
             below = [do_expr(callee)] + args.map(arg -> do_expr(arg.value))
           }
           _ -> { below = run_inside(expr).map(e -> do_expr(e)) }
@@ -329,7 +346,7 @@ fn run_find_scopes(c: Checker, body: List<Stmt>, size: Int) -> RunFound {
   var shared = set()
   for name in assigned.items() { if reads.has(name) { shared = shared.add(name) } }
   let scopes = RunScopes { early: early, shared: shared, plain: early.count + shared.count == 0 }
-  RunFound { scopes: scopes, captures: captures, labeled: labeled }
+  RunFound { scopes: scopes, captures: captures, constants: constants }
 }
 
 // The expressions right inside one that isn't a block, a lambda or a call.
@@ -389,30 +406,927 @@ fn run_names(c: Dict<String, (String, Int)>, pattern: Pattern) -> List<String> {
   names
 }
 
+// Compiling a function
+
+// Every function, test and lambda becomes a run of operations before the tests start. What the program's text decides
+// is decided once: where each variable is, what an operator is, and where a value goes.
+//
+// An operand is a number. 0 and up is a variable of the current call, by its place from `base`. -1 is `value`, the
+// result of an operation before. -2 is the next of the values that were pushed on `vals` for this operation. Numbers down
+// to -999999999 are constants, by their index below zero. From -1000000000 down come the values that the current
+// function captured.
+//
+// A result goes to `to`: -1 is `value`, -2 pushes it on `vals`, -3 makes a variable of it, and 0 and up is a variable
+// that it is assigned to.
+//
+// An operator is a number too: 0 to 5 are `== != < > <= >=`, and 6 to 10 are `+ - * / %`.
+enum RunOp {
+  // An operand and where it goes.
+  op_put(Int, Int)
+  // The operator, both sides, and where the result goes.
+  op_operate(Int, Int, Int, Int, Loc)
+  // Jumps if a comparison gives what the fourth says.
+  op_compare(Int, Int, Int, Bool, Int, Loc)
+  // The end of a round of a `while` whose condition is a comparison. If it holds, the next round starts at the fourth.
+  // The places are those of the comparison and of the loop.
+  op_again(Int, Int, Int, Int, Loc, Loc)
+  // The value, where the result goes, the field and its number as a method, or 0.
+  op_field(Int, Int, String, Int, Loc)
+  op_index(Int, Int, Int, Loc)
+  // Calls a function of the program at its first operation, with operands of which some were pushed.
+  op_invoke(Int, List<Int>, Int, Int, Loc)
+  op_return(Int, Bool)
+  op_jump(Int)
+  // Goes to the first pattern that matches, or if none does to the last number. That is -1 for a `match`, which fails.
+  op_match(Int, List<RunTest>, List<Int>, Int, Loc)
+  // Jumps if `value` is what the first says. The second is what needs a Bool: 0 is `if`, 1 `while`, 2 `&&`, 3 `||` and
+  // 4 `!`.
+  op_test(Bool, Int, Int, Loc)
+  // Calls `value.name(...)`, where the fourth is the number of the method. No argument needs an operation of its own, so
+  // their steps are counted here. The places are those of the call and of the field.
+  op_method(RunCallee, List<Int>, List<String>, Loc, Loc)
+  // Changes a variable, which may be in a cell, with the method of a number.
+  op_change(Int, Bool, String, List<Int>, Int, Loc)
+  // Changes an item. The operands are the indexes and then the value.
+  op_assign(Int, Bool, List<Int>, Int, Loc)
+  // Goes on with the next item of a list, if there is one, at the second.
+  op_next(RunTest, Int, Loc)
+  op_for(Loc)
+  // Starts a round of a `while`, if the cap allows it.
+  op_round(Loc)
+  op_cap(Loc)
+  // The constructor, its case and its operands.
+  op_build(String, List<Int>, Int, Int)
+  op_list(List<Int>, Int, Int)
+  op_tuple(List<Int>, Int, Int)
+  op_record(String, List<String>, List<Int>, Int, Int)
+  // Pushes what `value.name` is, for the call that comes after its arguments.
+  op_callee(String, Int, Loc)
+  // The function, which is -2 if it was pushed before its operands, and their labels or nothing.
+  op_call(Int, List<Int>, Int, List<String>, Loc)
+  // The function, its number of parameters, and the values that it captures.
+  op_lambda(Int, Int, List<Int>, Int)
+  // The same where a cell can still be empty: each name with the variables that it can mean.
+  op_early(Int, Int, List<(String, List<Int>)>, Int)
+  // Reads the cell in a variable.
+  op_open(Int, Int)
+  // Reads a name that may not be declared yet: the variables it can mean, the name, and what it means outside.
+  op_find(List<Int>, String, Int, Int)
+  // Puts `value` into the cell of a variable, or into a new one that the variable gets.
+  op_fill(Int)
+  op_cell
+  // Makes so many empty cells.
+  op_cells(Int)
+  // Declares the names of a pattern for `let`, `var` or `for`. Before that it makes empty cells. Each name is -1 for a
+  // variable, -2 for a new cell, or the variable whose cell it fills.
+  op_declare(Pattern, String, Int, List<Int>, Loc)
+  op_not(Loc)
+  op_truth(Int, Loc)
+  op_propagate(Int, Loc)
+  // Takes as many off `vals` and `counts`, and jumps.
+  op_leave(Int, Int, Int)
+  op_finished
+  // Whether there are two sides, which are the operands.
+  op_expect(Expect, Bool, Int, Int)
+  op_nothing
+  op_end
+}
+
+// What a method call needs to know: the value, the method and its number, and where the result goes.
+type RunCallee { value: Int, name: String, number: Int, to: Int }
+
+// A pattern without the names of cases left to look up. `do_shape` is a case with so many values, and `do_shapes` a
+// tuple. Both say for each value whether it gets a name. `do_other` is every pattern with more in it.
+enum RunTest {
+  do_any
+  do_bind
+  do_shape(String, List<Bool>)
+  do_shapes(List<Bool>)
+  do_int(Int)
+  do_string(String)
+  do_other(Pattern)
+}
+
+// What happens between two operations, in this order: so many steps, the start of a statement or the end of a block,
+// where the memory may have to be counted, the place for the next failure of a step, and the end of the variables from
+// one on.
+enum RunEntry { do_steps(Int), do_check, do_last(Loc), do_drop(Int) }
+
+// The operations of a program. `heads` has a number for each: what happens before it, as 8 times its steps, plus 1 for
+// a check, 2 for a new place, which is in `lasts`, and 4 for variables that end, whose first is in `tops`. -1 says that they
+// have to happen one by one, because a variable that ends may be in a cell. `entries` has
+// the same in its order, for when a budget runs out there.
+type RunCode {
+  ops: List<RunOp>
+  heads: List<Int>
+  lasts: List<Loc>
+  tops: List<Int>
+  entries: List<List<RunEntry>>
+  consts: List<RunValue>
+  // The first operation of each function.
+  starts: List<Int>
+}
+
+// What the compiler looks things up in. `constants` has the index of each constant, `numbers` the number of each
+// function, `arities` how many values each constructor takes, and `texts` one String for each spelling of a name,
+// because the same String compares faster.
+type RunPlan {
+  cases: Dict<String, (String, Int)>
+  types: Dict<String, List<String>>
+  captures: Dict<Int, List<String>>
+  constants: Dict<String, Int>
+  numbers: Dict<String, Int>
+  arities: Dict<String, Int>
+  texts: Dict<String, (String, Int)>
+}
+
+// A function, a test or a lambda to compile. `held` has the names that it captured and `cells` which of them are in
+// cells. `inside` says that it's a lambda.
+type RunFunction {
+  params: List<String>
+  body: Expr
+  tested: Bool
+  held: List<String>
+  cells: List<Bool>
+  scopes: RunScopes
+  inside: Bool
+}
+
+// The loop around a statement: how many variables, pushed values and counts there are in its body, how many of the last two
+// belong to the loop, and where `break` and `continue` go.
+type RunLoop { names: Int, vals: Int, counts: Int, lists: Int, more: Int, done: Int, next: Int }
+
+// Work that the compiler has left.
+enum RunWork {
+  // An expression, where its value goes, the number of variables at the statement whose value nobody reads, or -1, and
+  // whether something around it drops its variables.
+  do_value(Expr, Int, Int, Bool)
+  // Jumps to a label if a condition is what the second says. The fourth is what needs a Bool, as in `op_test`.
+  do_condition(Expr, Bool, Int, Int, Loc)
+  // Expressions with their operands. One that is -1 or -2 has to be made.
+  do_operands(List<Expr>, List<Int>)
+  do_op(RunOp)
+  do_entry(RunEntry)
+  // The place of a label.
+  do_mark(Int)
+  // The statements of a block from an index on, and what `do_value` has.
+  do_rest(List<Stmt>, Int, Int, Bool)
+  // Variables, and whether each is itself, 0, in a cell, 1, or in a cell that may be empty, 2.
+  do_names(List<String>, Int)
+  // The end of a scope: how many variables stay, the most that there were around it, and whether something around it
+  // drops the others.
+  do_close(Int, Int, Bool)
+  // So many more values pushed, and counts.
+  do_shift(Int, Int)
+  do_loop(RunLoop)
+  do_loop_end
+}
+
+// One String for each name of a field, a case or a method, and the number of the method. A method that calls a
+// function has a number up to 10. See `run_calls_back`.
+fn run_texts(c: Checker) -> Dict<String, (String, Int)> {
+  var texts = dict()
+  for (i, name) in run_methods().enumerated() { texts = texts.set(name, (name, i + 1)) }
+  for name in ["ok", "err", "some", "none"] { texts = texts.set(name, (name, texts.get(name).or(("", 0)).1)) }
+  for name in c.cases.keys() + c.types.values().fold([], (all, fields) -> all + fields) {
+    if !texts.has(name) { texts = texts.set(name, (name, 0)) }
+  }
+  texts
+}
+
+fn run_compile(p: RunPlan, functions: List<RunFunction>) -> RunCode {
+  var ops = []
+  var heads = []
+  var lasts = []
+  var tops = []
+  var entries = []
+  var starts = functions.map(_ -> 0)
+  // What happens before the next operation.
+  var pending = []
+  // The operation of each label, and whether something may jump there.
+  var labels = []
+  var aimed = []
+  // The last operation that something may jump to.
+  var marked = -1
+  // The functions that are left, the first one last, with their numbers.
+  var later = functions.enumerated().reverse()
+  var f = functions.first().or(RunFunction {
+    params: [], body: ex_block([]), tested: true, held: [], cells: [], scopes: RunScopes { early: set(), shared: set(), plain: true }, inside: false
+  })
+  // The variables of the function, what each is, and the most that there have been since the last scope began.
+  var names = []
+  var kinds = []
+  var most = 0
+  // How many values are pushed, and how many counts there are.
+  var pushed = 0
+  var counted = 0
+  var loops = []
+  // Where `?` goes.
+  var escape = 0
+  var waiting = []
+  let nowhere = Loc { line: 1, col: 1 }
+  // Every round takes a part of a function, and each part has a fixed number of others.
+  while waiting.count + later.count > 0, max 9223372036854775807 {
+    if waiting.count == 0 {
+      let (number, next) = later[later.count - 1]
+      later = later.drop_last()
+      f = next
+      starts[number] = ops.count
+      marked = ops.count
+      names = f.params
+      kinds = f.params.map(_ -> 0)
+      most = names.count
+      escape = labels.count
+      labels = labels.append(-1)
+      aimed = aimed.append(false)
+      if f.tested {
+        // A test isn't an expression, so its block takes no step.
+        let stmts = match f.body { ex_block(stmts) -> stmts, _ -> [] }
+        let early = run_early(p.cases, f.scopes, stmts)
+        waiting = [do_op(op_end), do_rest(stmts, 0, -1, true)]
+        if early.count > 0 {
+          waiting = waiting.append(do_names(early, 2))
+          waiting = waiting.append(do_op(op_cells(early.count)))
+        }
+      } else {
+        waiting = [do_op(op_return(-1, f.scopes.plain)), do_mark(escape), do_op(op_return(-1, f.scopes.plain)), do_value(f.body, -1, -1, true)]
+      }
+    }
+    let work = waiting[waiting.count - 1]
+    waiting = waiting.drop_last()
+    // What this gives to do, in order.
+    var below = []
+    match work {
+      do_entry(entry) -> {
+        match entry {
+          do_steps(n) -> {
+            match pending.last().or(do_check) {
+              do_steps(before) -> { pending[pending.count - 1] = do_steps(before + n) }
+              _ -> { pending = pending.append(entry) }
+            }
+          }
+          do_drop(top) -> {
+            match pending.last().or(do_check) {
+              do_drop(_) -> { pending[pending.count - 1] = entry }
+              _ -> { pending = pending.append(entry) }
+            }
+          }
+          _ -> { pending = pending.append(entry) }
+        }
+      }
+      do_op(op) -> {
+        // A value that is returned right away needs no operation of its own.
+        let whole = match op {
+          op_return(-1, plain) -> if pending.count > 0 || marked == ops.count || ops.count == 0 { -1 } else {
+            match ops[ops.count - 1] { op_put(x, -1) -> x, _ -> -1 }
+          }
+          _ -> -1
+        }
+        if whole != -1 { ops[ops.count - 1] = op_return(whole, f.scopes.plain) } else {
+          var steps = 0
+          var flags = 0
+          var slow = false
+          var last = nowhere
+          var top = 0
+          for entry in pending {
+            match entry {
+              do_steps(n) -> { steps = steps + n }
+              do_check -> { if flags % 2 == 0 { flags = flags + 1 } }
+              do_last(loc) -> {
+                if flags % 4 < 2 { flags = flags + 2 }
+                last = loc
+              }
+              do_drop(n) -> {
+                if flags < 4 { flags = flags + 4 }
+                if !f.scopes.plain { slow = true }
+                top = n
+              }
+            }
+          }
+          ops = ops.append(op)
+          heads = heads.append(if slow { -1 } else { steps * 8 + flags })
+          lasts = lasts.append(last)
+          tops = tops.append(top)
+          entries = entries.append(pending)
+          pending = []
+        }
+      }
+      do_mark(label) -> {
+        // What waits belongs only to the way that comes from above.
+        if aimed[label] && pending.count > 0 { below = [do_op(op_nothing), work] } else {
+          labels[label] = ops.count
+          if aimed[label] { marked = ops.count }
+        }
+      }
+      do_names(more, kind) -> {
+        for name in more {
+          names = names.append(name)
+          kinds = kinds.append(kind)
+        }
+        most = max(most, names.count)
+      }
+      do_close(height, before, loose) -> {
+        while names.count > height, max names.count {
+          names = names.drop_last()
+          kinds = kinds.drop_last()
+        }
+        if loose { most = max(most, before) } else {
+          if most > height { below = [do_entry(do_drop(height))] }
+          most = before
+        }
+      }
+      do_shift(values, more) -> {
+        pushed = pushed + values
+        counted = counted + more
+      }
+      do_loop(loop) -> { loops = loops.append(loop) }
+      do_loop_end -> { loops = loops.drop_last() }
+      do_operands(exprs, xs) -> {
+        for (i, x) in xs.enumerated() {
+          if x == -1 || x == -2 { below = below.append(do_value(exprs[i], x, -1, false)) } else { below = below.append(do_entry(do_steps(1))) }
+        }
+      }
+      do_condition(expr, sense, label, kind, loc) -> {
+        aimed[label] = true
+        match expr {
+          ex_binary(symbol, left, right, at) -> {
+            below = [do_entry(do_steps(1))]
+            let op = run_operator(symbol)
+            if op < 6 {
+              let xs = run_operands([left, right], names, kinds, f, p.constants)
+              below = below.append(do_operands([left, right], xs))
+              below = below.append(do_op(op_compare(op, xs[0], xs[1], sense, label, at)))
+              if xs[0] == -2 { below = below.append(do_shift(-1, 0)) }
+            } else if op < 11 {
+              below = [do_value(expr, -1, -1, false), do_op(op_test(sense, label, kind, loc))]
+            } else {
+              // `a && b` is false once `a` is, and `a || b` true once `a` is.
+              let short = op == 12
+              if sense == short {
+                below = below.append(do_condition(left, sense, label, op - 9, at))
+                below = below.append(do_condition(right, sense, label, op - 9, at))
+              } else {
+                let skip = labels.count
+                labels = labels.append(-1)
+                aimed = aimed.append(false)
+                below = below.append(do_condition(left, short, skip, op - 9, at))
+                below = below.append(do_condition(right, sense, label, op - 9, at))
+                below = below.append(do_mark(skip))
+              }
+            }
+          }
+          ex_not(operand, at) -> { below = [do_entry(do_steps(1)), do_condition(operand, !sense, label, 4, at)] }
+          _ -> { below = [do_value(expr, -1, -1, false), do_op(op_test(sense, label, kind, loc))] }
+        }
+      }
+      do_rest(stmts, i, unread, loose) -> {
+        if i == stmts.count {
+          // The next statement checks the same again, if no variable ends before it.
+          if names.count != unread { below = [do_entry(do_check)] }
+        } else {
+          let last = i == stmts.count - 1
+          let height = names.count
+          below = [do_entry(do_check)]
+          match stmts[i] {
+            st_expr(e) -> { below = below.append(if last { do_value(e, -1, unread, loose) } else { do_value(e, -1, height, false) }) }
+            st_let(pattern, e, loc) -> { below = below + run_declared(p, f.scopes, names, pattern, e, "let", loc) }
+            st_var(pattern, e, loc) -> { below = below + run_declared(p, f.scopes, names, pattern, e, "var", loc) }
+            st_assign(name, indexes, e, loc) -> {
+              below = below.append(do_entry(do_last(loc)))
+              var slot = names.count - 1
+              while slot > 0 && names[slot] != name, max names.count { slot = slot - 1 }
+              let cell = kinds[slot] > 0
+              let changes = indexes.count == 0 && run_in_place(name, e)
+              if indexes.count == 0 && !changes {
+                below = below.append(do_value(e, if cell { -1 } else { slot }, -1, false))
+                if cell { below = below.append(do_op(op_fill(slot))) }
+              } else {
+                let exprs = if changes { run_arguments(e) } else { indexes.append(e) }
+                let xs = run_operands(exprs, names, kinds, f, p.constants)
+                let count = run_pushed(xs)
+                below = below.append(do_operands(exprs, xs))
+                below = below.append(do_op(if changes { op_change(slot, cell, p.texts.get(run_method_name(e)).or(("", 0)).0, xs, count, run_loc(e)) } else { op_assign(slot, cell, xs, count, loc) }))
+                below = below.append(do_shift(0 - count, 0))
+              }
+            }
+            st_for(pattern, items, inner, loc) -> {
+              let body = labels.count
+              let next = body + 1
+              let done = body + 2
+              labels = labels + [-1, -1, -1]
+              aimed = aimed + [true, false, true]
+              let found = run_names(p.cases, pattern)
+              // The body and the pattern have one scope.
+              let early = run_early(p.cases, f.scopes, inner.append(st_let(pattern, ex_int(0), loc)))
+              let simple = early.count == 0
+              let shape = if simple { run_test_of(p, pattern) } else { do_any }
+              let kinds_of = found.map(name -> match run_last(early, name) { -1 -> -1, at -> height + at })
+              below = below + [
+                do_value(items, -1, -1, false), do_op(op_for(loc)), do_shift(1, 1), do_op(op_next(shape, body, loc)), do_op(op_jump(done)), do_mark(body),
+              ]
+              if simple { below = below.append(do_names(found, 0)) } else {
+                below = below.append(do_op(op_declare(pattern, "for", early.count, kinds_of, loc)))
+                below = below + [do_names(early, 2), do_names(found.filter(name -> !early.contains(name)), 0)]
+              }
+              below = below + [
+                do_loop(RunLoop { names: height, vals: pushed + 1, counts: counted + 1, lists: 1, more: 1, done: done, next: next }), do_rest(inner, 0, -1, false),
+                do_loop_end, do_mark(next), do_close(height, most, false), do_op(op_next(shape, body, loc)), do_shift(-1, -1), do_mark(done),
+              ]
+              most = height
+            }
+            st_while(condition, cap, inner, loc) -> {
+              let top = labels.count
+              let body = top + 1
+              let next = top + 2
+              let end = top + 3
+              let done = top + 4
+              labels = labels + [-1, -1, -1, -1, -1]
+              aimed = aimed + [true, true, false, true, false]
+              let early = run_early(p.cases, f.scopes, inner)
+              // A condition without a block is compiled again at the end of the body.
+              let twice = run_simple([condition])
+              below = below + [do_value(cap, -1, -1, false), do_op(op_cap(loc)), do_shift(0, 2)]
+              if !twice { below = below.append(do_mark(top)) }
+              below = below.append(do_condition(condition, false, end, 1, loc))
+              if twice { below = below.append(do_mark(top)) }
+              below = below + [do_op(op_round(loc)), do_mark(body)]
+              if early.count > 0 { below = below + [do_op(op_cells(early.count)), do_names(early, 2)] }
+              below = below + [
+                do_loop(RunLoop { names: height, vals: pushed, counts: counted + 2, lists: 0, more: 2, done: done, next: next }), do_rest(inner, 0, -1, false),
+                do_loop_end, do_mark(next), do_close(height, most, false),
+              ]
+              most = height
+              let compares = match condition { ex_binary(symbol, _, _, _) -> run_operator(symbol) < 6, _ -> false }
+              if !twice { below = below.append(do_op(op_jump(top))) }
+              else if compares {
+                match condition {
+                  ex_binary(symbol, left, right, at) -> {
+                    let xs = run_operands([left, right], names, kinds, f, p.constants)
+                    below = below + [
+                      do_entry(do_steps(1)), do_operands([left, right], xs), do_op(op_again(run_operator(symbol), xs[0], xs[1], body, at, loc)),
+                    ]
+                    if xs[0] == -2 { below = below.append(do_shift(-1, 0)) }
+                  }
+                  _ -> {}
+                }
+              } else { below = below.append(do_condition(condition, true, top, 1, loc)) }
+              below = below + [do_mark(end), do_op(op_finished), do_shift(0, -2), do_mark(done)]
+            }
+            st_break(_) -> {
+              let loop = loops[loops.count - 1]
+              aimed[loop.done] = true
+              below = below + [do_entry(do_drop(loop.names)), do_op(op_leave(pushed - loop.vals + loop.lists, counted - loop.counts + loop.more, loop.done))]
+            }
+            st_continue(_) -> {
+              let loop = loops[loops.count - 1]
+              aimed[loop.next] = true
+              let (values, more) = (pushed - loop.vals, counted - loop.counts)
+              below = below + [do_entry(do_drop(loop.names)), do_op(if values + more == 0 { op_jump(loop.next) } else { op_leave(values, more, loop.next) })]
+            }
+            st_return(e, _) -> { below = below + [do_value(e, -1, -1, true), do_op(op_return(-1, f.scopes.plain))] }
+            st_expect(x) -> {
+              below = below.append(do_entry(do_last(x.loc)))
+              let compared = x.asserts && match x.actual { ex_binary(symbol, _, _, _) -> run_operator(symbol) < 11, _ -> false }
+              let sides = if compared { match x.actual { ex_binary(_, left, right, _) -> [left, right], _ -> [] } } else { [x.actual] + run_option(x.expected) }
+              if sides.count == 2 {
+                let xs = run_operands(sides, names, kinds, f, p.constants)
+                below = below.append(do_operands(sides, xs))
+                // Swift evaluates the comparison of the two results as an expression with two names.
+                if compared { below = below.append(do_entry(do_steps(3))) }
+                below = below.append(do_op(op_expect(x, true, xs[0], xs[1])))
+                if xs[0] == -2 { below = below.append(do_shift(-1, 0)) }
+              } else { below = below + [do_value(x.actual, -1, -1, false), do_op(op_expect(x, false, -1, -1))] }
+            }
+          }
+          let ends = match stmts[i] { st_expr(_) -> last, _ -> false }
+          if !ends { below = below.append(do_rest(stmts, i + 1, unread, loose)) }
+        }
+      }
+      do_value(expr, to, unread, loose) -> {
+        let height = names.count
+        let leaf = run_leaf(expr, names, kinds, f, p.constants)
+        // Whether the operation puts the value where it goes. If not, another one does.
+        var placed = true
+        below = [do_entry(do_steps(1))]
+        if leaf != -2 { below = below.append(do_op(op_put(leaf, to))) } else {
+          match expr {
+            ex_name(name, _) -> {
+              // A variable in a cell, or one that isn't declared yet.
+              var found = []
+              var slot = names.count - 1
+              var open = true
+              while open && slot >= 0, max names.count {
+                if names[slot] == name {
+                  found = found.append(slot)
+                  open = kinds[slot] == 2
+                }
+                slot = slot - 1
+              }
+              let captured = run_last(f.held, name)
+              if found.count == 1 && !open { below = below.append(do_op(op_open(found[0], to))) }
+              else if found.count == 0 && f.scopes.early.count == 0 { below = below.append(do_op(op_open(-1000000000 - captured, to))) }
+              else { below = below.append(do_op(op_find(found, name, 0 - p.constants.get(":" + name).or(3), to))) }
+            }
+            ex_binary(symbol, left, right, loc) -> {
+              let op = run_operator(symbol)
+              if op < 11 {
+                let xs = run_operands([left, right], names, kinds, f, p.constants)
+                below = below + [do_operands([left, right], xs), do_op(op_operate(op, xs[0], xs[1], to, loc))]
+                if xs[0] == -2 { below = below.append(do_shift(-1, 0)) }
+              } else {
+                let done = labels.count
+                labels = labels.append(-1)
+                aimed = aimed.append(true)
+                below = below + [do_value(left, -1, -1, false), do_op(op_test(op == 12, done, op - 9, loc)), do_value(right, -1, -1, false)]
+                if !run_gives_bool(right) { below = below.append(do_op(op_truth(op - 9, loc))) }
+                below = below.append(do_mark(done))
+                placed = false
+              }
+            }
+            ex_call(callee, args, loc) -> {
+              below = below + [do_entry(do_last(loc)), do_entry(do_steps(1))]
+              let exprs = args.map(arg -> arg.value)
+              let named = if args.any(arg -> arg.label != none) { args.map(arg -> match arg.label { some(label) -> p.texts.get(label).or((label, 0)).0, none -> "" }) } else { [] }
+              let xs = run_operands(exprs, names, kinds, f, p.constants)
+              let count = run_pushed(xs)
+              let ready = !xs.any(x -> x == -1 || x == -2)
+              match callee {
+                ex_field(object, field, at) -> {
+                  let (name, number) = p.texts.get(field).or((field, 0))
+                  let x = run_leaf(object, names, kinds, f, p.constants)
+                  if ready {
+                    if x == -2 { below = below.append(do_value(object, -1, -1, false)) } else { below = below.append(do_entry(do_steps(1))) }
+                    let about = RunCallee { value: if x == -2 { -1 } else { x }, name: name, number: number, to: to }
+                    below = below.append(do_op(op_method(about, xs, named, loc, at)))
+                  } else {
+                    below = below + [
+                      do_value(object, -1, -1, false), do_op(op_callee(name, number, at)), do_shift(1, 0), do_operands(exprs, xs),
+                      do_op(op_call(-2, xs, count, named, loc)), do_shift(-1 - count, 0),
+                    ]
+                  }
+                  placed = false
+                }
+                _ -> {
+                  let x = run_leaf(callee, names, kinds, f, p.constants)
+                  // A variable can only stay where it is if no argument assigns it.
+                  let stays = x != -2 && (x < 0 || ready || run_simple(exprs))
+                  let global = x < 0 && x > -1000000000
+                  let number = match callee { ex_name(name, _) -> if global { p.numbers.get(name).or(-1) } else { -1 }, _ -> -1 }
+                  let arity = match callee { ex_name(name, _) -> if global { p.arities.get(name).or(0) } else { 0 }, _ -> 0 }
+                  if stays { below = below.append(do_operands(exprs, xs)) } else {
+                    // The step of the callee is the one of its value.
+                    below = [do_entry(do_steps(1)), do_entry(do_last(loc)), do_value(callee, -2, -1, false), do_operands(exprs, xs)]
+                  }
+                  if stays && number >= 0 && named.count == 0 && match functions.at(number) { some(called) -> called.params.count == xs.count, none -> false } {
+                    below = below.append(do_op(op_invoke(number, xs, count, to, loc)))
+                  } else if stays && arity > 0 && named.count == 0 && arity == xs.count {
+                    below = below.append(do_op(op_build(match callee { ex_name(name, _) -> p.texts.get(name).or((name, 0)).0, _ -> "" }, xs, count, to)))
+                  } else {
+                    below = below.append(do_op(op_call(if stays { x } else { -2 }, xs, count, named, loc)))
+                    placed = false
+                  }
+                  below = below.append(do_shift(0 - count - if stays { 0 } else { 1 }, 0))
+                }
+              }
+            }
+            ex_field(object, field, loc) -> {
+              let (name, number) = p.texts.get(field).or((field, 0))
+              let x = run_leaf(object, names, kinds, f, p.constants)
+              below = below + [
+                if x == -2 { do_value(object, -1, -1, false) } else { do_entry(do_steps(1)) },
+                do_op(op_field(if x == -2 { -1 } else { x }, to, name, number, loc))
+              ]
+            }
+            ex_index(container, key, loc) -> {
+              let xs = run_operands([container, key], names, kinds, f, p.constants)
+              below = below + [do_operands([container, key], xs), do_op(op_index(xs[0], xs[1], to, loc))]
+              if xs[0] == -2 { below = below.append(do_shift(-1, 0)) }
+            }
+            ex_not(operand, loc) -> {
+              below = below + [do_value(operand, -1, -1, false), do_op(op_not(loc))]
+              placed = false
+            }
+            ex_block(stmts) -> {
+              let early = run_early(p.cases, f.scopes, stmts)
+              if early.count > 0 { below = below + [do_op(op_cells(early.count)), do_names(early, 2)] }
+              below = below + [do_rest(stmts, 0, unread, loose), do_close(height, most, loose)]
+              most = height
+              placed = false
+            }
+            ex_if(condition, then, otherwise, loc) -> {
+              let other = labels.count
+              let done = other + 1
+              labels = labels + [-1, -1]
+              aimed = aimed + [false, true]
+              below = below + [do_condition(condition, false, other, 0, loc), do_value(then, -1, unread, true)]
+              match otherwise {
+                some(e) -> { below = below + [do_op(op_jump(done)), do_mark(other), do_value(e, -1, unread, true)] }
+                none -> {
+                  // Nobody reads the unit that this gives.
+                  if unread >= 0 { below = below.append(do_mark(other)) } else {
+                    below = below + [do_op(op_jump(done)), do_mark(other), do_op(op_put(-3, -1))]
+                  }
+                }
+              }
+              below = below + [do_mark(done), do_close(height, most, loose)]
+              most = height
+              placed = false
+            }
+            ex_if_let(pattern, subject, then, otherwise, loc) -> {
+              let body = labels.count
+              let other = body + 1
+              let done = body + 2
+              labels = labels + [-1, -1, -1]
+              aimed = aimed + [true, true, true]
+              let x = run_leaf(subject, names, kinds, f, p.constants)
+              below = below + [
+                if x == -2 { do_value(subject, -1, -1, false) } else { do_entry(do_steps(1)) },
+                do_op(op_match(if x == -2 { -1 } else { x }, [run_test_of(p, pattern)], [body], other, loc)), do_mark(body),
+                do_names(run_names(p.cases, pattern), 0), do_value(then, -1, unread, true), do_close(height, 0, true), do_op(op_jump(done)), do_mark(other)
+              ]
+              match otherwise {
+                some(e) -> { below = below.append(do_value(e, -1, unread, true)) }
+                none -> { if unread < 0 { below = below.append(do_op(op_put(-3, -1))) } }
+              }
+              below = below + [do_mark(done), do_close(height, most, loose)]
+              most = height
+              placed = false
+            }
+            ex_match(subject, arms, loc) -> {
+              let first = labels.count
+              let done = first + arms.count
+              for _ in range(0, arms.count + 1) {
+                labels = labels.append(-1)
+                aimed = aimed.append(true)
+              }
+              let x = run_leaf(subject, names, kinds, f, p.constants)
+              below = below + [
+                if x == -2 { do_value(subject, -1, -1, false) } else { do_entry(do_steps(1)) },
+                do_op(op_match(if x == -2 { -1 } else { x }, arms.map(arm -> run_test_of(p, arm.pattern)), range(first, done), -1, loc))
+              ]
+              for (i, arm) in arms.enumerated() {
+                below = below + [do_mark(first + i), do_names(run_names(p.cases, arm.pattern), 0), do_value(arm.body, -1, unread, true), do_close(height, 0, true)]
+                if i < arms.count - 1 { below = below.append(do_op(op_jump(done))) }
+              }
+              below = below + [do_mark(done), do_close(height, most, loose)]
+              most = height
+              placed = false
+            }
+            ex_list(items) -> {
+              let xs = run_operands(items, names, kinds, f, p.constants)
+              below = below + [do_operands(items, xs), do_op(op_list(xs, run_pushed(xs), to)), do_shift(0 - run_pushed(xs), 0)]
+            }
+            ex_tuple(items) -> {
+              let xs = run_operands(items, names, kinds, f, p.constants)
+              below = below + [do_operands(items, xs), do_op(op_tuple(xs, run_pushed(xs), to)), do_shift(0 - run_pushed(xs), 0)]
+            }
+            ex_record(name, given, _) -> {
+              // The values are made in the order of the type.
+              let fields = p.types.get(name).or([])
+              let items = fields.map(field -> run_given(given, field))
+              let xs = run_operands(items, names, kinds, f, p.constants)
+              below = below + [do_operands(items, xs), do_op(op_record(name, fields, xs, run_pushed(xs), to)), do_shift(0 - run_pushed(xs), 0)]
+            }
+            ex_lambda(params, inner, loc) -> {
+              let number = starts.count
+              starts = starts.append(0)
+              let wanted = p.captures.get(run_place(loc)).or([])
+              let here = names
+              let what = kinds
+              let around = f
+              if f.scopes.early.count > 0 {
+                // What a name means is only known when the lambda is made.
+                let found = wanted.map(name -> (name, range(0, here.count).filter(i -> here[i] == name).reverse()))
+                later = later.append((number, f.with(params: params, body: inner, tested: false, held: wanted, cells: wanted.map(_ -> true), inside: true)))
+                below = below.append(do_op(op_early(number, params.count, found, to)))
+              } else {
+                let sources = wanted.map(name -> match run_last(here, name) {
+                  -1 -> match run_last(around.held, name) { -1 -> -1, k -> -1000000000 - k }
+                  slot -> slot
+                })
+                let held = range(0, wanted.count).filter(i -> sources[i] != -1)
+                let cells = held.map(i -> if sources[i] >= 0 { what[sources[i]] > 0 } else { around.cells[-1000000000 - sources[i]] })
+                later = later.append((number, f.with(params: params, body: inner, tested: false, held: held.map(i -> wanted[i]), cells: cells, inside: true)))
+                below = below.append(do_op(op_lambda(number, params.count, held.map(i -> sources[i]), to)))
+              }
+            }
+            ex_propagate(operand, loc) -> {
+              aimed[escape] = true
+              below = below + [do_value(operand, -1, -1, false), do_op(op_propagate(escape, loc))]
+              placed = false
+            }
+            _ -> {}
+          }
+        }
+        if !placed && to != -1 { below = below.append(do_op(op_put(-1, to))) }
+        if to == -2 { below = below.append(do_shift(1, 0)) }
+      }
+    }
+    for i in range(0, below.count) { waiting = waiting.append(below[below.count - 1 - i]) }
+  }
+  RunCode { ops: run_link(ops, heads, labels, starts), heads: heads, lasts: lasts, tops: tops, entries: entries, consts: [], starts: starts }
+}
+
+// The operations with places instead of labels and functions. A jump to a jump goes to its end, and one to the return of
+// a function returns.
+fn run_link(given: List<RunOp>, heads: List<Int>, labels: List<Int>, starts: List<Int>) -> List<RunOp> {
+  // Where a label leads, and the operation there if it's a return.
+  let aim = label -> {
+    var at = labels[label]
+    for _ in range(0, 8) {
+      match given[at] {
+        op_jump(next) -> { if heads[at] == 0 { at = labels[next] } else { break } }
+        _ -> { break }
+      }
+    }
+    at
+  }
+  var ops = given
+  for (i, op) in given.enumerated() {
+    ops[i] = match op {
+      op_compare(what, x, y, sense, label, loc) -> op_compare(what, x, y, sense, aim(label), loc)
+      op_again(what, x, y, label, at, loc) -> op_again(what, x, y, aim(label), at, loc)
+      op_invoke(number, xs, count, to, loc) -> op_invoke(starts[number], xs, count, to, loc)
+      op_lambda(number, params, xs, to) -> op_lambda(starts[number], params, xs, to)
+      op_early(number, params, found, to) -> op_early(starts[number], params, found, to)
+      op_jump(label) -> {
+        let at = aim(label)
+        match given[at] { op_return(-1, plain) -> if heads[at] == 0 { given[at] } else { op_jump(at) }, _ -> op_jump(at) }
+      }
+      op_match(x, tests, targets, other, loc) -> op_match(x, tests, targets.map(aim), if other < 0 { -1 } else { aim(other) }, loc)
+      op_test(sense, label, kind, loc) -> op_test(sense, aim(label), kind, loc)
+      op_next(shape, label, loc) -> op_next(shape, aim(label), loc)
+      op_propagate(label, loc) -> op_propagate(aim(label), loc)
+      op_leave(values, more, label) -> op_leave(values, more, aim(label))
+      _ -> op
+    }
+  }
+  // A constant or a variable that is returned.
+  for i in range(0, ops.count - 1) {
+    match ops[i] {
+      op_put(x, -1) -> match ops[i + 1] {
+        op_return(-1, plain) -> { if heads[i + 1] == 0 { ops[i] = op_return(x, plain) } }
+        _ -> {}
+      }
+      _ -> {}
+    }
+  }
+  ops
+}
+
+// The number of an operator. `&&` is 11 and `||` is 12.
+fn run_operator(symbol: String) -> Int {
+  match symbol {
+    "==" -> 0
+    "!=" -> 1
+    "<" -> 2
+    ">" -> 3
+    "<=" -> 4
+    ">=" -> 5
+    "+" -> 6
+    "-" -> 7
+    "*" -> 8
+    "/" -> 9
+    "%" -> 10
+    "&&" -> 11
+    _ -> 12
+  }
+}
+
+fn run_symbol(op: Int) -> String { ["==", "!=", "<", ">", "<=", ">=", "+", "-", "*", "/", "%"][op] }
+
+// The last index of a name, or -1.
+fn run_last(names: List<String>, name: String) -> Int {
+  var i = names.count - 1
+  while i >= 0 && names[i] != name, max names.count { i = i - 1 }
+  i
+}
+
+// The operand for an expression that needs no operation, or -2: a literal, or a name that has its value where the
+// function can read it.
+fn run_leaf(expr: Expr, names: List<String>, kinds: List<Int>, f: RunFunction, constants: Dict<String, Int>) -> Int {
+  match expr {
+    ex_name(name, _) -> {
+      let slot = run_last(names, name)
+      if slot >= 0 { return if kinds[slot] == 0 { slot } else { -2 } }
+      let held = run_last(f.held, name)
+      if held >= 0 { return if f.cells[held] { -2 } else { -1000000000 - held } }
+      0 - constants.get(":" + name).or(3)
+    }
+    ex_int(n) -> 0 - constants.get(n.to_string()).or(3)
+    ex_string(text) -> 0 - constants.get("\"" + text).or(3)
+    ex_bool(b) -> if b { -4 } else { -5 }
+    ex_list(items) -> if items.count == 0 { -6 } else { -2 }
+    ex_tuple(items) -> if items.count == 0 { -7 } else { -2 }
+    _ -> -2
+  }
+}
+
+// The operands for expressions that are evaluated in this order. All but the last that need operations are pushed. A
+// variable is read when the operation runs, so it's pushed too if an expression after it may assign it.
+fn run_operands(exprs: List<Expr>, names: List<String>, kinds: List<Int>, f: RunFunction, constants: Dict<String, Int>) -> List<Int> {
+  let found = exprs.map(e -> run_leaf(e, names, kinds, f, constants))
+  let last = run_last_made(found)
+  if last < 0 { return found }
+  let quiet = !found.slice(0, last).any(x -> x >= 0) || run_simple(exprs)
+  found.enumerated().map((item) -> if item.0 == last { -1 } else if item.0 < last && item.1 >= 0 && !quiet { -2 } else { item.1 })
+}
+
+fn run_last_made(xs: List<Int>) -> Int {
+  var i = xs.count - 1
+  while i >= 0 && xs[i] != -2, max xs.count { i = i - 1 }
+  i
+}
+
+fn run_pushed(xs: List<Int>) -> Int { xs.filter(x -> x == -2).count }
+
+// Whether expressions are small and have no statements in them, so that nothing in them can assign a variable. A lambda
+// can't assign one of the function around it.
+fn run_simple(exprs: List<Expr>) -> Bool {
+  var waiting = exprs
+  var parts = 0
+  while waiting.count > 0, max 32 {
+    parts = parts + 1
+    if parts + waiting.count > 32 { return false }
+    let expr = waiting[waiting.count - 1]
+    waiting = waiting.drop_last()
+    match expr {
+      ex_block(_) -> { return false }
+      ex_if(_, _, _, _) -> { return false }
+      ex_if_let(_, _, _, _, _) -> { return false }
+      ex_match(_, _, _) -> { return false }
+      ex_call(callee, args, _) -> { waiting = (waiting + args.map(arg -> arg.value)).append(callee) }
+      _ -> { waiting = waiting + run_inside(expr) }
+    }
+  }
+  true
+}
+
+// Whether an expression gives a Bool if it gives anything.
+fn run_gives_bool(expr: Expr) -> Bool {
+  match expr {
+    ex_binary(symbol, _, _, _) -> {
+      let op = run_operator(symbol)
+      op < 6 || op > 10
+    }
+    ex_not(_, _) -> true
+    ex_bool(_) -> true
+    _ -> false
+  }
+}
+
+fn run_test_of(p: RunPlan, pattern: Pattern) -> RunTest {
+  let named = items -> items.map(item -> match item { pat_bind(name, _) -> !p.cases.has(name), _ -> false })
+  let flat = items -> items.all(item -> match item { pat_bind(name, _) -> !p.cases.has(name), pat_wildcard -> true, _ -> false })
+  match pattern {
+    pat_wildcard -> do_any
+    pat_bind(name, _) -> if p.cases.has(name) { do_shape(p.texts.get(name).or((name, 0)).0, []) } else { do_bind }
+    pat_variant(name, items, _) -> if flat(items) { do_shape(p.texts.get(name).or((name, 0)).0, named(items)) } else { do_other(pattern) }
+    pat_tuple(items, _) -> if flat(items) { do_shapes(named(items)) } else { do_other(pattern) }
+    pat_int(n) -> do_int(n)
+    pat_string(text) -> do_string(text)
+    _ -> do_other(pattern)
+  }
+}
+
+// What a `let` or a `var` has to do. The scope has already made cells for the names that it declares early.
+fn run_declared(p: RunPlan, scopes: RunScopes, names: List<String>, pattern: Pattern, e: Expr, what: String, loc: Loc) -> List<RunWork> {
+  let found = run_names(p.cases, pattern)
+  let cells = found.map(name -> if scopes.early.has(name) { run_last(names, name) } else if what == "var" && scopes.shared.has(name) { -2 } else { -1 })
+  let more = range(0, found.count).filter(i -> cells[i] < 0)
+  let added = more.map(i -> do_names([found[i]], if cells[i] == -2 { 1 } else { 0 }))
+  let simple = match pattern { pat_bind(_, _) -> found.count == 1, _ -> false }
+  if !simple { return [do_value(e, -1, -1, false), do_op(op_declare(pattern, what, 0, cells, loc))] + added }
+  if cells[0] == -1 { return [do_value(e, -3, -1, false)] + added }
+  [do_value(e, -1, -1, false), do_op(if cells[0] == -2 { op_cell } else { op_fill(cells[0]) })] + added
+}
+
 // Running a test
 
-// `nodes` has the expressions that wait for a value, the innermost last. A statement waits as its block. For
-// each, `ats` has how many variables there were, times 2^32, plus how far it got. Taking one off also drops
-// the variables that came after it, so no scope needs code at its end.
+// `ops` has the operations of the whole program and `pc` is the current one. `heads` says what happens before it. See
+// `RunCode`. If all of that fits in the budgets it happens at once, and if not, mode 8 takes it one by one.
 //
-// How far an expression got is the number of its parts that are done. A call goes on at 2^31 when the
-// function returns, at 2^31 + 1 when a function that a method calls returns, at 2^31 + 2 when the `update` of
-// `app.send` returns, and at 2^31 + 3 when the `on:` of `app.respond` does. A block is at 4 times the
-// index of its statement, plus a step of that statement.
-//
-// `mode` says what comes next: 0 starts `expr`, 1 gives `value` to what waits for it, 2 starts statement
-// `index` of `block`, 3 calls the function below the last `argc` values of `vals`, 4 returns `value` from the
-// current call, 5 changes a variable in place, 6 goes on with a method that calls a function, 7 counts the
-// memory and goes on with `after`. -1 is the end of the test or a failure, which is rolled back if an update is
-// running. -2 ends the test also then, because its own steps ran out.
+// `mode` says what comes next: 0 is the operation at `pc`, 3 calls the function below the last `argc` values of `vals`, 4
+// gives `value` to the last of `tasks`, 6 goes on with a method that calls a function, 7 counts the memory and goes on with
+// `after`, and 8 does what comes before the operation, from `at` on. -1 is the end of the test or a failure, which is
+// rolled back if an update is running. -2 ends the test also then, because its own steps ran out.
 //
 // `built` is the size of everything that was built, in items of 48 bytes. Once it reaches `wall`, the count
 // finds out how much of that the test can still reach. A value that may be large adds to `built` before it is
 // made, and waits in `pending` if it doesn't fit.
-fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (RunResult, RunMeter) {
+//
+// Many operations read their operands with the same long `if`. A function for that would take about as long as the
+// rest of the operation.
+fn run_test(p: RunProgram, t: TestDecl, start: Int, meter: RunMeter) -> (RunResult, RunMeter) {
+  let ops = p.code.ops
+  let heads = p.code.heads
+  let lasts = p.code.lasts
+  let tops = p.code.tops
+  let consts = p.code.consts
   let step_limit = p.limits.steps
   let item_limit = p.limits.items
   let most = 9223372036854775807
+  let least = -most - 1
   var last = meter.last
   var unsampled = meter.unsampled
   var edits = meter.edits
@@ -428,31 +1342,34 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
   // Where a failure of the count is, which is the call or operator if that builds something large.
   var spot = last
   var after = 0
-  // The number at the bottom stands for the end of the test.
-  var nodes = [ex_int(0)]
-  var ats = [0]
+  var pc = start
+  var at = 0
+  // Whether what comes before the operation at `pc` has happened.
+  var ready = false
+  // The result of the last operation that puts it here. A count sees it, so whoever starts one takes out a value that
+  // nothing needs any more.
+  var value = val_unit
+  // Values that wait for an operation, and the lists of the `for` loops.
   var vals = []
   // The variables, the innermost last. Those of the current call start at `base`.
-  var names = []
   var slots = []
   var base = 0
   var cells = []
-  var closure = body
+  let bare = RunClosure { params: 0, start: start, names: [], values: [], id: 0 }
+  var closure = bare
   var calls = []
-  var loops = []
   // For each `for`, the index of the next item. For each `while`, the cap and the rounds so far. For each
-  // method that calls a function, its number, the index of its list in `vals` and the index of the item. For
-  // an assignment with several parts, how many are done.
+  // method that calls a function, its number, the index of its list in `vals` and the index of the item.
   var counts = []
-  var expr = ex_int(0)
-  var value = val_unit
-  var block = body.body
-  var index = 0
+  // Calls that aren't in the source as such, the innermost last.
+  var tasks = []
+  // The call that is being made: its number of arguments, their labels if there are any, its place, and whether the last
+  // task gets its result.
   var argc = 0
-  // The call that is being made, and whether it's in the source, so that it can have labels.
-  var calling = ex_int(0)
-  var written = true
-  var mode = 2
+  var named = []
+  var site = t.loc
+  var asked = false
+  var mode = 0
   var wrong = ""
   var place = t.loc
   // The apps that the test started: for each its state, its effects that the test hasn't finished with, how
@@ -465,481 +1382,87 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
   // The updates that are running, the innermost last, and the first step that is past some budget.
   var updates = []
   var deadline = if step_limit == most { most } else { step_limit + 1 }
-  for name in run_early(p.cases, body.scopes, t.body) {
-    names = names.append(name)
-    slots = slots.append(val_cell(cells.count))
-    cells = cells.append(val_empty)
-  }
-  // Every round starts an expression or a statement, or finishes one. Starting an expression takes a step, and
-  // between two of those there are only as many rounds as the source has statements and expressions, or as a
-  // list has items. The step limit, which is an Int, ends the test.
+  // Every operation that goes back takes steps, or it is a loop that has a cap. The step limit, which is an Int, ends the
+  // test.
   while true, max most {
     if mode == 0 {
-      steps = steps + 1
-      if steps >= deadline {
-        wrong = run_out_of_steps(t.name, p.limits, updates, steps)
-        place = last
-        mode = if steps > step_limit { -2 } else { -1 }
-        continue
-      }
-      mode = 1
-      match expr {
-        ex_name(name, _) -> {
-          var i = names.count - 1
-          while i >= base && names[i] != name, max names.count { i = i - 1 }
-          if i >= base {
-            value = slots[i]
-            match value {
-              val_cell(_) -> { value = run_read(names, slots, i, base, cells, closure, p.globals, name) }
-              _ -> {}
-            }
-          } else { value = run_read(names, slots, i, base, cells, closure, p.globals, name) }
-        }
-        ex_int(n) -> { value = val_int(n) }
-        ex_binary(_, left, _, _) -> {
-          nodes = nodes.append(expr)
-          ats = ats.append(slots.count * 4294967296)
-          expr = left
-          mode = 0
-        }
-        ex_call(callee, _, loc) -> {
-          last = loc
-          nodes = nodes.append(expr)
-          ats = ats.append(slots.count * 4294967296)
-          expr = callee
-          mode = 0
-        }
-        ex_field(object, _, _) -> {
-          nodes = nodes.append(expr)
-          ats = ats.append(slots.count * 4294967296)
-          expr = object
-          mode = 0
-        }
-        ex_index(container, _, _) -> {
-          nodes = nodes.append(expr)
-          ats = ats.append(slots.count * 4294967296)
-          expr = container
-          mode = 0
-        }
-        ex_if(condition, _, _, _) -> {
-          nodes = nodes.append(expr)
-          ats = ats.append(slots.count * 4294967296)
-          expr = condition
-          mode = 0
-        }
-        ex_block(stmts) -> {
-          if !closure.scopes.plain {
-            for name in run_early(p.cases, closure.scopes, stmts) {
-              names = names.append(name)
-              slots = slots.append(val_cell(cells.count))
-              cells = cells.append(val_empty)
-            }
-          }
-          block = expr
-          index = 0
-          mode = 2
-        }
-        ex_string(text) -> { value = val_string(text, text.bytes().count, 0) }
-        ex_bool(b) -> { value = val_bool(b) }
-        ex_not(operand, _) -> {
-          nodes = nodes.append(expr)
-          ats = ats.append(slots.count * 4294967296)
-          expr = operand
-          mode = 0
-        }
-        ex_list(items) -> {
-          if items.count == 0 { value = val_list([], 0) } else {
-            nodes = nodes.append(expr)
-            ats = ats.append(slots.count * 4294967296)
-            expr = items[0]
-            mode = 0
-          }
-        }
-        ex_tuple(items) -> {
-          if items.count == 0 { value = val_tuple([], 0) } else {
-            nodes = nodes.append(expr)
-            ats = ats.append(slots.count * 4294967296)
-            expr = items[0]
-            mode = 0
-          }
-        }
-        ex_lambda(params, inner, loc) -> {
-          // Copies what each name can mean: the variable, and while that is an empty cell, the ones behind it.
-          var known = []
-          var found = []
-          for name in p.captures.get(run_place(loc)).or([]) {
-            var i = names.count - 1
-            var open = true
-            while open && i >= base, max names.count {
-              if names[i] == name {
-                known = known.append(name)
-                found = found.append(slots[i])
-                open = run_is_empty(slots[i], cells)
-              }
-              i = i - 1
-            }
-            i = 0
-            while open && i < closure.names.count, max closure.names.count {
-              if closure.names[i] == name {
-                known = known.append(name)
-                found = found.append(closure.values[i])
-                open = run_is_empty(closure.values[i], cells)
-              }
-              i = i + 1
-            }
-          }
-          built = built + found.count + 5
-          let made = RunClosure { params: params, body: inner, names: known, values: found, scopes: closure.scopes, id: built }
-          value = val_closure(made)
-        }
-        ex_match(subject, _, _) -> {
-          nodes = nodes.append(expr)
-          ats = ats.append(slots.count * 4294967296)
-          expr = subject
-          mode = 0
-        }
-        ex_if_let(_, subject, _, _, _) -> {
-          nodes = nodes.append(expr)
-          ats = ats.append(slots.count * 4294967296)
-          expr = subject
-          mode = 0
-        }
-        ex_propagate(operand, _) -> {
-          nodes = nodes.append(expr)
-          ats = ats.append(slots.count * 4294967296)
-          expr = operand
-          mode = 0
-        }
-        ex_record(name, given, _) -> {
-          let fields = p.types.get(name).or([])
-          if fields.count == 0 { value = val_record(name, [], [], 0) } else {
-            nodes = nodes.append(expr)
-            ats = ats.append(slots.count * 4294967296)
-            expr = run_given(given, fields[0])
-            mode = 0
-          }
-        }
-      }
-    } else if mode == 1 {
-      let top = nodes.count - 1
-      let node = nodes[top]
-      let at = ats[top]
-      nodes = nodes.drop_last()
-      ats = ats.drop_last()
-      let height = at / 4294967296
-      let phase = at % 4294967296
-      while slots.count > height, max slots.count {
-        if !closure.scopes.plain {
-          // A lambda may still hold the cell, so the next count decides what becomes of it.
-          match slots[slots.count - 1] { val_cell(n) -> { built = built + run_cost(cells[n]) }, _ -> {} }
-        }
-        slots = slots.drop_last()
-        names = names.drop_last()
-      }
-      match node {
-        ex_block(stmts) -> {
-          block = node
-          index = phase / 4
-          let step = phase % 4
-          mode = 2
-          // The names that this statement declares, with their values, and whether they can be assigned.
-          var bound = []
-          var mutable = false
-          match stmts[index] {
-            st_expr(_) -> { index = index + 1 }
-            st_let(pattern, _, loc) -> {
-              index = index + 1
-              match run_match(p.cases, pattern, value) {
-                some(found) -> { bound = found }
-                none -> {
-                  wrong = "let pattern doesn't match " + run_render(value)
-                  place = loc
-                  mode = -1
-                }
-              }
-            }
-            st_var(pattern, _, loc) -> {
-              index = index + 1
-              mutable = true
-              match run_match(p.cases, pattern, value) {
-                some(found) -> { bound = found }
-                none -> {
-                  wrong = "var pattern doesn't match " + run_render(value)
-                  place = loc
-                  mode = -1
-                }
-              }
-            }
-            st_assign(name, indexes, e, loc) -> {
-              if step == 0 {
-                var i = names.count - 1
-                while i > base && names[i] != name, max names.count { i = i - 1 }
-                match slots[i] {
-                  val_cell(n) -> { cells[n] = value }
-                  _ -> { slots[i] = value }
-                }
-                index = index + 1
-              } else {
-                // 1 changes the variable with a method, and 2 changes an item.
-                let parts = if step == 1 { run_arguments(e) } else { indexes.append(e) }
-                let done = counts[counts.count - 1]
-                vals = vals.append(value)
-                if done < parts.count {
-                  counts[counts.count - 1] = done + 1
-                  nodes = nodes.append(node)
-                  ats = ats.append(at)
-                  expr = parts[done]
-                  mode = 0
-                } else {
-                  counts = counts.drop_last()
-                  argc = parts.count
-                  mode = 5
-                }
-              }
-            }
-            st_for(pattern, _, inner, loc) -> {
-              // 0 has the list, 2 the end of the body, and 3 a `break`.
-              if step == 0 {
-                match value {
-                  val_list(_, _) -> {}
-                  _ -> {
-                    wrong = "for needs a List, got " + run_render(value) +
-                      "; use s.chars() for a String, d.entries() for a Dict and s.items() for a Set"
-                    place = loc
-                    mode = -1
-                    continue
-                  }
-                }
-                vals = vals.append(value)
-                counts = counts.append(0)
-                loops = loops.append(RunLoop { nodes: nodes.count + 1, vals: vals.count, counts: counts.count })
-              }
-              let i = counts[counts.count - 1]
-              let next = if step == 3 { none } else { match vals[vals.count - 1] { val_list(items, _) -> items.at(i), _ -> none } }
-              match next {
-                some(item) -> {
-                  counts[counts.count - 1] = i + 1
-                  nodes = nodes.append(node)
-                  ats = ats.append(height * 4294967296 + index * 4 + 2)
-                  match run_match(p.cases, pattern, item) {
-                    some(found) -> { bound = found }
-                    none -> {
-                      wrong = "for pattern doesn't match " + run_render(item)
-                      place = loc
-                      mode = -1
-                      continue
-                    }
-                  }
-                  block = ex_block(inner)
-                  index = 0
-                  if !closure.scopes.plain {
-                    for name in run_early(p.cases, closure.scopes, inner.append(st_let(pattern, ex_int(0), loc))) {
-                      names = names.append(name)
-                      slots = slots.append(val_cell(cells.count))
-                      cells = cells.append(val_empty)
-                    }
-                  }
-                }
-                none -> {
-                  loops = loops.drop_last()
-                  counts = counts.drop_last()
-                  vals = vals.drop_last()
-                  index = index + 1
-                }
-              }
-            }
-            st_while(condition, _, inner, loc) -> {
-              // 0 has the cap, 1 the condition, 2 the end of the body, and 3 a `break`.
-              if step == 0 || step == 2 {
-                if step == 0 {
-                  let cap = match value { val_int(n) -> n, _ -> -1 }
-                  if cap < 0 {
-                    wrong = "a while loop's cap must be an Int of 0 or more"
-                    place = loc
-                    mode = -1
-                    continue
-                  }
-                  counts = counts.append(cap)
-                  counts = counts.append(0)
-                  loops = loops.append(RunLoop { nodes: nodes.count + 1, vals: vals.count, counts: counts.count })
-                }
-                nodes = nodes.append(node)
-                ats = ats.append(height * 4294967296 + index * 4 + 1)
-                expr = condition
-                mode = 0
-              } else {
-                var go = false
-                if step == 1 {
-                  match value {
-                    val_bool(b) -> { go = b }
-                    _ -> {
-                      wrong = "while needs a Bool condition"
-                      place = loc
-                      mode = -1
-                      continue
-                    }
-                  }
-                }
-                if go {
-                  let done = counts[counts.count - 1]
-                  if done >= counts[counts.count - 2] {
-                    wrong = "while loop at " + parse_place(loc) + " hit its cap of " + done.to_string() + " iterations"
-                    place = loc
-                    mode = -1
-                    continue
-                  }
-                  counts[counts.count - 1] = done + 1
-                  nodes = nodes.append(node)
-                  ats = ats.append(height * 4294967296 + index * 4 + 2)
-                  block = ex_block(inner)
-                  index = 0
-                  if !closure.scopes.plain {
-                    for name in run_early(p.cases, closure.scopes, inner) {
-                      names = names.append(name)
-                      slots = slots.append(val_cell(cells.count))
-                      cells = cells.append(val_empty)
-                    }
-                  }
-                } else {
-                  loops = loops.drop_last()
-                  counts = counts.drop_last()
-                  counts = counts.drop_last()
-                  index = index + 1
-                }
-              }
-            }
-            st_return(_, _) -> { mode = 4 }
-            st_expect(x) -> {
-              var actual = value
-              if step == 0 {
-                match run_other_side(x) {
-                  some(right) -> {
-                    vals = vals.append(value)
-                    nodes = nodes.append(node)
-                    ats = ats.append(at + 1)
-                    expr = right
-                    mode = 0
-                    continue
-                  }
-                  none -> { wrong = run_expect(x, value) }
-                }
-              } else {
-                let left = vals[vals.count - 1]
-                vals = vals.drop_last()
-                actual = left
-                if x.asserts {
-                  // Swift evaluates the comparison of the two results as an expression with two names.
-                  if steps + 3 >= deadline {
-                    // The step that fails is the last one that counts.
-                    steps = max(deadline, steps + 1)
-                    wrong = run_out_of_steps(t.name, p.limits, updates, steps)
-                    place = last
-                    mode = if steps > step_limit { -2 } else { -1 }
-                    continue
-                  }
-                  steps = steps + 3
-                  let (op, loc) = match x.actual { ex_binary(op, _, _, loc) -> (op, loc), _ -> ("", x.loc) }
-                  let done = run_operate(op, left, value, item_limit, built)
-                  if done.error != "" {
-                    wrong = done.error
-                    place = loc
-                    mode = -1
-                    continue
-                  }
-                  if !run_equal(done.value, val_bool(true)) {
-                    wrong = "expect " + x.source + " failed: it is false\n  left:  " + run_render(left) + "\n  right: " + run_render(value)
-                  }
-                } else if !run_equal(left, value) {
-                  wrong = "expect " + x.source + " failed\n" + run_diff(run_pretty(value, "", 0, 60), run_pretty(left, "", 0, 60))
-                }
-              }
-              if p.limits.record && !x.asserts {
-                let text = run_snapshot(x, actual)
-                match settled.get(x.insert_at) {
-                  // The first run of this `expect` settled what the source will say.
-                  some(first) -> { wrong = if first == text { "" } else { run_unsettled(x, first, text) } }
-                  none -> {
-                    let (from, to) = x.replace.or((x.insert_at, x.insert_at))
-                    // An `expect` inside the right side of another one has bytes in common with it. The first edit
-                    // stays, and the other `expect` fails.
-                    if wrong == "" || !edits.any(edit -> edit.from < to && from < edit.to) {
-                      settled = settled.set(x.insert_at, text)
-                      if wrong != "" { edits = edits.append(RunEdit { from: from, to: to, text: " == " + text }) }
-                      wrong = ""
-                    }
-                  }
-                }
-              }
-              if wrong != "" {
-                place = x.loc
-                mode = -1
-              }
-              index = index + 1
-            }
-            _ -> {}
-          }
-          for (name, item) in bound {
-            if closure.scopes.early.has(name) && run_has_cell(names, slots, name) {
-              // The scope made the cell when it opened, so it's the innermost variable with this name.
-              var i = names.count - 1
-              while names[i] != name, max names.count { i = i - 1 }
-              match slots[i] {
-                val_cell(n) -> { cells[n] = item }
-                _ -> {}
-              }
-            } else {
-              names = names.append(name)
-              if mutable && closure.scopes.shared.has(name) {
-                slots = slots.append(val_cell(cells.count))
-                cells = cells.append(item)
-              } else { slots = slots.append(item) }
-            }
-          }
-        }
-        ex_binary(op, _, right, loc) -> {
-          if phase == 0 {
-            if op == "&&" || op == "||" {
-              match value {
-                val_bool(b) -> { if b == (op == "||") { continue } }
-                _ -> {
-                  wrong = "'" + op + "' needs Bool operands, got " + run_render(value)
-                  place = loc
-                  mode = -1
-                  continue
-                }
-              }
-            } else { vals = vals.append(value) }
-            nodes = nodes.append(node)
-            ats = ats.append(at + 1)
-            expr = right
-            mode = 0
-          } else if op == "&&" || op == "||" {
-            match value {
-              val_bool(_) -> {}
-              _ -> {
-                wrong = "'" + op + "' needs Bool operands, got " + run_render(value)
-                place = loc
-                mode = -1
+      let head = heads[pc]
+      if head != 0 {
+        if ready { ready = false } else {
+          let next = steps + head / 8
+          if head > 0 && next < deadline && built <= wall {
+            steps = next
+            let flags = head % 8
+            if flags % 2 == 1 { value = val_unit }
+            if flags > 1 {
+              if flags % 4 > 1 { last = lasts[pc] }
+              if flags > 3 {
+                let top = base + tops[pc]
+                while slots.count > top, max slots.count { slots = slots.drop_last() }
               }
             }
           } else {
-            let left = vals[vals.count - 1]
-            if op == "+" {
-              var cost = run_cost(left) + run_cost(value)
-              if cost > 4096 { cost = run_build_cost(run_joined_size(left, value), cost, item_limit) }
+            at = 0
+            mode = 8
+            continue
+          }
+        }
+      }
+      // What the operation gives, and where that goes. -4 is nowhere.
+      var made = val_unit
+      var to = -4
+      match ops[pc] {
+        op_operate(op, x, y, into, loc) -> {
+          let a = if x >= 0 { slots[base + x] } else if x == -1 { value } else if x == -2 { vals[vals.count - 1] } else if x > -1000000000 { consts[0 - x] } else { closure.values[-1000000000 - x] }
+          let b = if y >= 0 { slots[base + y] } else if y == -1 { value } else if y > -1000000000 { consts[0 - y] } else { closure.values[-1000000000 - y] }
+          to = into
+          // Two Ints whose result is sure to fit are done here. An addition takes two items for its operands.
+          var simple = false
+          match a {
+            val_int(i) -> match b {
+              val_int(j) -> {
+                if op == 6 {
+                  if built + 2 <= wall && (if j >= 0 { i <= most - j } else { i >= least - j }) {
+                    built = built + 2
+                    made = val_int(i + j)
+                    simple = true
+                  }
+                } else if op == 7 {
+                  if if j >= 0 { i >= least + j } else { i <= most + j } {
+                    made = val_int(i - j)
+                    simple = true
+                  }
+                } else if op > 8 && j > 0 {
+                  made = val_int(if op == 9 { i / j } else { i % j })
+                  simple = true
+                }
+              }
+              _ -> {}
+            }
+            _ -> {}
+          }
+          if !simple {
+            if op == 6 {
+              var cost = run_cost(a) + run_cost(b)
+              if cost > 4096 { cost = run_build_cost(run_joined_size(a, b), cost, item_limit) }
               if built + cost > wall {
-                nodes = nodes.append(node)
-                ats = ats.append(at)
+                if x != -1 && y != -1 { value = val_unit }
                 spot = if cost >= 16384 { loc } else { last }
                 pending = cost
-                after = 1
+                after = 0
+                ready = head != 0
                 mode = 7
                 continue
               }
               built = built + cost
             }
-            vals = vals.drop_last()
-            let done = run_operate(op, left, value, item_limit, built)
+            let done = run_operate(op, a, b, item_limit, built)
+            if done.error != "" {
+              wrong = done.error
+              place = loc
+              mode = -1
+              continue
+            }
             if done.large { last = loc }
             if done.items > 0 {
               unsampled = unsampled + done.items
@@ -948,344 +1471,721 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
                 last = loc
               }
             }
-            value = done.value
-            if done.error != "" {
-              wrong = done.error
-              place = loc
+            made = done.value
+          }
+          if x == -2 { vals = vals.drop_last() }
+        }
+        op_compare(op, x, y, sense, target, loc) -> {
+          let a = if x >= 0 { slots[base + x] } else if x == -1 { value } else if x == -2 { vals[vals.count - 1] } else if x > -1000000000 { consts[0 - x] } else { closure.values[-1000000000 - x] }
+          let b = if y >= 0 { slots[base + y] } else if y == -1 { value } else if y > -1000000000 { consts[0 - y] } else { closure.values[-1000000000 - y] }
+          if x == -2 { vals = vals.drop_last() }
+          let holds = run_compares(op, a, b)
+          if holds < 0 {
+            wrong = run_operate(op, a, b, item_limit, built).error
+            place = loc
+            mode = -1
+            continue
+          }
+          if (holds == 1) == sense {
+            pc = target
+            continue
+          }
+        }
+        op_again(op, x, y, target, loc, loop) -> {
+          let a = if x >= 0 { slots[base + x] } else if x == -1 { value } else if x == -2 { vals[vals.count - 1] } else if x > -1000000000 { consts[0 - x] } else { closure.values[-1000000000 - x] }
+          let b = if y >= 0 { slots[base + y] } else if y == -1 { value } else if y > -1000000000 { consts[0 - y] } else { closure.values[-1000000000 - y] }
+          if x == -2 { vals = vals.drop_last() }
+          let holds = run_compares(op, a, b)
+          if holds < 0 {
+            wrong = run_operate(op, a, b, item_limit, built).error
+            place = loc
+            mode = -1
+            continue
+          }
+          if holds == 1 {
+            let done = counts[counts.count - 1]
+            if done >= counts[counts.count - 2] {
+              wrong = run_capped(loop, done)
+              place = loop
               mode = -1
+              continue
             }
+            counts[counts.count - 1] = done + 1
+            pc = target
+            continue
           }
         }
-        ex_call(_, args, _) -> {
-          if phase >= 2147483648 {
-            if phase == 2147483648 {
-              let call = calls[calls.count - 1]
-              calls = calls.drop_last()
-              base = call.base
-              closure = call.closure
-              continue
-            }
-            if phase == 2147483650 {
-              // An `update` has returned the next state, perhaps with effects.
-              let app = updates[updates.count - 1].app
-              deadline = updates[updates.count - 1].deadline
-              updates = updates.drop_last()
-              match value {
-                val_next(state, effects, _) -> {
-                  states[app] = state
-                  var queue = queues[app]
-                  queues[app] = []
-                  for effect in effects { queue = queue.append(effect) }
-                  queues[app] = queue
-                  built = built + effects.count
-                }
-                _ -> { states[app] = value }
-              }
-              value = val_unit
-              continue
-            }
-            if phase == 2147483651 {
-              // The `on:` of an effect has turned the answer into an action, which goes to `send`.
-              let app = vals[vals.count - 1]
-              vals[vals.count - 1] = val_method(app, "send", 0)
-              vals = vals.append(value)
-              calling = node
-              written = false
-              argc = 1
-              mode = 3
-              continue
-            }
-            // A function that a method calls has returned.
-            calling = node
-            let kind = counts[counts.count - 3]
-            let start = counts[counts.count - 2]
-            let i = counts[counts.count - 1]
-            counts[counts.count - 1] = i + 1
-            mode = 6
-            if kind == 0 || kind == 5 { vals = vals.append(value) }
-            else if kind == 4 { vals[start + 2] = value }
-            else {
-              match value {
-                val_bool(b) -> {
-                  if kind == 1 {
-                    if b { match vals[start] { val_list(items, _) -> { vals = vals.append(items[i]) }, _ -> {} } }
-                  } else if b == (kind == 2) {
-                    // `any` has found one, or `all` one that doesn't hold.
-                    while vals.count > start, max vals.count { vals = vals.drop_last() }
-                    counts = counts.drop_last()
-                    counts = counts.drop_last()
-                    counts = counts.drop_last()
-                    mode = 1
-                  }
-                }
-                _ -> {
-                  wrong = ["", "filter", "any", "all"][kind] + "'s function must return a Bool"
-                  place = run_loc(node)
-                  mode = -1
-                }
-              }
-            }
-          } else {
-            vals = vals.append(value)
-            if phase < args.count {
-              nodes = nodes.append(node)
-              ats = ats.append(at + 1)
-              expr = args[phase].value
-              mode = 0
-            } else {
-              calling = node
-              written = true
-              argc = args.count
-              mode = 3
-            }
-          }
+        op_put(x, into) -> {
+          made = if x >= 0 { slots[base + x] } else if x == -1 { value } else if x > -1000000000 { consts[0 - x] } else { closure.values[-1000000000 - x] }
+          to = into
         }
-        ex_field(_, name, loc) -> {
-          let count = match value { val_list(items, _) -> if name == "count" { items.count } else { -1 }, _ -> -1 }
-          if count >= 0 { value = val_int(count) } else {
+        op_field(x, into, name, number, loc) -> {
+          let object = if x >= 0 { slots[base + x] } else if x == -1 { value } else if x > -1000000000 { consts[0 - x] } else { closure.values[-1000000000 - x] }
+          to = into
+          var slow = true
+          match object {
+            val_record(_, fields, held, _) -> {
+              var i = 0
+              while i < fields.count && fields[i] != name, max fields.count { i = i + 1 }
+              if i < fields.count {
+                built = built + 2
+                made = held[i]
+                slow = false
+              }
+            }
+            val_list(items, _) -> {
+              if name == "count" {
+                made = val_int(items.count)
+                slow = false
+              }
+            }
+            _ -> {}
+          }
+          if slow {
             built = built + 2
-            let done = run_field(value, name, p.methods, states, built)
-            value = done.value
+            let done = run_field(object, name, number > 0, states, built)
             if done.error != "" {
               wrong = done.error
               place = loc
               mode = -1
+              continue
             }
+            made = done.value
           }
         }
-        ex_index(_, key, loc) -> {
-          if phase == 0 {
-            vals = vals.append(value)
-            nodes = nodes.append(node)
-            ats = ats.append(at + 1)
-            expr = key
-            mode = 0
-          } else {
-            let container = vals[vals.count - 1]
-            vals = vals.drop_last()
-            let i = match value { val_int(n) -> n, _ -> -1 }
-            match container {
-              val_list(items, _) -> {
-                if i >= 0 && i < items.count { value = items[i] } else { wrong = run_index_error(container, value) }
+        op_index(x, y, into, loc) -> {
+          let container = if x >= 0 { slots[base + x] } else if x == -1 { value } else if x == -2 { vals[vals.count - 1] } else if x > -1000000000 { consts[0 - x] } else { closure.values[-1000000000 - x] }
+          let key = if y >= 0 { slots[base + y] } else if y == -1 { value } else if y > -1000000000 { consts[0 - y] } else { closure.values[-1000000000 - y] }
+          if x == -2 { vals = vals.drop_last() }
+          to = into
+          let i = match key { val_int(n) -> n, _ -> -1 }
+          var found = false
+          match container {
+            val_list(items, _) -> {
+              if i >= 0 && i < items.count {
+                made = items[i]
+                found = true
               }
-              _ -> { wrong = run_index_error(container, value) }
             }
-            if wrong != "" {
-              place = loc
-              mode = -1
-            }
+            _ -> {}
+          }
+          if !found {
+            wrong = run_index_error(container, key)
+            place = loc
+            mode = -1
+            continue
           }
         }
-        ex_if(_, then, otherwise, loc) -> {
+        op_jump(target) -> {
+          pc = target
+          continue
+        }
+        op_return(x, plain) -> {
+          made = if x >= 0 { slots[base + x] } else if x == -1 { value } else if x > -1000000000 { consts[0 - x] } else { closure.values[-1000000000 - x] }
+          while slots.count > base, max slots.count {
+            if !plain { match slots[slots.count - 1] { val_cell(n) -> { built = built + run_cost(cells[n]) }, _ -> {} } }
+            slots = slots.drop_last()
+          }
+          let call = calls[calls.count - 1]
+          calls = calls.drop_last()
+          while vals.count > call.vals, max vals.count { vals = vals.drop_last() }
+          while counts.count > call.counts, max counts.count { counts = counts.drop_last() }
+          closure = call.closure
+          base = call.base
+          pc = call.pc
+          to = call.to
+          if call.asked {
+            value = made
+            mode = 4
+            continue
+          }
+        }
+        op_invoke(target, xs, pushed, into, loc) -> {
+          if built > wall {
+            if !xs.contains(-1) { value = val_unit }
+            spot = last
+            after = 0
+            ready = head != 0
+            mode = 7
+            continue
+          }
+          if calls.count + 1 >= 100000 {
+            wrong = "recursion is deeper than 100000 calls"
+            place = loc
+            mode = -1
+            continue
+          }
+          let low = slots.count
+          var next = vals.count - pushed
+          for x in xs {
+            if x == -2 {
+              slots = slots.append(vals[next])
+              next = next + 1
+            } else {
+              slots = slots.append(if x >= 0 { slots[base + x] } else if x == -1 { value } else if x > -1000000000 { consts[0 - x] } else { closure.values[-1000000000 - x] })
+            }
+          }
+          if pushed > 0 { while vals.count > next - pushed, max pushed { vals = vals.drop_last() } }
+          calls = calls.append(RunCall { closure: closure, base: base, pc: pc, to: into, vals: vals.count, counts: counts.count, asked: false })
+          base = low
+          pc = target
+          continue
+        }
+        op_match(x, tests, targets, other, loc) -> {
+          let item = if x >= 0 { slots[base + x] } else if x == -1 { value } else if x > -1000000000 { consts[0 - x] } else { closure.values[-1000000000 - x] }
+          let (tag, held) = match item { val_variant(tag, held, _) -> (tag, held), val_tuple(held, _) -> ("", held), _ -> ("", []) }
+          var target = other
+          for (i, shape) in tests.enumerated() {
+            let fits = match shape {
+              do_shape(name, binds) -> {
+                if name == tag && held.count == binds.count {
+                  for (k, binds_it) in binds.enumerated() { if binds_it { slots = slots.append(held[k]) } }
+                  true
+                } else { false }
+              }
+              do_any -> true
+              do_bind -> {
+                slots = slots.append(item)
+                true
+              }
+              do_int(n) -> match item { val_int(m) -> m == n, _ -> false }
+              do_string(text) -> match item { val_string(found, _, _) -> found == text, _ -> false }
+              do_shapes(binds) -> {
+                if tag == "" && held.count == binds.count && match item { val_tuple(_, _) -> true, _ -> false } {
+                  for (k, binds_it) in binds.enumerated() { if binds_it { slots = slots.append(held[k]) } }
+                  true
+                } else { false }
+              }
+              do_other(pattern) -> match run_match(p.cases, pattern, item) {
+                some(found) -> {
+                  for (_, part) in found { slots = slots.append(part) }
+                  true
+                }
+                none -> false
+              }
+            }
+            if fits {
+              target = targets[i]
+              break
+            }
+          }
+          if target < 0 {
+            wrong = "no arm matched " + run_render(item)
+            place = loc
+            mode = -1
+            continue
+          }
+          pc = target
+          continue
+        }
+        op_test(sense, target, kind, loc) -> {
           match value {
             val_bool(b) -> {
-              if b {
-                expr = then
-                mode = 0
-              } else {
-                match otherwise {
-                  some(other) -> {
-                    expr = other
-                    mode = 0
-                  }
-                  none -> { value = val_unit }
-                }
+              if b == sense {
+                pc = target
+                continue
               }
             }
             _ -> {
-              wrong = "if needs a Bool condition"
+              wrong = run_needs_bool(kind, value)
               place = loc
               mode = -1
+              continue
             }
           }
         }
-        ex_list(items) -> {
-          vals = vals.append(value)
-          if phase + 1 < items.count {
-            nodes = nodes.append(node)
-            ats = ats.append(at + 1)
-            expr = items[phase + 1]
-            mode = 0
+        op_method(about, xs, labels, loc, spelled) -> {
+          let x = about.value
+          let receiver = if x >= 0 { slots[base + x] } else if x == -1 { value } else if x > -1000000000 { consts[0 - x] } else { closure.values[-1000000000 - x] }
+          var function = val_unit
+          // A field of a record comes before a method, and what `http` has are functions.
+          let found = about.number > 0 && match receiver { val_record(_, _, _, _) -> false, val_module -> false, _ -> true }
+          if found || !run_is_count(receiver, about.name) { built = built + 2 }
+          if !found {
+            let done = run_field(receiver, about.name, about.number > 0, states, built)
+            if done.error != "" {
+              wrong = done.error
+              place = spelled
+              mode = -1
+              continue
+            }
+            function = done.value
+          }
+          if xs.count > 0 {
+            if steps + xs.count >= deadline {
+              // The step that fails is the last one that counts.
+              steps = max(deadline, steps + 1)
+              wrong = run_out_of_steps(t.name, p.limits, updates, steps)
+              place = last
+              mode = if steps > step_limit { -2 } else { -1 }
+              continue
+            }
+            steps = steps + xs.count
+          }
+          var args = []
+          for x in xs { args = args.append(if x >= 0 { slots[base + x] } else if x > -1000000000 { consts[0 - x] } else { closure.values[-1000000000 - x] }) }
+          let cost = if found && labels.count == 0 && (about.number > 10 || run_calls_back(receiver, about.name) < 0) { run_method_cost(receiver, about.name, args, item_limit) } else { -1 }
+          if cost < 0 || built + cost > wall {
+            // The long way of a call, which leaves its result in `value`.
+            vals = vals.append(if found { val_method(receiver, about.name, built) } else { function })
+            for arg in args { vals = vals.append(arg) }
+            value = val_unit
+            argc = xs.count
+            named = labels
+            site = loc
+            asked = false
+            mode = 3
+            continue
+          }
+          built = built + cost
+          let done = run_method(receiver, about.name, args, [], item_limit, built)
+          if done.error != "" {
+            wrong = done.error
+            place = loc
+            mode = -1
+            continue
+          }
+          if done.large { last = loc }
+          let more = done.items + if done.grown { 1 } else { 0 }
+          if more > 0 {
+            unsampled = unsampled + more
+            if unsampled >= 65536 {
+              unsampled = 0
+              last = loc
+            }
+          }
+          made = done.value
+          to = about.to
+          // The next operation would take the result from `value` to there.
+          if to != -1 { pc = pc + 1 }
+        }
+        op_change(slot, shared, method, xs, pushed, loc) -> {
+          // The variable has to hold the only reference to the list that changes. So its value moves out of the
+          // variable first, and the list out of the value.
+          let args = run_values(xs, pushed, value, vals, slots, base, consts, closure)
+          if pushed > 0 { for _ in range(0, pushed) { vals = vals.drop_last() } }
+          value = val_unit
+          let i = base + slot
+          let cell = if shared { match slots[i] { val_cell(n) -> n, _ -> -1 } } else { -1 }
+          var target = if cell >= 0 { cells[cell] } else { slots[i] }
+          if cell >= 0 { cells[cell] = val_unit } else { slots[i] = val_unit }
+          let list = match target { val_list(_, _) -> true, _ -> false }
+          if list && (method == "append" || method == "set" || method == "drop_last") {
+            var items = match target { val_list(list, _) -> list, _ -> [] }
+            target = val_unit
+            wrong = run_change_error(items.count, method, args, item_limit)
+            built = built + 1
+            if wrong == "" {
+              match method {
+                "append" -> {
+                  items = items.append(args[0])
+                  unsampled = unsampled + 1
+                  if unsampled >= 65536 {
+                    unsampled = 0
+                    last = loc
+                  }
+                }
+                "set" -> { match args[0] { val_int(n) -> { items[n] = args[1] }, _ -> {} } }
+                _ -> { items = items.drop_last() }
+              }
+            }
+            target = val_list(items, built)
+          } else if run_has_entries(target, method) {
+            wrong = run_entry_error(target, method, args, item_limit)
+            if wrong == "" {
+              let keyed = match target { val_dict(_, _) -> true, _ -> false }
+              var entries = match target { val_dict(held, _) -> held, val_set(held, _) -> held, _ -> dict() }
+              target = val_unit
+              let key = run_key(args[0])
+              built = built + 1
+              if method == "remove" { entries = entries.remove(key) } else {
+                if !entries.has(key) {
+                  built = built + 3
+                  unsampled = unsampled + 1
+                  if unsampled >= 65536 {
+                    unsampled = 0
+                    last = loc
+                  }
+                }
+                entries = entries.set(key, (args[0], if keyed { args[1] } else { val_unit }))
+              }
+              target = if keyed { val_dict(entries, built) } else { val_set(entries, built) }
+            }
           } else {
-            let first = vals.count - items.count
-            built = built + items.count + 1
-            value = val_list(vals.slice(first, vals.count), built)
-            while vals.count > first, max vals.count { vals = vals.drop_last() }
-            if items.count > 64 {
-              unsampled = unsampled + items.count
-              if unsampled >= 65536 { unsampled = 0 }
+            built = built + run_method_cost(target, method, args, item_limit)
+            let done = run_method(target, method, args, [], item_limit, built)
+            wrong = done.error
+            if wrong == "" { target = done.value }
+          }
+          if cell >= 0 { cells[cell] = target } else { slots[i] = target }
+          if wrong != "" {
+            place = loc
+            mode = -1
+            continue
+          }
+        }
+        op_assign(slot, shared, xs, pushed, loc) -> {
+          let args = run_values(xs, pushed, value, vals, slots, base, consts, closure)
+          if pushed > 0 { for _ in range(0, pushed) { vals = vals.drop_last() } }
+          value = val_unit
+          let i = base + slot
+          let cell = if shared { match slots[i] { val_cell(n) -> n, _ -> -1 } } else { -1 }
+          var target = if cell >= 0 { cells[cell] } else { slots[i] }
+          if cell >= 0 { cells[cell] = val_unit } else { slots[i] = val_unit }
+          // The lists on the way to the item, each with a hole where the next one was.
+          var holders = []
+          let depth = xs.count - 1
+          for key in args.slice(0, depth) {
+            let at = match key { val_int(n) -> n, _ -> -1 }
+            var items = match target { val_list(list, _) -> list, _ -> [] }
+            wrong = match target {
+              val_list(_, _) -> match key {
+                val_int(_) -> if at >= 0 && at < items.count { "" } else { run_index_error(target, key) }
+                _ -> "an index must be an Int"
+              }
+              _ -> "only list items can be assigned with [i], not items of " + run_render(target)
+            }
+            if wrong != "" { break }
+            target = items[at]
+            items[at] = val_unit
+            holders = holders.append(items)
+          }
+          // If it failed, a lambda may still read the variable after a rollback, so it gets its value back.
+          if wrong == "" { target = args[depth] }
+          while holders.count > 0, max depth {
+            var items = holders[holders.count - 1]
+            holders = holders.drop_last()
+            match args[holders.count] { val_int(n) -> { items[n] = target }, _ -> {} }
+            built = built + 1
+            target = val_list(items, built)
+          }
+          if cell >= 0 { cells[cell] = target } else { slots[i] = target }
+          if wrong != "" {
+            place = loc
+            mode = -1
+            continue
+          }
+        }
+        op_next(shape, target, loc) -> {
+          let i = counts[counts.count - 1]
+          var more = false
+          match vals[vals.count - 1] { val_list(items, _) -> { if i < items.count {
+            made = items[i]
+            more = true
+          } }, _ -> {} }
+          if more {
+            counts[counts.count - 1] = i + 1
+            match shape {
+              do_bind -> { slots = slots.append(made) }
+              do_any -> { value = made }
+              _ -> {
+                match run_parts(p.cases, shape, made) {
+                  some(parts) -> { for part in parts { slots = slots.append(part) } }
+                  none -> {
+                    wrong = "for pattern doesn't match " + run_render(made)
+                    place = loc
+                    mode = -1
+                    continue
+                  }
+                }
+              }
+            }
+            pc = target
+            continue
+          }
+          counts = counts.drop_last()
+          vals = vals.drop_last()
+        }
+        op_for(loc) -> {
+          match value {
+            val_list(_, _) -> {}
+            _ -> {
+              wrong = "for needs a List, got " + run_render(value) +
+                "; use s.chars() for a String, d.entries() for a Dict and s.items() for a Set"
+              place = loc
+              mode = -1
+              continue
+            }
+          }
+          vals = vals.append(value)
+          value = val_unit
+          counts = counts.append(0)
+        }
+        op_round(loc) -> {
+          let done = counts[counts.count - 1]
+          if done >= counts[counts.count - 2] {
+            wrong = run_capped(loc, done)
+            place = loc
+            mode = -1
+            continue
+          }
+          counts[counts.count - 1] = done + 1
+        }
+        op_cap(loc) -> {
+          let cap = match value { val_int(n) -> n, _ -> -1 }
+          if cap < 0 {
+            wrong = "a while loop's cap must be an Int of 0 or more"
+            place = loc
+            mode = -1
+            continue
+          }
+          counts = counts.append(cap)
+          counts = counts.append(0)
+        }
+        op_build(name, xs, pushed, into) -> {
+          let args = run_values(xs, pushed, value, vals, slots, base, consts, closure)
+          if built > wall {
+            if !xs.contains(-1) { value = val_unit }
+            spot = last
+            after = 0
+            ready = head != 0
+            mode = 7
+            continue
+          }
+          if pushed > 0 { for _ in range(0, pushed) { vals = vals.drop_last() } }
+          built = built + args.count + 1
+          made = val_variant(name, args, built)
+          to = into
+        }
+        op_list(xs, pushed, into) -> {
+          let items = run_values(xs, pushed, value, vals, slots, base, consts, closure)
+          if pushed > 0 { for _ in range(0, pushed) { vals = vals.drop_last() } }
+          built = built + items.count + 1
+          if items.count > 64 {
+            unsampled = unsampled + items.count
+            if unsampled >= 65536 { unsampled = 0 }
+          }
+          made = val_list(items, built)
+          to = into
+        }
+        op_tuple(xs, pushed, into) -> {
+          let items = run_values(xs, pushed, value, vals, slots, base, consts, closure)
+          if pushed > 0 { for _ in range(0, pushed) { vals = vals.drop_last() } }
+          built = built + items.count + 1
+          made = val_tuple(items, built)
+          to = into
+        }
+        op_record(name, fields, xs, pushed, into) -> {
+          let held = run_values(xs, pushed, value, vals, slots, base, consts, closure)
+          if pushed > 0 { for _ in range(0, pushed) { vals = vals.drop_last() } }
+          if held.count > 0 { built = built + held.count + 1 }
+          made = val_record(name, fields, held, if held.count > 0 { built } else { 0 })
+          to = into
+        }
+        op_callee(name, number, loc) -> {
+          if !run_is_count(value, name) { built = built + 2 }
+          let done = run_field(value, name, number > 0, states, built)
+          if done.error != "" {
+            wrong = done.error
+            place = loc
+            mode = -1
+            continue
+          }
+          made = done.value
+          to = -2
+        }
+        op_call(f, xs, pushed, labels, loc) -> {
+          let args = run_values(xs, pushed, value, vals, slots, base, consts, closure)
+          for _ in range(0, pushed) { vals = vals.drop_last() }
+          if f != -2 { vals = vals.append(if f >= 0 { slots[base + f] } else if f > -1000000000 { consts[0 - f] } else { closure.values[-1000000000 - f] }) }
+          for arg in args { vals = vals.append(arg) }
+          value = val_unit
+          argc = args.count
+          named = labels
+          site = loc
+          asked = false
+          mode = 3
+          continue
+        }
+        op_lambda(target, params, xs, into) -> {
+          var held = []
+          for x in xs { held = held.append(if x >= 0 { slots[base + x] } else { closure.values[-1000000000 - x] }) }
+          built = built + held.count + 5
+          made = val_closure(RunClosure { params: params, start: target, names: [], values: held, id: built })
+          to = into
+        }
+        op_early(target, params, wanted, into) -> {
+          // Copies what each name can mean: the variable, and while that is an empty cell, the ones behind it.
+          var known = []
+          var held = []
+          for (name, places) in wanted {
+            var open = true
+            for slot in places {
+              known = known.append(name)
+              held = held.append(slots[base + slot])
+              open = run_is_empty(slots[base + slot], cells)
+              if !open { break }
+            }
+            var i = 0
+            while open && i < closure.names.count, max closure.names.count {
+              if closure.names[i] == name {
+                known = known.append(name)
+                held = held.append(closure.values[i])
+                open = run_is_empty(closure.values[i], cells)
+              }
+              i = i + 1
+            }
+          }
+          built = built + held.count + 5
+          made = val_closure(RunClosure { params: params, start: target, names: known, values: held, id: built })
+          to = into
+        }
+        op_open(x, into) -> {
+          made = run_open(if x >= 0 { slots[base + x] } else { closure.values[-1000000000 - x] }, cells)
+          to = into
+        }
+        op_find(places, name, other, into) -> {
+          // An empty cell is a variable that its scope hasn't declared yet.
+          var open = true
+          for slot in places {
+            if open && !run_is_empty(slots[base + slot], cells) {
+              made = run_open(slots[base + slot], cells)
+              open = false
+            }
+          }
+          for (i, known) in closure.names.enumerated() {
+            if open && known == name && !run_is_empty(closure.values[i], cells) {
+              made = run_open(closure.values[i], cells)
+              open = false
+            }
+          }
+          if open { made = consts[0 - other] }
+          to = into
+        }
+        op_fill(slot) -> { match slots[base + slot] { val_cell(n) -> { cells[n] = value }, _ -> {} } }
+        op_cell -> {
+          slots = slots.append(val_cell(cells.count))
+          cells = cells.append(value)
+        }
+        op_cells(more) -> {
+          for _ in range(0, more) {
+            slots = slots.append(val_cell(cells.count))
+            cells = cells.append(val_empty)
+          }
+        }
+        op_declare(pattern, what, more, places, loc) -> {
+          match run_match(p.cases, pattern, value) {
+            some(found) -> {
+              for _ in range(0, more) {
+                slots = slots.append(val_cell(cells.count))
+                cells = cells.append(val_empty)
+              }
+              for (i, (_, item)) in found.enumerated() {
+                if places[i] == -1 { slots = slots.append(item) }
+                else if places[i] == -2 {
+                  slots = slots.append(val_cell(cells.count))
+                  cells = cells.append(item)
+                } else { match slots[base + places[i]] { val_cell(n) -> { cells[n] = item }, _ -> {} } }
+              }
+            }
+            none -> {
+              wrong = what + " pattern doesn't match " + run_render(value)
+              place = loc
+              mode = -1
+              continue
             }
           }
         }
-        ex_tuple(items) -> {
-          vals = vals.append(value)
-          if phase + 1 < items.count {
-            nodes = nodes.append(node)
-            ats = ats.append(at + 1)
-            expr = items[phase + 1]
-            mode = 0
-          } else {
-            let first = vals.count - items.count
-            built = built + items.count + 1
-            value = val_tuple(vals.slice(first, vals.count), built)
-            while vals.count > first, max vals.count { vals = vals.drop_last() }
-          }
-        }
-        ex_not(_, loc) -> {
+        op_not(loc) -> {
           match value {
             val_bool(b) -> { value = val_bool(!b) }
             _ -> {
-              wrong = "'!' needs a Bool"
+              wrong = run_needs_bool(4, value)
               place = loc
               mode = -1
+              continue
             }
           }
         }
-        ex_match(_, arms, loc) -> {
-          mode = -1
-          for arm in arms {
-            match run_match(p.cases, arm.pattern, value) {
-              some(found) -> {
-                for (name, item) in found {
-                  names = names.append(name)
-                  slots = slots.append(item)
-                }
-                expr = arm.body
-                mode = 0
-                break
-              }
-              none -> {}
-            }
-          }
-          if mode < 0 {
-            wrong = "no arm matched " + run_render(value)
-            place = loc
-          }
-        }
-        ex_if_let(pattern, _, then, otherwise, _) -> {
-          match run_match(p.cases, pattern, value) {
-            some(found) -> {
-              for (name, item) in found {
-                names = names.append(name)
-                slots = slots.append(item)
-              }
-              expr = then
-              mode = 0
-            }
-            none -> {
-              match otherwise {
-                some(other) -> {
-                  expr = other
-                  mode = 0
-                }
-                none -> { value = val_unit }
-              }
+        op_truth(kind, loc) -> {
+          match value {
+            val_bool(_) -> {}
+            _ -> {
+              wrong = run_needs_bool(kind, value)
+              place = loc
+              mode = -1
+              continue
             }
           }
         }
-        ex_record(name, given, _) -> {
-          let fields = p.types.get(name).or([])
-          vals = vals.append(value)
-          if phase + 1 < fields.count {
-            nodes = nodes.append(node)
-            ats = ats.append(at + 1)
-            expr = run_given(given, fields[phase + 1])
-            mode = 0
-          } else {
-            let first = vals.count - fields.count
-            built = built + fields.count + 1
-            value = val_record(name, fields, vals.slice(first, vals.count), built)
-            while vals.count > first, max vals.count { vals = vals.drop_last() }
-          }
-        }
-        ex_propagate(_, loc) -> {
+        op_propagate(target, loc) -> {
           let (tag, held) = match value { val_variant(tag, held, _) -> (tag, held), _ -> ("", []) }
           if held.count == 1 && (tag == "ok" || tag == "some") { value = held[0] }
-          else if held.count == 1 && tag == "err" || held.count == 0 && tag == "none" { mode = 4 }
-          else {
+          else if held.count == 1 && tag == "err" || held.count == 0 && tag == "none" {
+            pc = target
+            continue
+          } else {
             wrong = "? needs a Result or an Option, got " + run_render(value)
             place = loc
             mode = -1
+            continue
           }
         }
-        // The end of the test.
-        _ -> { mode = -1 }
-      }
-    } else if mode == 2 {
-      value = val_unit
-      if built > wall {
-        spot = last
-        after = 2
-        mode = 7
-        continue
-      }
-      let stmts = match block { ex_block(list) -> list, _ -> [] }
-      if index == stmts.count {
-        mode = 1
-        continue
-      }
-      mode = 0
-      var waits = true
-      var step = 0
-      // 1 for a `break` and 2 for a `continue`.
-      var jump = 0
-      match stmts[index] {
-        st_expr(e) -> {
-          expr = e
-          waits = index < stmts.count - 1
+        op_leave(values, more, target) -> {
+          for _ in range(0, values) { vals = vals.drop_last() }
+          for _ in range(0, more) { counts = counts.drop_last() }
+          pc = target
+          continue
         }
-        st_let(_, e, _) -> { expr = e }
-        st_var(_, e, _) -> { expr = e }
-        st_assign(name, indexes, e, loc) -> {
-          last = loc
-          if indexes.count > 0 {
-            step = 2
-            counts = counts.append(1)
-            expr = indexes[0]
-          } else if run_in_place(name, e) {
-            match run_arguments(e).first() {
-              some(first) -> {
-                step = 1
-                counts = counts.append(1)
-                expr = first
+        op_finished -> {
+          counts = counts.drop_last()
+          counts = counts.drop_last()
+        }
+        op_expect(x, both, l, r) -> {
+          let left = if !both { value } else if l >= 0 { slots[base + l] } else if l == -1 { value } else if l == -2 { vals[vals.count - 1] } else if l > -1000000000 { consts[0 - l] } else { closure.values[-1000000000 - l] }
+          if both {
+            let right = if r >= 0 { slots[base + r] } else if r == -1 { value } else if r > -1000000000 { consts[0 - r] } else { closure.values[-1000000000 - r] }
+            if l == -2 { vals = vals.drop_last() }
+            if x.asserts {
+              let (op, loc) = match x.actual { ex_binary(op, _, _, loc) -> (op, loc), _ -> ("", x.loc) }
+              let done = run_operate(run_operator(op), left, right, item_limit, built)
+              if done.error != "" {
+                wrong = done.error
+                place = loc
+                mode = -1
+                continue
               }
+              if !run_equal(done.value, val_bool(true)) {
+                wrong = "expect " + x.source + " failed: it is false\n  left:  " + run_render(left) + "\n  right: " + run_render(right)
+              }
+            } else if !run_equal(left, right) {
+              wrong = "expect " + x.source + " failed\n" + run_diff(run_pretty(right, "", 0, 60), run_pretty(left, "", 0, 60))
+            }
+          } else { wrong = run_expect(x, value) }
+          if p.limits.record && !x.asserts {
+            let text = run_snapshot(x, left)
+            match settled.get(x.insert_at) {
+              // The first run of this `expect` settled what the source will say.
+              some(first) -> { wrong = if first == text { "" } else { run_unsettled(x, first, text) } }
               none -> {
-                argc = 0
-                mode = 5
+                let (from, up_to) = x.replace.or((x.insert_at, x.insert_at))
+                // An `expect` inside the right side of another one has bytes in common with it. The first edit
+                // stays, and the other `expect` fails.
+                if wrong == "" || !edits.any(edit -> edit.from < up_to && from < edit.to) {
+                  settled = settled.set(x.insert_at, text)
+                  if wrong != "" { edits = edits.append(RunEdit { from: from, to: up_to, text: " == " + text }) }
+                  wrong = ""
+                }
               }
             }
-          } else { expr = e }
-        }
-        st_for(_, e, _, _) -> { expr = e }
-        st_while(_, cap, _, _) -> { expr = cap }
-        st_return(e, _) -> { expr = e }
-        st_expect(x) -> {
-          last = x.loc
-          expr = match x.actual {
-            ex_binary(op, left, _, _) -> if x.asserts && op != "&&" && op != "||" { left } else { x.actual }
-            _ -> x.actual
+          }
+          if wrong != "" {
+            place = x.loc
+            mode = -1
+            continue
           }
         }
-        st_break(_) -> { jump = 1 }
-        st_continue(_) -> { jump = 2 }
-      }
-      if jump > 0 {
-        // Back to the innermost loop whose body this is in. A `while` at step 1 is still at its condition, so
-        // it isn't that.
-        while ats[loops[loops.count - 1].nodes - 1] % 4 == 1, max loops.count { loops = loops.drop_last() }
-        let loop = loops[loops.count - 1]
-        while nodes.count > loop.nodes, max nodes.count {
-          nodes = nodes.drop_last()
-          ats = ats.drop_last()
+        op_nothing -> {}
+        op_end -> {
+          mode = -1
+          continue
         }
-        while vals.count > loop.vals, max vals.count { vals = vals.drop_last() }
-        while counts.count > loop.counts, max counts.count { counts = counts.drop_last() }
-        if jump == 1 { ats[loop.nodes - 1] = ats[loop.nodes - 1] + 1 }
-        mode = 1
-      } else if mode == 0 && waits {
-        nodes = nodes.append(block)
-        ats = ats.append(slots.count * 4294967296 + index * 4 + step)
       }
+      if to >= 0 { slots[base + to] = made }
+      else if to == -1 { value = made }
+      else if to == -3 { slots = slots.append(made) }
+      else if to == -2 { vals = vals.append(made) }
+      pc = pc + 1
     } else if mode == 3 {
       let first = vals.count - argc
       var args = vals.slice(first, vals.count)
@@ -1296,7 +2196,7 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
         _ -> 0
       }
       if built + cost > wall {
-        spot = if cost >= 16384 { run_loc(calling) } else { last }
+        spot = if cost >= 16384 { site } else { last }
         pending = cost
         after = 3
         mode = 7
@@ -1305,43 +2205,31 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
       built = built + cost
       while vals.count >= first, max vals.count { vals = vals.drop_last() }
       value = val_unit
-      let loc = run_loc(calling)
+      let loc = site
       var labeled = []
-      if p.labels && written {
-        let given = run_labels(calling)
-        if given.any(label -> label != none) {
-          labeled = given.enumerated().filter((item) -> item.1 != none).map((item) -> (item.1.or(""), args[item.0]))
-          args = given.enumerated().filter((item) -> item.1 == none).map((item) -> args[item.0])
-        }
+      if named.count > 0 {
+        let given = args
+        args = []
+        for (i, label) in named.enumerated() { if label == "" { args = args.append(given[i]) } else { labeled = labeled.append((label, given[i])) } }
       }
-      mode = 1
+      // 0 is a result, and 1 a function that runs now.
+      var next = 0
       match function {
         val_closure(callee) -> {
           if labeled.count > 0 {
             wrong = "functions take positional arguments; drop the labels"
-          } else if argc != callee.params.count {
-            wrong = "expected " + callee.params.count.to_string() + " argument(s), got " + argc.to_string()
+          } else if argc != callee.params {
+            wrong = "expected " + callee.params.to_string() + " argument(s), got " + argc.to_string()
           } else if calls.count + 1 >= 100000 {
             wrong = "recursion is deeper than 100000 calls"
           } else {
-            nodes = nodes.append(calling)
-            ats = ats.append(slots.count * 4294967296 + 2147483648)
-            calls = calls.append(RunCall {
-              closure: closure
-              base: base
-              nodes: nodes.count
-              vals: vals.count
-              loops: loops.count
-              counts: counts.count
-            })
+            calls = calls.append(RunCall { closure: closure, base: base, pc: pc, to: -1, vals: vals.count, counts: counts.count, asked: asked })
             base = slots.count
             closure = callee
-            for (i, param) in callee.params.enumerated() {
-              names = names.append(param)
-              slots = slots.append(args[i])
-            }
-            expr = callee.body
+            for arg in args { slots = slots.append(arg) }
+            pc = callee.start
             mode = 0
+            continue
           }
         }
         val_method(receiver, name, _) -> {
@@ -1361,22 +2249,21 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
                     deadline: deadline
                     closure: closure
                     base: base
-                    nodes: nodes.count
+                    pc: pc
                     vals: vals.count
                     slots: slots.count
                     calls: calls.count
-                    loops: loops.count
                     counts: counts.count
+                    tasks: tasks.count
+                    asked: asked
                   })
                   if p.limits.updates < most - steps { deadline = min(deadline, steps + p.limits.updates + 1) }
-                  nodes = nodes.append(calling)
-                  ats = ats.append(slots.count * 4294967296 + 2147483650)
+                  tasks = tasks.append(RunTask { role: 2, loc: loc, asked: asked })
                   vals = vals.append(update)
                   vals = vals.append(states[app])
                   vals = vals.append(args[0])
                   argc = 2
-                  written = false
-                  mode = 3
+                  next = 3
                 }
                 none -> { wrong = "app.send needs a top-level fn update(state, action)" }
               }
@@ -1385,21 +2272,19 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
               if checked[app] == 0 || on == none { wrong = "nothing to respond to; check an effect with app.expect_effect first" } else {
                 queues[app] = run_without(queues[app], 0)
                 checked[app] = checked[app] - 1
-                nodes = nodes.append(calling)
-                ats = ats.append(slots.count * 4294967296 + 2147483651)
+                tasks = tasks.append(RunTask { role: 3, loc: loc, asked: asked })
                 vals = vals.append(receiver)
                 vals = vals.append(on.or(val_unit))
                 vals = vals.append(args[0])
                 argc = 1
-                written = false
-                mode = 3
+                next = 3
               }
             } else if kind == 8 {
-              let next = queues[app].at(checked[app])
-              wrong = run_effect_error(args[0], next)
+              let effect = queues[app].at(checked[app])
+              wrong = run_effect_error(args[0], effect)
               if wrong == "" {
                 // Nothing will answer an effect without `on:`, so the test is done with it.
-                match next {
+                match effect {
                   some(val_effect(_, _, some(_), _)) -> { checked[app] = checked[app] + 1 }
                   _ -> { queues[app] = run_without(queues[app], checked[app]) }
                 }
@@ -1424,20 +2309,15 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
                   last = loc
                 }
               }
-              mode = 6
+              tasks = tasks.append(RunTask { role: 1, loc: loc, asked: asked })
+              next = 6
             }
           } else {
             let done = run_method(receiver, name, args, labeled, item_limit, built)
             if done.large { last = loc }
-            if done.items > 0 {
-              unsampled = unsampled + done.items
-              if unsampled >= 65536 {
-                unsampled = 0
-                last = loc
-              }
-            }
-            if done.grown {
-              unsampled = unsampled + 1
+            let more = done.items + if done.grown { 1 } else { 0 }
+            if more > 0 {
+              unsampled = unsampled + more
               if unsampled >= 65536 {
                 unsampled = 0
                 last = loc
@@ -1477,152 +2357,82 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
       if wrong != "" {
         place = loc
         mode = -1
+      } else if next > 0 {
+        named = []
+        asked = true
+        mode = next
+      } else if asked { mode = 4 } else {
+        pc = pc + 1
+        mode = 0
       }
     } else if mode == 4 {
-      let call = calls[calls.count - 1]
-      while nodes.count > call.nodes, max nodes.count {
-        nodes = nodes.drop_last()
-        ats = ats.drop_last()
-      }
-      while vals.count > call.vals, max vals.count { vals = vals.drop_last() }
-      while loops.count > call.loops, max loops.count { loops = loops.drop_last() }
-      while counts.count > call.counts, max counts.count { counts = counts.drop_last() }
-      mode = 1
-    } else if mode == 5 {
-      // The variable has to hold the only reference to the list that changes. So its value moves out of the
-      // variable first, and the list out of the value.
-      let (name, indexes, e, loc) = match block {
-        ex_block(stmts) -> match stmts[index] { st_assign(name, indexes, e, loc) -> (name, indexes, e, loc), _ -> ("", [], expr, t.loc) }
-        _ -> ("", [], expr, t.loc)
-      }
-      let first = vals.count - argc
-      let args = vals.slice(first, vals.count)
-      while vals.count > first, max vals.count { vals = vals.drop_last() }
-      value = val_unit
-      var i = names.count - 1
-      while i > base && names[i] != name, max names.count { i = i - 1 }
-      var cell = -1
-      match slots[i] { val_cell(n) -> { cell = n }, _ -> {} }
-      var target = if cell >= 0 { cells[cell] } else { slots[i] }
-      if cell >= 0 { cells[cell] = val_unit } else { slots[i] = val_unit }
-      index = index + 1
-      mode = 2
-      if indexes.count > 0 {
-        // The lists on the way to the item, each with a hole where the next one was.
-        var holders = []
-        for (level, key) in args.slice(0, indexes.count).enumerated() {
-          let at = match key { val_int(n) -> n, _ -> -1 }
-          var items = match target { val_list(list, _) -> list, _ -> [] }
-          wrong = match target {
-            val_list(_, _) -> match key {
-              val_int(_) -> if at >= 0 && at < items.count { "" } else { run_index_error(target, key) }
-              _ -> "an index must be an Int"
+      let task = tasks[tasks.count - 1]
+      if task.role == 1 {
+        // A function that a method calls has returned.
+        let kind = counts[counts.count - 3]
+        let start = counts[counts.count - 2]
+        let i = counts[counts.count - 1]
+        counts[counts.count - 1] = i + 1
+        site = task.loc
+        mode = 6
+        if kind == 0 || kind == 5 { vals = vals.append(value) }
+        else if kind == 4 { vals[start + 2] = value }
+        else {
+          match value {
+            val_bool(b) -> {
+              if kind == 1 {
+                if b { match vals[start] { val_list(items, _) -> { vals = vals.append(items[i]) }, _ -> {} } }
+              } else if b == (kind == 2) {
+                // `any` has found one, or `all` one that doesn't hold.
+                while vals.count > start, max vals.count { vals = vals.drop_last() }
+                for _ in range(0, 3) { counts = counts.drop_last() }
+                tasks = tasks.drop_last()
+                if !task.asked {
+                  pc = pc + 1
+                  mode = 0
+                } else { mode = 4 }
+              }
             }
-            _ -> "only list items can be assigned with [i], not items of " + run_render(target)
+            _ -> {
+              wrong = ["", "filter", "any", "all"][kind] + "'s function must return a Bool"
+              place = task.loc
+              mode = -1
+            }
           }
-          if wrong != "" { break }
-          target = items[at]
-          items[at] = val_unit
-          holders = holders.append(items)
         }
-        if wrong != "" {
-          // A lambda may still read the variable after a rollback, so it gets its value back.
-          for back in range(0, holders.count) {
-            let level = holders.count - 1 - back
-            var items = holders[level]
-            match args[level] { val_int(n) -> { items[n] = target }, _ -> {} }
-            built = built + 1
-            target = val_list(items, built)
+      } else if task.role == 2 {
+        // An `update` has returned the next state, perhaps with effects.
+        tasks = tasks.drop_last()
+        let app = updates[updates.count - 1].app
+        deadline = updates[updates.count - 1].deadline
+        updates = updates.drop_last()
+        match value {
+          val_next(state, effects, _) -> {
+            states[app] = state
+            var queue = queues[app]
+            queues[app] = []
+            for effect in effects { queue = queue.append(effect) }
+            queues[app] = queue
+            built = built + effects.count
           }
-          if cell >= 0 { cells[cell] = target } else { slots[i] = target }
-          place = loc
-          mode = -1
-          continue
+          _ -> { states[app] = value }
         }
-        target = args[argc - 1]
-        for back in range(0, indexes.count) {
-          var items = holders[holders.count - 1]
-          holders = holders.drop_last()
-          match args[indexes.count - 1 - back] { val_int(n) -> { items[n] = target }, _ -> {} }
-          built = built + 1
-          target = val_list(items, built)
+        value = val_unit
+        if !task.asked {
+          pc = pc + 1
+          mode = 0
         }
       } else {
-        let method = run_method_name(e)
-        let list = match target { val_list(_, _) -> true, _ -> false }
-        if list && (method == "append" || method == "set" || method == "drop_last") {
-          var items = match target { val_list(list, _) -> list, _ -> [] }
-          target = val_unit
-          wrong = run_change_error(items.count, method, args, item_limit)
-          built = built + 1
-          if wrong == "" {
-            match method {
-              "append" -> {
-                items = items.append(args[0])
-                unsampled = unsampled + 1
-                if unsampled >= 65536 {
-                  unsampled = 0
-                  last = run_loc(e)
-                }
-              }
-              "set" -> { match args[0] { val_int(n) -> { items[n] = args[1] }, _ -> {} } }
-              _ -> { items = items.drop_last() }
-            }
-          }
-          target = val_list(items, built)
-        } else if run_has_entries(target, method) {
-          wrong = run_entry_error(target, method, args, item_limit)
-          if wrong == "" {
-            let keyed = match target { val_dict(_, _) -> true, _ -> false }
-            var entries = match target { val_dict(held, _) -> held, val_set(held, _) -> held, _ -> dict() }
-            target = val_unit
-            let key = run_key(args[0])
-            built = built + 1
-            if method == "remove" { entries = entries.remove(key) } else {
-              if !entries.has(key) {
-                built = built + 3
-                unsampled = unsampled + 1
-                if unsampled >= 65536 {
-                  unsampled = 0
-                  last = run_loc(e)
-                }
-              }
-              entries = entries.set(key, (args[0], if keyed { args[1] } else { val_unit }))
-            }
-            target = if keyed { val_dict(entries, built) } else { val_set(entries, built) }
-          }
-        } else {
-          built = built + run_method_cost(target, method, args, item_limit)
-          let done = run_method(target, method, args, [], item_limit, built)
-          wrong = done.error
-          if wrong == "" { target = done.value }
-        }
-        if wrong != "" {
-          if cell >= 0 { cells[cell] = target } else { slots[i] = target }
-          place = run_loc(e)
-          mode = -1
-          continue
-        }
-      }
-      if cell >= 0 { cells[cell] = target } else { slots[i] = target }
-    } else if mode == 7 {
-      let held = [vals, slots, states, updates.map(update -> update.action)] + queues +
-        failures.map(list -> list.map(failure -> failure.message))
-      let live = run_live(held, value, calls.map(call -> call.closure).append(closure), cells, memory_limit)
-      // An app stays until the test ends, also when nothing holds it. It has a place in four lists, and two of its own.
-      let size = live.size + 6 * states.count
-      if size + pending > memory_limit {
-        pending = 0
-        wrong = run_budget_name(t.name, updates) + " needed more than " + p.limits.memory.to_string() + " MB of memory (--max-memory)"
-        last = spot
-        place = spot
-        mode = -1
-      } else {
-        for n in range(0, cells.count) { if !live.cells.has(n) { cells[n] = val_unit } }
-        while cells.count > 0 && !live.cells.has(cells.count - 1), max cells.count { cells = cells.drop_last() }
-        wall = built + max(memory_limit - size, slack)
-        pending = 0
-        mode = after
+        // The `on:` of an effect has turned the answer into an action, which goes to `send`.
+        tasks = tasks.drop_last()
+        let app = vals[vals.count - 1]
+        vals[vals.count - 1] = val_method(app, "send", 0)
+        vals = vals.append(value)
+        site = task.loc
+        asked = task.asked
+        argc = 1
+        named = []
+        mode = 3
       }
     } else if mode == 6 {
       // A method that calls a function for each item: 0 is `map`, 1 `filter`, 2 `any`, 3 `all`, 4 `fold` and
@@ -1633,18 +2443,18 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
       match vals[start] {
         val_list(items, _) -> {
           if i < items.count {
-            nodes = nodes.append(calling)
-            ats = ats.append(slots.count * 4294967296 + 2147483649)
             vals = vals.append(vals[start + 1])
             if kind == 4 { vals = vals.append(vals[start + 2]) }
             vals = vals.append(items[i])
             argc = if kind == 4 { 2 } else { 1 }
-            written = false
+            named = []
+            asked = true
             mode = 3
           } else {
             let results = vals.slice(start + 2, vals.count)
+            let task = tasks[tasks.count - 1]
             built = built + results.count + 1
-            mode = 1
+            mode = if task.asked { 4 } else { 0 }
             value = match kind {
               2 -> val_bool(false)
               3 -> val_bool(true)
@@ -1653,21 +2463,77 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
                 ok(sorted) -> val_list(sorted, built)
                 err(message) -> {
                   wrong = message
-                  place = run_loc(calling)
+                  place = task.loc
                   mode = -1
                   val_unit
                 }
               }
               _ -> val_list(results, built)
             }
-            counts = counts.drop_last()
-            counts = counts.drop_last()
-            counts = counts.drop_last()
+            for _ in range(0, 3) { counts = counts.drop_last() }
+            tasks = tasks.drop_last()
+            while vals.count > start, max vals.count { vals = vals.drop_last() }
+            if mode == 0 { pc = pc + 1 }
           }
         }
         _ -> {}
       }
-      if mode == 1 { while vals.count > start, max vals.count { vals = vals.drop_last() } }
+    } else if mode == 7 {
+      let held = [vals, slots, states, updates.map(update -> update.action)] + queues +
+        failures.map(list -> list.map(failure -> failure.message))
+      let live = run_live(held, value, calls.map(waiting -> waiting.closure).append(closure), cells, memory_limit)
+      // An app stays until the test ends, also when nothing holds it. It has a place in four lists, and two of its own.
+      let size = live.size + 6 * states.count
+      if size + pending > memory_limit {
+        pending = 0
+        wrong = run_budget_name(t.name, updates) + " needed more than " + p.limits.memory.to_string() + " MB of memory (--max-memory)"
+        last = spot
+        place = spot
+        ready = false
+        mode = -1
+      } else {
+        for n in range(0, cells.count) { if !live.cells.has(n) { cells[n] = val_unit } }
+        while cells.count > 0 && !live.cells.has(cells.count - 1), max cells.count { cells = cells.drop_last() }
+        wall = built + max(memory_limit - size, slack)
+        pending = 0
+        mode = after
+      }
+    } else if mode == 8 {
+      let waiting = p.code.entries[pc]
+      while mode == 8 && at < waiting.count, max waiting.count {
+        match waiting[at] {
+          do_steps(n) -> {
+            if steps + n >= deadline {
+              // The step that fails is the last one that counts.
+              steps = max(deadline, steps + 1)
+              wrong = run_out_of_steps(t.name, p.limits, updates, steps)
+              place = last
+              mode = if steps > step_limit { -2 } else { -1 }
+            } else { steps = steps + n }
+          }
+          do_check -> {
+            value = val_unit
+            if built > wall {
+              spot = last
+              after = 8
+              mode = 7
+            }
+          }
+          do_last(loc) -> { last = loc }
+          do_drop(top) -> {
+            while slots.count > base + top, max slots.count {
+              // A lambda may still hold the cell, so the next count decides what becomes of it.
+              match slots[slots.count - 1] { val_cell(n) -> { built = built + run_cost(cells[n]) }, _ -> {} }
+              slots = slots.drop_last()
+            }
+          }
+        }
+        at = at + 1
+      }
+      if mode == 8 {
+        ready = true
+        mode = 0
+      }
     } else {
       if mode == -2 || wrong == "" || updates.count == 0 { break }
       // The innermost update failed. The test goes on after the `send` that called it, with nothing undone but the
@@ -1685,21 +2551,20 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
       while slots.count > update.slots, max slots.count {
         match slots[slots.count - 1] { val_cell(n) -> { built = built + run_cost(cells[n]) }, _ -> {} }
         slots = slots.drop_last()
-        names = names.drop_last()
-      }
-      while nodes.count > update.nodes, max nodes.count {
-        nodes = nodes.drop_last()
-        ats = ats.drop_last()
       }
       while vals.count > update.vals, max vals.count { vals = vals.drop_last() }
       while calls.count > update.calls, max calls.count { calls = calls.drop_last() }
-      while loops.count > update.loops, max loops.count { loops = loops.drop_last() }
       while counts.count > update.counts, max counts.count { counts = counts.drop_last() }
+      while tasks.count > update.tasks, max tasks.count { tasks = tasks.drop_last() }
       closure = update.closure
       base = update.base
       value = val_unit
       wrong = ""
-      mode = 1
+      pc = update.pc
+      if update.asked { mode = 4 } else {
+        pc = pc + 1
+        mode = 0
+      }
     }
   }
   if wrong == "" {
@@ -1708,6 +2573,62 @@ fn run_test(p: RunProgram, t: TestDecl, body: RunClosure, meter: RunMeter) -> (R
     place = t.loc
   }
   (RunResult { name: t.name, message: wrong, loc: place }, RunMeter { last: last, unsampled: unsampled, edits: edits, settled: settled })
+}
+
+// The values of operands, of which the last `pushed` of `vals` are some.
+fn run_values(xs: List<Int>, pushed: Int, value: RunValue, vals: List<RunValue>, slots: List<RunValue>, base: Int, consts: List<RunValue>, closure: RunClosure) -> List<RunValue> {
+  var next = vals.count - pushed
+  var found = []
+  for x in xs {
+    if x == -2 {
+      found = found.append(vals[next])
+      next = next + 1
+    } else {
+      found = found.append(if x >= 0 { slots[base + x] } else if x == -1 { value } else if x > -1000000000 { consts[0 - x] } else { closure.values[-1000000000 - x] })
+    }
+  }
+  found
+}
+
+// Whether a comparison holds, as 1 or 0, or -1 if it has no result.
+fn run_compares(op: Int, a: RunValue, b: RunValue) -> Int {
+  match a {
+    val_int(x) -> match b {
+      val_int(y) -> {
+        let holds = if op == 2 { x < y } else if op == 0 { x == y } else if op == 1 { x != y } else if op == 3 { x > y } else if op == 4 { x <= y } else { x >= y }
+        return if holds { 1 } else { 0 }
+      }
+      _ -> {}
+    }
+    _ -> {}
+  }
+  if op < 2 { return if run_equal(a, b) == (op == 0) { 1 } else { 0 } }
+  match run_operate(op, a, b, 0, 0).value { val_bool(holds) -> if holds { 1 } else { 0 }, _ -> -1 }
+}
+
+fn run_capped(loop: Loc, done: Int) -> String { "while loop at " + parse_place(loop) + " hit its cap of " + done.to_string() + " iterations" }
+
+// The message for a value that has to be a Bool. The numbers are those of `op_test`.
+fn run_needs_bool(kind: Int, value: RunValue) -> String {
+  match kind {
+    0 -> "if needs a Bool condition"
+    1 -> "while needs a Bool condition"
+    2 -> "'&&' needs Bool operands, got " + run_render(value)
+    3 -> "'||' needs Bool operands, got " + run_render(value)
+    _ -> "'!' needs a Bool"
+  }
+}
+
+// The parts of a value that a pattern gives names to, or nothing if the value doesn't match.
+fn run_parts(c: Dict<String, (String, Int)>, shape: RunTest, value: RunValue) -> Option<List<RunValue>> {
+  match shape {
+    do_shapes(binds) -> match value {
+      val_tuple(held, _) -> if held.count == binds.count { some(held.enumerated().filter((item) -> binds[item.0]).map((item) -> item.1)) } else { none }
+      _ -> none
+    }
+    do_other(pattern) -> match run_match(c, pattern, value) { some(found) -> some(found.map((item) -> item.1)), none -> none }
+    _ -> none
+  }
 }
 
 // The message for an app that still has effects or failed updates, the first one's first, or nothing.
@@ -1875,8 +2796,6 @@ fn run_live(roots: List<List<RunValue>>, value: RunValue, closures: List<RunClos
 
 fn run_loc(expr: Expr) -> Loc { match expr { ex_call(_, _, loc) -> loc, _ -> Loc { line: 1, col: 1 } } }
 
-fn run_labels(expr: Expr) -> List<Option<String>> { match expr { ex_call(_, args, _) -> args.map(arg -> arg.label), _ -> [] } }
-
 fn run_arguments(expr: Expr) -> List<Expr> { match expr { ex_call(_, args, _) -> args.map(arg -> arg.value), _ -> [] } }
 
 fn run_method_name(expr: Expr) -> String { match expr { ex_call(ex_field(_, name, _), _, _) -> name, _ -> "" } }
@@ -1903,20 +2822,6 @@ fn run_in_place(name: String, expr: Expr) -> Bool {
 
 // Variables
 
-// What a name means, from variable `from` outwards: the variables of this call, then what the function
-// captured, then the globals. An empty cell is a variable that its scope hasn't declared yet.
-fn run_read(names: List<String>, slots: List<RunValue>, from: Int, base: Int, cells: List<RunValue>, closure: RunClosure, globals: Dict<String, RunValue>, name: String) -> RunValue {
-  var i = from
-  while i >= base, max names.count {
-    if names[i] == name && !run_is_empty(slots[i], cells) { return run_open(slots[i], cells) }
-    i = i - 1
-  }
-  for (k, known) in closure.names.enumerated() {
-    if known == name && !run_is_empty(closure.values[k], cells) { return run_open(closure.values[k], cells) }
-  }
-  globals.get(name).or(val_unit)
-}
-
 fn run_open(slot: RunValue, cells: List<RunValue>) -> RunValue { match slot { val_cell(n) -> cells[n], _ -> slot } }
 
 fn run_is_empty(slot: RunValue, cells: List<RunValue>) -> Bool {
@@ -1924,14 +2829,6 @@ fn run_is_empty(slot: RunValue, cells: List<RunValue>) -> Bool {
     val_cell(n) -> match cells[n] { val_empty -> true, _ -> false }
     _ -> false
   }
-}
-
-// Whether the innermost variable with this name is a cell.
-fn run_has_cell(names: List<String>, slots: List<RunValue>, name: String) -> Bool {
-  var i = names.count - 1
-  while i >= 0 && names[i] != name, max names.count { i = i - 1 }
-  if i < 0 { return false }
-  match slots[i] { val_cell(_) -> true, _ -> false }
 }
 
 // The names of a pattern with the parts of the value that they get, or nothing if the value doesn't match.
@@ -2001,15 +2898,6 @@ fn run_budget_name(name: String, updates: List<RunUpdate>) -> String {
   }
 }
 
-// What an `expect` evaluates after its first expression.
-fn run_other_side(x: Expect) -> Option<Expr> {
-  if !x.asserts { return x.expected }
-  match x.actual {
-    ex_binary(op, _, right, _) -> if op == "&&" || op == "||" { none } else { some(right) }
-    _ -> none
-  }
-}
-
 // The message for an `expect` with one value, or nothing if it holds.
 fn run_expect(x: Expect, value: RunValue) -> String {
   if x.asserts {
@@ -2053,11 +2941,10 @@ fn run_cost(value: RunValue) -> Int {
   }
 }
 
-// `a op b` for every operator but `&&` and `||`. `limit` is how many items a value can hold, and `id` is the
+// `a op b` for every operator but `&&` and `||`, by its number. `limit` is how many items a value can hold, and `id` is the
 // number for a new value.
-fn run_operate(op: String, a: RunValue, b: RunValue, limit: Int, id: Int) -> RunDone {
-  if op == "==" { return run_give(val_bool(run_equal(a, b))) }
-  if op == "!=" { return run_give(val_bool(!run_equal(a, b))) }
+fn run_operate(op: Int, a: RunValue, b: RunValue, limit: Int, id: Int) -> RunDone {
+  if op < 2 { return run_give(val_bool(run_equal(a, b) == (op == 0))) }
   match a {
     val_int(x) -> match b {
       val_int(y) -> { return run_arithmetic(op, x, y) }
@@ -2067,14 +2954,14 @@ fn run_operate(op: String, a: RunValue, b: RunValue, limit: Int, id: Int) -> Run
       val_string(y, more, _) -> {
         let both = size + more
         match op {
-          "+" -> {
+          6 -> {
             if both > limit { return run_fail(run_too_many("this String", both, limit)) }
             return run_count(val_string(x + y, both, id), both / 8).with(large: both >= 16384)
           }
-          "<" -> { return run_give(val_bool(x < y)) }
-          ">" -> { return run_give(val_bool(x > y)) }
-          "<=" -> { return run_give(val_bool(x <= y)) }
-          ">=" -> { return run_give(val_bool(x >= y)) }
+          2 -> { return run_give(val_bool(x < y)) }
+          3 -> { return run_give(val_bool(x > y)) }
+          4 -> { return run_give(val_bool(x <= y)) }
+          5 -> { return run_give(val_bool(x >= y)) }
           _ -> {}
         }
       }
@@ -2083,7 +2970,7 @@ fn run_operate(op: String, a: RunValue, b: RunValue, limit: Int, id: Int) -> Run
     val_list(x, _) -> match b {
       val_list(y, _) -> {
         let both = x.count + y.count
-        if op == "+" {
+        if op == 6 {
           if both > limit { return run_fail(run_too_many("this list", both, limit)) }
           return run_count(val_list(x + y, id), both).with(large: both >= 16384)
         }
@@ -2092,35 +2979,35 @@ fn run_operate(op: String, a: RunValue, b: RunValue, limit: Int, id: Int) -> Run
     }
     _ -> {}
   }
-  run_fail("can't apply '" + op + "' to " + run_render(a) + " and " + run_render(b))
+  run_fail("can't apply '" + run_symbol(op) + "' to " + run_render(a) + " and " + run_render(b))
 }
 
 fn run_too_many(what: String, count: Int, limit: Int) -> String {
   what + " would hold " + count.to_string() + " items; a value can hold at most " + limit.to_string() + " (--max-items)"
 }
 
-fn run_arithmetic(op: String, x: Int, y: Int) -> RunDone {
+fn run_arithmetic(op: Int, x: Int, y: Int) -> RunDone {
   let most = 9223372036854775807
   let least = -most - 1
   let fits = match op {
-    "+" -> if y >= 0 { x <= most - y } else { x >= least - y }
-    "-" -> if y >= 0 { x >= least + y } else { x <= most + y }
-    "*" -> run_product_fits(x, y)
-    "/" -> y != -1 || x != least
-    "%" -> y != -1 || x != least
+    6 -> if y >= 0 { x <= most - y } else { x >= least - y }
+    7 -> if y >= 0 { x >= least + y } else { x <= most + y }
+    8 -> run_product_fits(x, y)
+    9 -> y != -1 || x != least
+    10 -> y != -1 || x != least
     _ -> true
   }
-  if y == 0 && (op == "/" || op == "%") { return run_fail("division by zero") }
-  if !fits { return run_fail("integer overflow in " + x.to_string() + " " + op + " " + y.to_string()) }
+  if y == 0 && op > 8 { return run_fail("division by zero") }
+  if !fits { return run_fail("integer overflow in " + x.to_string() + " " + run_symbol(op) + " " + y.to_string()) }
   run_give(match op {
-    "+" -> val_int(x + y)
-    "-" -> val_int(x - y)
-    "*" -> val_int(x * y)
-    "/" -> val_int(x / y)
-    "%" -> val_int(x % y)
-    "<" -> val_bool(x < y)
-    ">" -> val_bool(x > y)
-    "<=" -> val_bool(x <= y)
+    6 -> val_int(x + y)
+    7 -> val_int(x - y)
+    8 -> val_int(x * y)
+    9 -> val_int(x / y)
+    10 -> val_int(x % y)
+    2 -> val_bool(x < y)
+    3 -> val_bool(x > y)
+    4 -> val_bool(x <= y)
     _ -> val_bool(x >= y)
   })
 }
@@ -2149,8 +3036,11 @@ fn run_index_error(container: RunValue, key: RunValue) -> String {
   }
 }
 
-// `value.name`, which is a field or a method that can be called later.
-fn run_field(value: RunValue, name: String, methods: Set<String>, states: List<RunValue>, id: Int) -> RunDone {
+// The `count` of a list, the one field that is free.
+fn run_is_count(value: RunValue, name: String) -> Bool { match value { val_list(_, _) -> name == "count", _ -> false } }
+
+// `value.name`, which is a field or a method that can be called later. `method` says that there are methods with this name.
+fn run_field(value: RunValue, name: String, method: Bool, states: List<RunValue>, id: Int) -> RunDone {
   match value {
     val_list(items, _) -> { if name == "count" { return run_give(val_int(items.count)) } }
     val_string(text, _, _) -> { if name == "count" { return run_give(val_int(text.count)) } }
@@ -2167,7 +3057,7 @@ fn run_field(value: RunValue, name: String, methods: Set<String>, states: List<R
     val_set(entries, _) -> { if name == "count" { return run_give(val_int(entries.count)) } }
     val_record(kind, fields, held, _) -> {
       for (i, field) in fields.enumerated() { if field == name { return run_give(held[i]) } }
-      if !methods.has(name) {
+      if !method {
         return run_fail(kind + " has no field '" + name + "'; its fields are " + fields.join(", "))
       }
     }
@@ -2178,7 +3068,7 @@ fn run_field(value: RunValue, name: String, methods: Set<String>, states: List<R
     }
     _ -> {}
   }
-  if methods.has(name) { return run_give(val_method(value, name, id)) }
+  if method { return run_give(val_method(value, name, id)) }
   run_fail(run_render(value) + " has no field '" + name + "'")
 }
 
@@ -2593,7 +3483,7 @@ fn run_list_method(items: List<RunValue>, name: String, args: List<RunValue>, la
       for item in items {
         match item {
           val_int(n) -> {
-            let next = run_arithmetic("+", total, n)
+            let next = run_arithmetic(6, total, n)
             if next.error != "" { return some(run_fail("integer overflow in sum")) }
             total = total + n
           }

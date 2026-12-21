@@ -19,7 +19,7 @@ PARTS = {
     "parser": (("ex_", "st_", "pat_", "ast_"), "parse_", {"parse", "dump_ast"}),
     "checker": (("ck_",), "check_", {"check", "dump_diagnostics", "dump_diagnostics_json"}),
     "emitter": (("em_",), "emit_", {"emit", "dump_program"}),
-    "interpreter": (("val_", "do_"), "run_", {"dump_tests"}),
+    "interpreter": (("val_", "do_", "op_"), "run_", {"dump_tests"}),
     "typed": (("ty_",), "typed_", {"dump_c", "dump_header", "dump_swift", "dump_ts"}),
 }
 CASE_PREFIXES = tuple(prefix for cases, _, _ in PARTS.values() for prefix in cases)

@@ -3,7 +3,7 @@ another build: stdout, stderr and exit status. The driver is compiler/main.c wit
 compiler. Only the time is left out. See tools/pins.py.
 
 usage: python3 tools/testcheck.py <driver> files <count> <joined compiler> <share> <shares>
-       python3 tools/testcheck.py <driver> errors|coverage|steps|limits|memory|names|growth|fixtures
+       python3 tools/testcheck.py <driver> errors|coverage|operations|steps|limits|memory|names|growth|fixtures
        python3 tools/testcheck.py <driver> rollback|updates|writes
        python3 tools/testcheck.py <driver> record [<share> <shares> <a file to go without>]
        python3 tools/testcheck.py <driver> random <programs> <functions> <first seed>
@@ -33,8 +33,8 @@ from pins import KITE, REFERENCE
 from lexcheck import ROOT, calls_in_interpreter, expect_count, first_difference, read, run, tracked
 from randomcheck import Generator
 from testcases import (
-    CORE, ERRORS, ESCAPE, ESCAPED, GROWTH, HEAVY, HOST, ITEMS, LIGHT, MEMORY, RECORDED, RECURSION, ROLLBACKS, SETTLED, SPELLINGS, STEPS,
-    TRAPS, TWO, UPDATES, WRAPPED)
+    CHAIN, CORE, ERRORS, ESCAPE, ESCAPED, GROWTH, HEAVY, HOST, ITEMS, LIGHT, MEMORY, OPERATIONS, RECORDED, RECURSION, ROLLBACKS, SETTLED,
+    SPELLINGS, STEPS, TRAPS, TWO, UPDATES, WRAPPED)
 
 TEXT_TIME = re.compile(rb" in \d+\.\d\d ms\n\Z")
 JSON_TIME = re.compile(rb'^  "milliseconds" : [0-9.e+-]+,$', re.M)
@@ -381,6 +381,26 @@ def coverage(driver):
     return f"the messages of {census.summary(kite_places, 'interpreter')} are in a pinned case"
 
 
+def operations(driver):
+    """What compiling a function could change, with every failure in testcases.py and no pins."""
+    results = Tests(driver).sources([(source, source, flags) for source, flags, _ in OPERATIONS])
+    for (source, flags, wanted), (out, _) in zip(OPERATIONS, results):
+        if failures(out) != wanted:
+            sys.exit(f"{source}\nfails under {flags} with {failures(out)}\nand should with {wanted}")
+    # What an expect wrote and settled stays when its update is rolled back.
+    source = (
+        'fn update(s: Int, a: Int) -> Int { expect a\n  1 / 0 }\ntest "a" {\n  let b = start(0)\n  b.send(1)\n  b.expect_failure("ran out")\n'
+        '  b.send(2)\n  b.expect_failure("different values")\n}\n')
+    ((after, report, _, status),) = Recording(driver).all([("record and roll back", source.encode(), ("--max-update-steps", "2"))])
+    if after.decode() != source.replace("expect a\n", "expect a == 1\n") or status or "wrote 1 snapshot(s)" not in report:
+        sys.exit(f"{source}\nbecomes {after.decode()}\nwith status {status} and\n{report}")
+    chain = f'test "a" {{ expect {" + ".join(["1"] * CHAIN)} == {CHAIN} }}\n'
+    ((out, status),) = Tests(driver).sources([("a long sum", chain, ())])
+    if status:
+        sys.exit(f"a sum of {CHAIN} numbers exits with {status}\n{out[:2000]}")
+    return f"{len(OPERATIONS)} programs, a rolled-back --record and a sum of {CHAIN:,} numbers give what they should"
+
+
 def steps(driver):
     jobs = []
     for source, count in STEPS:
@@ -639,7 +659,7 @@ def interpreter(driver, *parts):
 
 
 GROUPS = {
-    "files": files, "errors": errors, "coverage": coverage, "steps": steps, "limits": limits, "memory": memory, "names": names, "rollback": rollback, "updates": updates,
+    "files": files, "errors": errors, "coverage": coverage, "operations": operations, "steps": steps, "limits": limits, "memory": memory, "names": names, "rollback": rollback, "updates": updates,
     "record": record, "writes": writes,
     "fixtures": fixtures, "growth": growth, "random": random_programs, "interpreter": interpreter,
 }

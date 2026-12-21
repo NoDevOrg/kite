@@ -1144,7 +1144,7 @@ def token_edits(driver, count, seed):
     return f"seed {seed}: {len(parsed)} of {count} random edits of tokens parse and {pins.UNPINNED}, with {len(set(found))} of {len(MESSAGES)} kinds of error"
 
 
-LARGE_BUDGET = ("--max-steps", "100000000")
+LARGE_BUDGET = ("--max-steps", "100000000", "--max-memory", "2000")
 
 
 def interpreter(lexer, parser, checker, wanted):

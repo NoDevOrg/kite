@@ -78,11 +78,12 @@ build() {
   clang "${cflags[@]}" -O2 "$@" "$root/runtime/kite.c" -o "$output"
 }
 # sanitize <output> <flags and files>: with the sanitizers. Clang's output shows only if it fails,
-# because some linkers warn about the sanitizers' symbols.
+# because some linkers warn about the sanitizers' symbols. The compiler has functions of thousands of lines, and
+# without the calls inlined into them it builds in a third of the time and runs as fast.
 sanitize() {
   local output="$1"
   shift
-  clang "${cflags[@]}" -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all \
+  clang "${cflags[@]}" -O1 -g -fno-inline-functions -fsanitize=address,undefined -fno-sanitize-recover=all \
     "$@" "$root/runtime/kite.c" -o "$output" 2> "$output.err" || { cat "$output.err" >&2; return 1; }
 }
 leaks=1
@@ -250,7 +251,7 @@ typed_sanitized() {
 }
 interpreted() {
   local name
-  for name in errors coverage steps limits memory names; do group testcheck "interpreter" ./driver "$name"; done
+  for name in errors coverage operations steps limits memory names; do group testcheck "interpreter" ./driver "$name"; done
 }
 # App cores, --record and watch.
 hosted() {
@@ -262,7 +263,7 @@ hosted() {
 interpreted_files() { group testcheck "interpreter" ./driver files "$files" compiler.kite "$1" 4; }
 interpreted_sanitized() {
   local name
-  for name in fixtures errors steps names; do group testcheck "interpreter with sanitizers (leaks=$leaks)" "$sanitized" "$name"; done
+  for name in fixtures errors operations steps names; do group testcheck "interpreter with sanitizers (leaks=$leaks)" "$sanitized" "$name"; done
 }
 hosted_sanitized() {
   local name
