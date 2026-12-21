@@ -21,6 +21,16 @@ The [design](2026-12-21-fast-interpreter-design.md) has the reasons and the meas
 - What `run_live` sees at each count.
 - The fast paths in `kite.h` against the functions in `kite.c`.
 
+## Changes from review
+
+These win over the tasks below. The design has the list for the code.
+
+- The benchmark files are `fixtures/bench/{loop,collections,text,app}.kite.txt`. No check tool sees them, so no count and no pin changes.
+- The benchmark is committed after the interpreter, because its floor fails before.
+- New sources go into a new group, `operations`, with the expected result written out. Groups with pins get no new sources.
+- Step cases for every shortcut, one case with `--record` and a failed update, and a chain of 100,000 operators.
+- `watchcheck.py` is checked with the faster build.
+
 ## Task 1: the benchmark and the floor
 
 Files: `bench.sh`, `fixtures/bench/{loop,collections,text,core}.kite`, the count of `.kite` files in `bootstrap-check.sh` and `seed-check.sh`.
