@@ -1,0 +1,51 @@
+// An app core with many updates, some of which fail or have effects.
+type Item { id: Int, title: String, done: Bool }
+type State { items: List<Item>, next: Int, filter: Filter, saved: Int }
+
+enum Filter { everything, open }
+enum Action { add(String), toggle(Int), show(Filter), save, stored(Result<String, String>), clear }
+
+fn update(state: State, action: Action) -> State {
+  match action {
+    add(title) -> {
+      expect title != ""
+      let item = Item { id: state.next, title: title, done: false }
+      state.with(items: state.items.append(item), next: state.next + 1)
+    }
+    toggle(id) -> state.with(items: state.items.map(item -> if item.id == id { item.with(done: !item.done) } else { item }))
+    show(filter) -> state.with(filter: filter)
+    save -> state.then(http.post("/items", state.items.count.to_string(), on: stored))
+    stored(result) -> match result {
+      ok(_) -> state.with(saved: state.saved + 1)
+      err(_) -> state
+    }
+    clear -> state.with(items: state.items.filter(item -> !item.done))
+  }
+}
+
+fn visible(state: State) -> List<Item> {
+  match state.filter {
+    everything -> state.items
+    open -> state.items.filter(item -> !item.done)
+  }
+}
+
+test "thousands of updates" {
+  let app = start(State { items: [], next: 0, filter: everything, saved: 0 })
+  for i in range(0, 1500) {
+    app.send(add("item " + i.to_string()))
+    app.send(toggle(i))
+    app.send(show(if i % 2 == 0 { open } else { everything }))
+    if i % 10 == 9 {
+      app.send(save)
+      app.expect_effect(http.post("/items", app.state.items.count.to_string(), on: stored))
+      app.respond(ok("done"))
+      app.send(add(""))
+      app.expect_failure("expect title")
+      app.send(clear)
+    }
+    app.send(add("open " + i.to_string()))
+  }
+  expect app.state.saved == 150
+  expect visible(app.state).count == 1500
+}

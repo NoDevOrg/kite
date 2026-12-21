@@ -37,6 +37,8 @@ check language 9
 check rules 3
 check todos 3
 
+# Before the others, because it measures time.
+./bench.sh --floor "$KITE"
 ./expect-check.sh
 ./typed-check.sh
 ./cross-check.sh
