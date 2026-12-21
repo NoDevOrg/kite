@@ -1,5 +1,7 @@
 # App cores in compiled programs
 
+> Since [the deletion of Swift](2026-12-20-delete-swift-design.md), the Swift sources this design names are gone, and the checks compare with pins in `fixtures/pins/` instead.
+
 ## Why
 
 `kite emit-program` compiles a program to C, but refuses any file that uses `start`, `http` or `.then`. That leaves out three of the five examples and every app core. This change adds the test host to the C runtime, so every Kite program in the repository compiles and reports what the interpreter reports. It finishes the first step toward a Kite that builds without Swift. The [first design](2026-12-19-program-backend-design.md) still holds for everything this page doesn't mention.

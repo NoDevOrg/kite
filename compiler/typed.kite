@@ -1,6 +1,6 @@
-// Kite's typed compiler, written in Kite. Sources/kite/Compiler.swift, Layout.swift and Bindings.swift are the
-// reference. ./bootstrap-check.sh requires `dump_c`, `dump_header`, `dump_swift` and `dump_ts` to give the bytes
-// that `kite emit-c`, `emit-header`, `emit-swift` and `emit-ts` print. This file continues interpreter.kite, and
+// Kite's typed compiler, written in Kite.
+// ./bootstrap-check.sh requires `dump_c`, `dump_header`, `dump_swift` and `dump_ts` to give the bytes that
+// fixtures/pins holds for `kite emit-c`, `emit-header`, `emit-swift` and `emit-ts`. This file continues interpreter.kite, and
 // completes the compiler.
 //
 // It compiles pure functions over Int, Bool, enums, flat records and one borrowed list. Every function passes

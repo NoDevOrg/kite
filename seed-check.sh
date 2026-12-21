@@ -9,22 +9,7 @@ set -eu
 fail() { echo "seed-check: $*" >&2; exit 1; }
 case "$#:${1:-}" in
   0:) ;;
-  1:--no-swift)
-    found=
-    for name in swift swiftc; do
-      if at=$(command -v "$name"); then
-        echo "seed-check: $name is on the PATH, at $at"
-        found=1
-      else
-        echo "seed-check: no $name on the PATH"
-      fi
-    done
-    [ -z "$found" ] || fail "this has to run on a machine without Swift"
-    found=$(find / \( -path /proc -o -path /sys \) -prune -o \( -name swift -o -name swiftc -o -name swift-frontend \) \
-      ! -type d -perm -u+x -print) || fail "can't search the whole file system for Swift"
-    [ -z "$found" ] || fail "this has to run on a machine without Swift, which is at" $found
-    echo "seed-check: no program named swift, swiftc or swift-frontend in any folder either"
-    ;;
+  1:--no-swift) "$(dirname "$0")/tools/no-swift.sh" ;;
   *) echo "usage: ./seed-check.sh [--no-swift]" >&2; exit 2 ;;
 esac
 
@@ -49,7 +34,7 @@ join() {
 }
 
 # The seed is what its own kite prints for compiler/ as it is now.
-update="After a change to compiler/, run ./seed/update.sh and commit seed/compiler.c. If the seed is too old for that, build the Swift kite and run ./seed/update.sh .build/release/kite"
+update="After a change to compiler/, run ./seed/update.sh and commit seed/compiler.c. If the seed is too old for that, build the kite of the last commit whose seed builds, with tools/kite-at.sh <commit> build/kite-old, and run ./seed/update.sh build/kite-old"
 began=$(date +%s)
 "$root/build.sh" "$kite" || fail "the seed doesn't build. $update"
 echo "seed-check: that took $(($(date +%s) - began)) s"
@@ -134,8 +119,8 @@ checker.kite:2:27: error: unknown name 'nope'; did you mean 'none'?
 }
 
 # The typed compiler: what it rejects, calls from C into what it compiles, and the cksum of all that it prints
-# for five files. typedcheck.py compares the same output with the Swift build's, and typed-check.sh calls the C,
-# the Swift and the TypeScript. Those need Swift or Node.
+# for five files. typedcheck.py compares the same output with its pins, and typed-check.sh calls the C, the Swift
+# and the TypeScript. Those need Python, Node or swiftc.
 printed="3390840754 48090"
 typed() {
   KITE="$kite" "$root/compiler-check.sh" || fail "compiler-check.sh fails"

@@ -22,9 +22,10 @@ targets:
     preBuildScripts:
       - name: Generate the checkout rule
         basedOnDependencyAnalysis: false
-        # Xcode sets SDKROOT to the app's platform, and `swift build` would follow it.
+        # Xcode sets SDKROOT to the app's platform, and the C compiler that builds kite would follow it. Without
+        # SDKROOT, the compiler on Xcode's PATH finds no headers, so kite builds with the macOS SDK through xcrun.
         script: |
-          env -i HOME="$HOME" PATH="$PATH" DEVELOPER_DIR="$DEVELOPER_DIR" ${KITE:+KITE="$KITE"} \
+          env -i HOME="$HOME" PATH="$PATH" DEVELOPER_DIR="$DEVELOPER_DIR" CC="xcrun --sdk macosx cc" ${KITE:+KITE="$KITE"} \
             "$SRCROOT/../generate.sh" "$SRCROOT/generated"
         outputFiles: [$(SRCROOT)/generated/rules.c, $(SRCROOT)/generated/rules.swift, $(SRCROOT)/generated/rules.h]
     settings:

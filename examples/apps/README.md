@@ -9,7 +9,7 @@ Five small apps show the same checkout button. [examples/rules.kite](../rules.ki
 | [linux](linux) | Linux, GTK 4 in C | The generated header and the compiled C |
 | [web](web) | A static page | The generated TypeScript binding and a WebAssembly module |
 
-Every build runs [generate.sh](generate.sh), which builds `kite` and writes the C, the header and the bindings into the app's `generated` folder. Git ignores that folder. Set `KITE` to the path of a built `kite` to skip building it. Rebuild that binary yourself when the compiler changes.
+Every build runs [generate.sh](generate.sh), which builds `kite` from the seed with `build.sh` and writes the C, the header and the bindings into the app's `generated` folder. Git ignores that folder. Set `KITE` to the path of a built `kite` to skip building it. Rebuild that binary yourself when the compiler changes.
 
 You need what "Build" in the [main README](../../README.md) lists, plus the tools below. Run the commands from the repository root.
 

@@ -1,5 +1,5 @@
-// Kite's emitter, written in Kite. Sources/kite/ProgramCompiler.swift is the reference.
-// ./bootstrap-check.sh requires `dump_program` to give the bytes that `kite emit-program` prints. This
+// Kite's emitter, written in Kite.
+// ./bootstrap-check.sh requires `dump_program` to give the bytes that fixtures/pins holds for `kite emit-program`. This
 // file continues checker.kite, and completes the compiler.
 //
 // The output is C for runtime/kite.c. It only orders runtime calls and assigns slots. What an operation

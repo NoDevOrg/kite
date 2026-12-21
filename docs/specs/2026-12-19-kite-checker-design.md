@@ -1,5 +1,7 @@
 # The checker in Kite
 
+> Since [the deletion of Swift](2026-12-20-delete-swift-design.md), the Swift sources this design names are gone, and the checks compare with pins in `fixtures/pins/` instead.
+
 ## Why
 
 The aim is a Kite that builds with only a C compiler. The [lexer](2026-12-19-kite-lexer-design.md) and the [parser](2026-12-19-kite-parser-design.md) are written in Kite. This change adds the third part, the checker, and requires it to print what `kite check` prints. The emitter comes next and will only see programs that passed this checker.

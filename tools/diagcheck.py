@@ -1,6 +1,6 @@
-"""Compares `<driver> check` with `kite check`, as text and with --json: stdout, stderr and exit status.
-The driver is compiler/main.c with the compiled parts of the compiler. The time in the summary line is
-the only thing that may differ.
+"""Compares `<driver> check`, as text and with --json, with its pins in fixtures/pins, and with the same command of
+KITE_REFERENCE when it names another build: stdout, stderr and exit status. The driver is compiler/main.c with the
+compiled parts of the compiler. The time in the summary line is left out. See tools/pins.py.
 
 usage: python3 tools/diagcheck.py <driver> ties|errors|json|limits|nesting
        python3 tools/diagcheck.py <driver> files <count> <joined.kite>
@@ -81,16 +81,16 @@ class Comparison:
         different, found = 0, []
         for (name, path), result in zip(named, results):
             problem = None
-            for form, swift, kite in result:
+            for form, base, kite in result:
                 if self.pins:
-                    self.pins.check(name, ["check", path, *FLAGS[form]], swift, pinned=self.pinned(name))
-                if swift[1] or swift[2] not in (0, 1):
-                    sys.exit(f"kite check {name} exited with {swift[2]}\n{swift[1].decode(errors='replace')[:2000]}")
-                if swift != kite:
+                    self.pins.check(name, ["check", path, *FLAGS[form]], base, pinned=self.pinned(name))
+                if base[1] or base[2] not in (0, 1):
+                    sys.exit(f"kite check {name} exited with {base[2]}\n{base[1].decode(errors='replace')[:2000]}")
+                if base != kite:
                     problem = (
-                        f"{name} differs as {form}\n{first_difference(swift[0], kite[0])}\n"
-                        f"  exit status: {swift[2]} and {kite[2]}\n{kite[1].decode(errors='replace')[:3000]}")
-            outputs = {form: swift for form, swift, _ in result}
+                        f"{name} differs as {form}\n{first_difference(base[0], kite[0])}\n"
+                        f"  exit status: {base[2]} and {kite[2]}\n{kite[1].decode(errors='replace')[:3000]}")
+            outputs = {form: base for form, base, _ in result}
             if "json" in outputs:
                 diagnostics = json.loads(outputs["json"][0])
                 if "text" in outputs:
@@ -137,7 +137,7 @@ def shown(diagnostics):
 
 
 # Sources whose names are as close to one candidate as to another, and the suggestion each one gets.
-# Swift's sets and dictionaries have another order in every run, so each has to give it every time.
+# A suggestion that came from the order of a set or a dictionary would vary, so each has to give it every time.
 TIES = [
     ("a var to assign", 'test "" { var abd = 1 var abe = 2 var abb = 3 let aba = 4 abz = 5 }', "unknown name 'abz'; did you mean 'abb'?"),
     ("a name in scope", "fn f(abd: Int, abe: Int, abb: Int) -> Int { abz }", "unknown name 'abz'; did you mean 'abb'?"),
@@ -198,12 +198,11 @@ FOR = "for needs a pattern that always matches"
 GAP = "match does not handle "
 NINE = "enum Nine { n1, n2, n3, n4, n5, n6, n7, n8, n9 } "
 
-# Each place in Checker.swift that reports, as its function, the call and which one it is there, with
-# sources that reach it and everything they print. A `$` marks the place of the next message, and a
-# message that starts with `&` is at the place of the one before it. A source that starts with `|` is the
-# body of a function, and one that starts with `!` is the body of a test. The tool checks that every place
-# has a source. It can't see which of two places with one message reported, so check that by hand for a
-# new source.
+# Sources under a label that names the place in the checker that reports them, as the function, the call and
+# which one it is there. The names are those of the checker in Swift that came before compiler/checker.kite. Each
+# source has everything it prints. A `$` marks the place of the next message, and a message that starts with `&`
+# is at the place of the one before it. A source that starts with `|` is the body of a function, and one that
+# starts with `!` is the body of a test. The tool checks that every message of compiler/checker.kite is in a case.
 ERRORS = [
     ("check report 1", {
         "type A { } $type A { b: Int } fn wrapper() -> A { A { b: 1 } }": ["type 'A' is declared twice"],
@@ -435,26 +434,6 @@ ERRORS = [
         "!" + " ".join(f"$name{i}" for i in range(12)): [f"unknown name 'name{i}'" for i in range(12)],
     }),
 ]
-# This can't report, because the names that a pattern binds are never cases.
-CANNOT_REPORT = {"checkBlock checkBinding 2"}
-# This raises the errors of the calls of checkBinding that are listed.
-HELPERS = {"checkBinding report 1"}
-OTHERS = {"the lexer", "the parser", "the order"}
-
-
-def reporting_places(source=None):
-    """The label of every place in Checker.swift that reports, with its line number."""
-    found, function, seen = {}, "", collections.Counter()
-    for number, line in enumerate((source or read("Sources/kite/Checker.swift").decode()).split("\n"), 1):
-        function = (re.findall(r"func (\w+)", line) or [function])[-1]
-        if line.strip().startswith("//"):
-            continue
-        for name in re.findall(r"(?<!func )\b(report|checkBinding)\(", line):
-            seen[function, name] += 1
-            found[f"{function} {name} {seen[function, name]}"] = number
-    return found
-
-
 def error_cases():
     """(label, source, everything it prints) for every source in ERRORS."""
     cases = []
@@ -475,9 +454,6 @@ def error_cases():
 
 
 def errors(driver):
-    places, labels = set(reporting_places()), {label for label, _ in ERRORS}
-    if places != (labels - OTHERS) | CANNOT_REPORT | HELPERS:
-        sys.exit(f"Checker.swift reports in other places than ERRORS lists: {sorted(places ^ ((labels - OTHERS) | CANNOT_REPORT | HELPERS))}")
     cases = error_cases()
     kite_places = census.calls("checker", ["check_report"], 1)
     missing, _ = census.missing(kite_places, [message.split(" ", 1)[1] for _, _, wanted, _ in cases for message in wanted])
@@ -496,8 +472,8 @@ def errors(driver):
         sys.exit("kite check should say that it can't read a missing file or a directory")
     count = sum(len(wanted) for _, _, wanted, _ in cases)
     return (
-        f"{len(cases)} sources with {count} errors give the same text and JSON, from all {len(labels - OTHERS)} places in Checker.swift "
-        f"that can report, and so do 3 unreadable paths. They have the messages of {census.summary(kite_places, 'checker')}")
+        f"{len(cases)} sources with {count} errors give the pinned text and JSON, and so do 3 unreadable paths. They have the "
+        f"messages of {census.summary(kite_places, 'checker')}")
 
 
 # Every byte in a string, and characters of each length in UTF-8. The parser's error shows the string.
@@ -561,10 +537,6 @@ def limits(driver):
     path = comparison.write("over", source(500, 500))
     if len(found) != 90_000:
         sys.exit("kite check should find 90,000 errors")
-    if pins.SWIFT_REFERENCE:
-        out, _, status = check(REFERENCE, path, "json")
-        if status != 1 or len(out) <= MAX_ITEMS:
-            sys.exit("Swift should print more than the driver's limit")
     problem = over_the_limit("JSON over the limit", run(driver, "check", path, "--json"), "this String")
     if problem:
         sys.exit(problem)
@@ -914,7 +886,7 @@ def tally(driver, cases, seed, what):
     if missing and len(cases) >= 2000:
         sys.exit(f"seed {seed}: the {what} never reached {sorted(missing)}")
     return (
-        f"seed {seed}: {len(cases)} {what} give the same result. {seen['no errors']} have no errors, {seen['broken']} don't parse and "
+        f"seed {seed}: {len(cases)} {what} {pins.UNPINNED}. {seen['no errors']} have no errors, {seen['broken']} don't parse and "
         f"{seen['several errors']} have several errors. How many have each: {counts}")
 
 
@@ -1169,7 +1141,7 @@ def token_edits(driver, count, seed):
     found = [kind for diagnostics in Comparison(driver).data(parsed) for kind in {diagnostic_kind(d["message"]) for d in diagnostics}]
     if None in found or len(parsed) * 20 < len(cases):
         sys.exit(f"seed {seed}: {len(parsed)} of {len(cases)} edits parse, and some of those may not")
-    return f"seed {seed}: {len(parsed)} of {count} random edits of tokens parse and give the same result, with {len(set(found))} of {len(MESSAGES)} kinds of error"
+    return f"seed {seed}: {len(parsed)} of {count} random edits of tokens parse and {pins.UNPINNED}, with {len(set(found))} of {len(MESSAGES)} kinds of error"
 
 
 LARGE_BUDGET = ("--max-steps", "100000000")

@@ -1,5 +1,7 @@
 # App cores, `--record` and `watch` in Kite
 
+> Since [the deletion of Swift](2026-12-20-delete-swift-design.md), the Swift sources this design names are gone, and the checks compare with pins in `fixtures/pins/` instead.
+
 ## Why
 
 The aim is a Kite that builds and runs without Swift. The `kite` that a C compiler builds from [the seed](2026-12-19-kite-seed-design.md) has a test runner written in Kite, but that runner refuses files with an app core, `--record` and `--max-update-steps`, and `kite watch` isn't there at all. Those are the parts that people and agents use most on an app. After this change only `emit-c`, `emit-header`, `emit-swift` and `emit-ts` need the Swift build.

@@ -1,5 +1,6 @@
-"""Compares `<driver> dump-tokens` with `kite dump-tokens`: stdout, stderr and exit status. The
-driver is compiler/main.c with the compiled parts of the compiler.
+"""Compares `<driver> dump-tokens` with its pins in fixtures/pins, and with the same command of KITE_REFERENCE when
+it names another build: stdout, stderr and exit status. The driver is compiler/main.c with the compiled parts of
+the compiler. See tools/pins.py.
 
 usage: python3 tools/lexcheck.py <driver> files <count>
        python3 tools/lexcheck.py <driver> errors|edges|limits
@@ -110,11 +111,11 @@ class Comparison:
         with ThreadPoolExecutor(os.cpu_count()) as pool:
             results = list(pool.map(self.one, [path for _, path in named]))
         if self.pins:
-            for (name, path), (swift, _) in zip(named, results):
-                self.pins.check(name, [self.command, path], swift, pinned=self.pinned(name))
+            for (name, path), (base, _) in zip(named, results):
+                self.pins.check(name, [self.command, path], base, pinned=self.pinned(name))
         different = 0
-        for (name, path), (swift, kite) in zip(named, results):
-            if swift == kite:
+        for (name, path), (base, kite) in zip(named, results):
+            if base == kite:
                 continue
             different += 1
             if different <= 5:
@@ -122,11 +123,11 @@ class Comparison:
                 if os.path.isfile(path):
                     with open(path, "rb") as source, open(kept, "wb") as copy:
                         copy.write(source.read())
-                print(f"{name} differs (its input is in {kept})\n{first_difference(swift[0], kite[0])}")
-                print(f"  exit status: {swift[2]} and {kite[2]}\n{kite[1].decode(errors='replace')[:3000]}")
+                print(f"{name} differs (its input is in {kept})\n{first_difference(base[0], kite[0])}")
+                print(f"  exit status: {base[2]} and {kite[2]}\n{kite[1].decode(errors='replace')[:3000]}")
         if different:
             sys.exit(f"{different} of {len(named)} inputs differ")
-        return [swift for swift, _ in results]
+        return [base for base, _ in results]
 
     def data(self, named):
         """The same for (name, bytes) pairs."""
@@ -259,7 +260,7 @@ def edges(driver):
 
 
 def limits(driver):
-    """Values around the driver's limit. Swift lexes all of these, and the driver traps on those over it."""
+    """Values around the driver's limit. The driver traps on those over it."""
     at_limit = ("a source at the limit", b"a" + b" " * (MAX_ITEMS - 1))
     Comparison(driver, group="limits").data([at_limit])
     over = [
@@ -272,10 +273,6 @@ def limits(driver):
     def one(i):
         name, source, what, size = over[i]
         path = comparison.write(i, source)
-        if pins.SWIFT_REFERENCE:
-            dump, _, accepted = reference(path, program=REFERENCE)
-            if accepted != 0 or not dump.endswith(b" eof end of file\n"):
-                return f"Swift should lex {name}"
         return over_the_limit(name, run(driver, "dump-tokens", path), what, size)
 
     with ThreadPoolExecutor(len(over)) as pool:
@@ -345,7 +342,7 @@ def random_edits(driver, count, seed):
     if not all(seen.values()):
         sys.exit(f"seed {seed}: the edits never reached one of the outcomes: {seen}")
     return (
-        f"seed {seed}: {count} random edits give the same result. {seen['lexed']} lexed, {repaired} of them with a repaired "
+        f"seed {seed}: {count} random edits {pins.UNPINNED}. {seen['lexed']} lexed, {repaired} of them with a repaired "
         f"character, and the others failed: " + ", ".join(f"{n} {kind}" for kind, n in seen.items() if kind != "lexed")
     )
 

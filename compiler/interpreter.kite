@@ -1,5 +1,5 @@
-// Kite's interpreter and test runner, written in Kite. Sources/kite/Interpreter.swift is the reference.
-// ./bootstrap-check.sh requires `kite test` from this file to print what the Swift `kite test` prints.
+// Kite's interpreter and test runner, written in Kite.
+// ./bootstrap-check.sh requires `kite test` from this file to print what fixtures/pins holds.
 // This file continues emitter.kite.
 //
 // `run_test` is one loop over the parser's tree. It holds all the state, because a list changes in place

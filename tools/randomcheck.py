@@ -18,7 +18,7 @@ import subprocess
 import sys
 
 ROOT = __file__.rsplit("/tools/", 1)[0]
-KITE = f"{ROOT}/.build/release/kite"
+KITE = os.environ.get("KITE", f"{ROOT}/build/kite")
 
 INT, BOOL, STR, INTS, STRS, PAIR, OPT = "Int", "Bool", "String", "List<Int>", "List<String>", "(Int, String)", "Option<Int>"
 TYPES = [INT, INT, INT, BOOL, STR, INTS, INTS, STRS, PAIR, OPT]

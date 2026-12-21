@@ -1,19 +1,18 @@
 #!/usr/bin/env bash
 # Calls compiled records and optionals from Swift (native), TypeScript and Node (Wasm).
 #
-# usage: [KITE=<kite>] [CC=<compiler>] ./binding-check.sh [--no-swift]
+# usage: [KITE=<kite>] [CC=<compiler>] ./binding-check.sh
 #
-# KITE is the kite to check, .build/release/kite unless it's set. --no-swift leaves out the caller in Swift.
+# KITE is the kite to check. Without it the script builds build/kite from the seed. The caller in Swift runs where
+# there is a swiftc, and is skipped with a line that says so where there isn't.
 set -euo pipefail
 cd "$(dirname "$0")"
-case "$#:${1:-}" in
-  0:) swift=1 ;;
-  1:--no-swift) swift= ;;
-  *) echo "usage: ./binding-check.sh [--no-swift]" >&2; exit 2 ;;
-esac
+if [ "$#" -ne 0 ]; then echo "usage: ./binding-check.sh" >&2; exit 2; fi
 # Put the tools pinned in mise.toml on PATH. The script changes directory later.
 eval "$(mise env -s bash)"
-kite=$(realpath "${KITE:-.build/release/kite}")
+# Without KITE, build kite from the seed first.
+[ -n "${KITE:-}" ] || ./build.sh build/kite
+kite=$(realpath "${KITE:-build/kite}")
 source="$PWD/fixtures/typed/records.kite"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -48,9 +47,11 @@ precondition(call_flag(true) && !call_flag(false))
 precondition(call_probe(.max, true) == Int64.max && call_probe(.min, false) == 7)
 precondition(call_number(.min) == Int64.min)
 SWIFT
-if [ -n "$swift" ]; then
+if command -v swiftc >/dev/null; then
   swiftc -warnings-as-errors -import-objc-header api.h api.swift main.swift api.o -o native
   ./native
+else
+  echo "binding-check: skipped the Swift caller, because there is no swiftc"
 fi
 
 cat > caller.ts <<'TS'

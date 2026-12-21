@@ -1,5 +1,7 @@
 # The typed compiler in Kite
 
+> Since [the deletion of Swift](2026-12-20-delete-swift-design.md), the Swift sources this design names are gone, and the checks compare with pins in `fixtures/pins/` instead.
+
 ## Why
 
 `kite emit-c`, `emit-header`, `emit-swift` and `emit-ts` are the last commands that need the Swift build. This change writes them in Kite, as the sixth part of `compiler/`, so that a C compiler is enough for every command. Swift stays as the reference, and nothing it prints changes.

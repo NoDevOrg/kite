@@ -6,9 +6,8 @@ is the SHA-256 of the result, cut to 16 hex digits, under a key that is the SHA-
 the bytes of each file that it reads. The path of the input, its folder and the checkout become fixed words
 first, so that a pin holds on every machine, in any temporary folder and at any position in its list.
 
-KITE_REFERENCE is another build of kite to run on the same inputs. It defaults to the Swift build at
-.build/release/kite, and it is an error if that isn't there. Set it to nothing to compare with the pins alone, or
-to a kite that tools/kite-at.sh built from an older commit, to see what changed behind a pin that fails.
+KITE_REFERENCE is another build of kite to run on the same inputs, such as one that tools/kite-at.sh built from an
+older commit, to see what changed behind a pin that fails. Without it the tools compare with the pins alone.
 
 KITE_PINS is `check`, the default, `record` or `off`. `record` writes the pins of each group that runs, from the
 reference's results, or from the driver's when there is no reference. `off` compares with the reference alone,
@@ -24,13 +23,7 @@ import threading
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FOLDER = os.path.join(ROOT, "fixtures", "pins")
-SWIFT = os.path.join(ROOT, ".build", "release", "kite")
-if "KITE_REFERENCE" in os.environ:
-    REFERENCE = os.environ["KITE_REFERENCE"]
-elif os.path.isfile(SWIFT):
-    REFERENCE = SWIFT
-else:
-    sys.exit(f"there is no Swift build at {SWIFT}. Build it, or set KITE_REFERENCE= to compare with the pins alone")
+REFERENCE = os.environ.get("KITE_REFERENCE", "")
 MODE = os.environ.get("KITE_PINS", "check")
 if MODE not in ("check", "record", "off"):
     sys.exit(f"KITE_PINS is {MODE!r}, and should be check, record or off")
@@ -40,14 +33,16 @@ if REFERENCE:
     REFERENCE = os.path.abspath(REFERENCE)
     if not os.path.isfile(REFERENCE):
         sys.exit(f"KITE_REFERENCE names {REFERENCE}, which isn't a file")
-# Whether the reference is the Swift build, whose limits and spellings differ from the driver's on purpose.
-SWIFT_REFERENCE = bool(REFERENCE) and os.path.realpath(REFERENCE) == os.path.realpath(SWIFT)
 # A kite to run where a tool needs one that isn't the driver, such as the interpreter that runs a part of the
-# compiler. bootstrap-check.sh sets KITE to the driver when there is no reference.
-KITE = os.path.abspath(os.environ["KITE"]) if os.environ.get("KITE") else REFERENCE
+# compiler. bootstrap-check.sh sets KITE to the driver, and by default it is the reference or build/kite.
+KITE = os.path.abspath(os.environ.get("KITE") or REFERENCE or os.path.join(ROOT, "build", "kite"))
 # The labels of inputs that are the compiler's own sources, or are made from them. They change with every change
 # to the compiler, so they get no pin.
 COMPILER = re.compile(r"(^|of |, )(compiler/[a-z]+\.kite|the joined compiler)")
+
+
+# What the groups without pins can say about their outputs.
+UNPINNED = "give the same result as the reference" if REFERENCE else "run, with no pins and no reference to compare with"
 
 
 def is_compiler(label):

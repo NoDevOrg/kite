@@ -3,7 +3,8 @@
 #
 # usage: ./seed/update.sh [kite]
 #
-# It starts from the committed seed, or from another kite, such as the Swift-built .build/release/kite.
+# It starts from the committed seed, or from another kite, such as one that tools/kite-at.sh builds from an older
+# commit's seed.
 # That kite compiles the compiler, the C it prints makes the next kite, and so on until a kite prints the C
 # that it was built from. One round finds nothing to do, a change usually takes two, and a change to the C
 # that the emitter prints takes three.
@@ -11,7 +12,7 @@ set -eu
 [ "$#" -le 1 ] || { echo "usage: ./seed/update.sh [kite]" >&2; exit 2; }
 root=$(cd "$(dirname "$0")/.." && pwd)
 fail() { echo "seed/update.sh: $*" >&2; exit 1; }
-old="If the seed is too old for compiler/ or runtime/, build the Swift kite and run ./seed/update.sh .build/release/kite"
+old="If the seed is too old for compiler/ or runtime/, build the kite of the last commit whose seed builds, with tools/kite-at.sh <commit> build/kite-old, and run ./seed/update.sh build/kite-old"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 trap 'exit 1' HUP INT TERM

@@ -1,5 +1,6 @@
-"""Compares `emit-c`, `emit-header`, `emit-swift` and `emit-ts` of `<driver>` with those of `kite`: stdout,
-stderr and exit status. The driver is compiler/main.c with the compiled parts of the compiler.
+"""Compares `emit-c`, `emit-header`, `emit-swift` and `emit-ts` of `<driver>` with their pins in fixtures/pins, and
+with the same commands of KITE_REFERENCE when it names another build: stdout, stderr and exit status. The driver is
+compiler/main.c with the compiled parts of the compiler. See tools/pins.py.
 
 usage: python3 tools/typedcheck.py <driver> scripts|errors|runs|nesting|limits
        python3 tools/typedcheck.py <driver> files <count> <joined.kite>
@@ -32,7 +33,7 @@ COMMANDS = ("emit-c", "emit-header", "emit-swift", "emit-ts")
 
 
 class Comparison:
-    """Runs the four commands of both builds on many inputs side by side."""
+    """Runs the four commands of the driver on many inputs side by side, and of the reference if there is one."""
 
     def __init__(self, driver, group=None, pinned=lambda name: not pins.is_compiler(name)):
         self.driver = driver
@@ -52,10 +53,10 @@ class Comparison:
         error, sizes, problems = None, [], []
         for command in COMMANDS:
             kite = run(self.driver, command, path)
-            swift = run(REFERENCE, command, path) if REFERENCE else kite
+            base = run(REFERENCE, command, path) if REFERENCE else kite
             if self.pins and name is not None:
-                self.pins.check(name, [command, path], swift, pinned=self.pinned(name))
-            out, err, status = swift
+                self.pins.check(name, [command, path], base, pinned=self.pinned(name))
+            out, err, status = base
             start = f"{path}:".encode()
             good = out.endswith(b"\n") and not err if status == 0 else (
                 status == 1 and not out and err.startswith(start) and err.endswith(b"\n") and b": error: " in err)
@@ -65,7 +66,7 @@ class Comparison:
                 sys.exit(f"kite {command} {path} gives another error than kite {COMMANDS[0]}")
             error = err[len(start):-1] if err else None
             sizes.append(len(out))
-            if swift != kite:
+            if base != kite:
                 problems.append(
                     f"{command} stdout:\n{first_difference(out, kite[0])}\nstderr:\n{first_difference(err, kite[1])}\nexit status: {status} and {kite[2]}")
         return (error, sizes), "\n".join(problems) or None
@@ -93,9 +94,9 @@ class Comparison:
         return self.paths([(name, self.write(i, data)) for i, (name, data) in enumerate(named)])
 
 
-# A source for each place in the Swift code that throws, by the function it is in and the message as written
-# there, with the place and the message of the error. The places with the same message count up from the top.
-# What is written out here keeps two compilers that are wrong in the same way from passing.
+# Sources for each error of the typed compiler, by the function and the message of the place that throws it in the
+# typed compiler in Swift that came before compiler/typed.kite, with the place and the message of the error. The
+# places with the same message count up from the top. The messages here also tell the kinds of error apart.
 ERRORS = {
     "compile: issue.message": [
         ("fn f() -> Int { x }", "1:17", "unknown name 'x'; did you mean 'f'?"),
@@ -365,34 +366,11 @@ ERRORS = {
         ("fn f(a: List<Int>) -> Option<Int> { none }", "1:1", "list functions cannot return payload enums"),
     ],
 }
-# The places that no source reaches, and why.
-UNREACHABLE = {
-    "lower: missing field \\(name).\\(field.name)": "the checker reports a missing or an unknown field first",
-    "match: incomplete match": "every pattern that gets this far fits the type of the subject, and the checker has made sure that they cover it",
-    "match: wildcard must be last": "the checker reports an arm that matches everything and isn't the last",
-}
 # Errors from before the typed compiler, with the bytes of the source.
 EARLIER = [
     (b"fn", "1:3", "expected a name but found end of file"), (b'fn f() -> Int { "a }', "1:17", "unterminated string"),
     (b"fn f(x: (\xff, // \xc3\nInt)) -> Int { 1 }", "1:10", "unexpected character '\u00ff'"),
 ]
-
-
-def thrown():
-    """Every place in the Swift code of the typed compiler that throws, as the keys of ERRORS."""
-    seen, places = collections.Counter(), []
-    for name in ("Compiler", "Layout", "Bindings"):
-        function, text = "", read(f"Sources/kite/{name}.swift").decode()
-        for line in text.splitlines():
-            if at := re.match(r"\s*(?:private |static )*(?:func (\w+)|(init)\()", line):
-                function = at[1] or at[2]
-            for message in re.findall(r"throw KiteError\(message: (.*?), loc: ", line):
-                key = f"{function}: {message.strip(chr(34))}"
-                seen[key] += 1
-                places.append(key if seen[key] == 1 else f"{key} {seen[key]}")
-        if name != "Bindings" and text.count("KiteError(") != sum(line.count("throw KiteError(message: ") for line in text.splitlines()):
-            sys.exit(f"{name}.swift makes a KiteError in a way that typedcheck.py doesn't read")
-    return places
 
 
 def message_kinds():
@@ -427,10 +405,8 @@ def pinned():
 
 
 def errors(driver):
-    places = thrown()
-    wrong = set(places) ^ {*ERRORS, *UNREACHABLE} | {*ERRORS} & {*UNREACHABLE}
-    if wrong or not all(ERRORS.values()):
-        sys.exit(f"typedcheck.py should have a source or a reason for each place that throws, and has not for {sorted(wrong)}")
+    if not all(ERRORS.values()):
+        sys.exit("typedcheck.py should have a source for each error in ERRORS")
     cases = pinned()
     kite_places = census.calls("typed", ["check_report", "typed_fail", "ty_need"], 1) + census.calls("typed", ["ty_fail", "err"], 0)
     missing, _ = census.missing(kite_places, [message for _, _, message in cases])
@@ -443,9 +419,8 @@ def errors(driver):
     if missing[0][0] != b"1:1: error: can't read /nowhere/a.kite":
         sys.exit("the commands should say that they can't read a missing file")
     return (
-        f"{len(cases)} sources give the pinned errors, from {len(ERRORS)} of the {len(places)} places that throw, and the other "
-        f"{len(UNREACHABLE)} can't be reached. 2 paths that can't be read give the same error. They have the messages of "
-        f"{census.summary(kite_places, 'typed')}")
+        f"{len(cases)} sources give the pinned errors of {len(ERRORS)} places, and so do 2 paths that can't be read. They have the "
+        f"messages of {census.summary(kite_places, 'typed')}")
 
 
 def script_sources():
@@ -483,7 +458,7 @@ RUNS = 20
 
 
 def runs(driver):
-    """Swift's sets and dictionaries have another order in every process, so output that depends on one varies."""
+    """Output that depended on the order of a set or a dictionary would vary from run to run."""
     comparison = Comparison(driver, "runs")
     sources = ORDER + [read("examples/rules.kite")] + [Programs(random.Random(seed)).program().encode() for seed in range(4)]
     comparison.data([(f"input {i}", source) for i, source in enumerate(sources)])
@@ -609,7 +584,7 @@ HUGE = ("type A { " + " ".join(f"x{i}: Int" for i in range(100)) + " }\nfn f(" +
 
 def limits(driver):
     """An error in a later function comes before the size of the output. Only the C of the large function is over
-    the limit: the driver traps on it, and Swift compiles it."""
+    the limit, and the driver traps on it."""
     comparison = Comparison(driver, "limits")
     results = comparison.data([("a wrong type", HUGE + b"fn g() -> Int { false }"), ("a call that comes back", HUGE + b"fn g() -> Int { g() }")])
     wanted = [b"3:1: error: expected Int result, found Bool", b"3:1: error: recursive call to g"]
@@ -620,11 +595,7 @@ def limits(driver):
     for command in COMMANDS:
         kite = run(driver, command, path)
         if command == COMMANDS[0]:
-            swift = run(REFERENCE, command, path) if pins.SWIFT_REFERENCE else None
-            if swift and (swift[2] != 0 or len(swift[0]) <= MAX_ITEMS):
-                sys.exit(f"Swift should compile the large function to C over the limit, not {len(swift[0])} bytes")
             problem = over_the_limit(command, kite, "this String")
-            sizes.append(len(swift[0]) if swift else None)
         else:
             base = run(REFERENCE, command, path) if REFERENCE else kite
             problem = None if kite[2] == 0 and base == kite else f"{command} differs on the large function"
@@ -632,10 +603,11 @@ def limits(driver):
             sizes.append(len(kite[0]))
         if problem:
             sys.exit(problem)
-    if not MAX_ITEMS > max(sizes[1:]):
+    if not MAX_ITEMS > max(sizes):
         sys.exit(f"only the C of the large function should be over the limit, but the sizes are {sizes}")
-    c = f"{sizes[0]} bytes of C" if sizes[0] else f"more than {MAX_ITEMS} bytes of C"
-    return f"an error after a function with {c} is the same. That C traps with a message and exits with 3, and the other three outputs, up to {max(sizes[1:])} bytes, are the same"
+    return (
+        f"an error after a function with more than {MAX_ITEMS} bytes of C gives the pinned error. That C traps with a message and "
+        f"exits with 3, and the other three outputs, up to {max(sizes)} bytes, give the pinned results")
 
 
 # Names that another language would stumble over.

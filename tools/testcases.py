@@ -107,20 +107,7 @@ ERRORS = [
     ('enum E { aa, bb(Int) } test "a" { match 5 { aa -> 1, bb(n) -> n } }', ['1:35 no arm matched 5']),
     ('test "a" { let x = 5.foo }\ntest "b" { let x = 1 }\ntest "c" { 1 / 0 }', ["1:21 5 has no field 'foo'", '3:14 division by zero']),
 ]
-# The messages in Interpreter.swift and Runner.swift that no program gets to, because `kite test` checks the file first. Each is
-# the start of the message as it is in the source.
-UNREACHABLE = [
-    "'\\(name)' is not a var",
-    "can't assign to '\\(name)' inside a lambda",
-    "unknown name '\\(name)'",
-    "unknown type '\\(type)'",
-    "\\(type) is missing field",
-    "expect \\(x.source) needs a Bool",
-    "break and continue only work inside a loop",
-    "return or ? left the test early",
-    "internal error: a lambda outlived",
-]
-# Programs of one test, and the steps that it takes. Both builds pass with that many and fail with one less.
+# Programs of one test, and the steps that it takes. They pass with that many and fail with one less.
 STEPS = [
     ('test "a" {  }', 0),
     ('test "a" { expect 1 == 1 }', 2),
@@ -234,7 +221,7 @@ LIGHT = {
     "shared rows": "let row = range(0, 100000)\n  var g = []\n  for i in range(0, 100000) { g = g.append(row) }\n  expect g.count == 100000",
 }
 # The memory rule in numbers. With --max-memory 1, which is 21,845 items of 48 bytes, the interpreter in Kite
-# passes these with this N and not with the next. Swift asks the system instead, so its limit isn't a number.
+# passes these with this N and not with the next.
 MEMORY = [
     ("let x = range(0, N)", 21844),
     ("let x = range(0, N).map(x -> (x, x))", 5461),
@@ -402,7 +389,7 @@ HOST = [
     ('fn update(s: Int, a: String) -> Int { 1 / 0 }\ntest "a" { let app = start(1) app.send("x") app.expect_failure("") }',
      ['2:63 the next failed update doesn\'t mention ""\n+ actual   update("x") failed and was rolled back: division by zero']),
 ]
-# The e with an accent in two spellings. The Swift build finds one in the other, and this one doesn't.
+# The e with an accent in two spellings. Text is compared byte by byte, so neither is found in the other.
 SPELLINGS = 'fn update(s: Int, a: String) -> Int { 1 / 0 }\ntest "a" { let app = start(1) app.send("\u00e9") app.expect_failure("e\u0301") }\n'
 
 # Tests with CORE and two apps: the body, the steps of its largest update, and those of the test.

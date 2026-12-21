@@ -1,5 +1,5 @@
-// The `kite` that is written in Kite. Every command has the output and exit status that it has in the Swift-built
-// kite. build.sh compiles this with seed/compiler.c, the C for the parts in this folder, and with runtime/kite.c.
+// The `kite` that is written in Kite. Every command has the output and exit status that its pins hold, as the
+// Swift-built kite had. build.sh compiles this with seed/compiler.c, the C for the parts in this folder, and with runtime/kite.c.
 #define _XOPEN_SOURCE 700  // POSIX, with realpath and SIGXFSZ
 #define _DARWIN_C_SOURCE  // st_mtimespec
 #include <errno.h>

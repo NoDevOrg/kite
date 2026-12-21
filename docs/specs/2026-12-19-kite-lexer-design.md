@@ -1,5 +1,7 @@
 # The lexer in Kite
 
+> Since [the deletion of Swift](2026-12-20-delete-swift-design.md), the Swift sources this design names are gone, and the checks compare with pins in `fixtures/pins/` instead.
+
 ## Why
 
 Kite's toolchain is written in Swift, and the aim is a Kite that builds with only a C compiler. `kite emit-program` already compiles whole programs to C. The next step is to write the compiler itself in Kite, one part at a time, and to require each part to give the same bytes as its Swift counterpart. This change does the lexer. It also sets the conventions that the parser, the checker and the emitter follow.

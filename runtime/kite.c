@@ -1,5 +1,5 @@
 // Values, operators, methods, traps and the test runner for programs from `kite emit-program`.
-// Every message here has to match Sources/kite/Interpreter.swift. ./program-check.sh compares them.
+// Every message here has to match compiler/interpreter.kite. ./program-check.sh compares them.
 #define _POSIX_C_SOURCE 200809L
 #include "kite.h"
 

@@ -1,6 +1,6 @@
-// Kite's checker, written in Kite. Sources/kite/Checker.swift is the reference. ./bootstrap-check.sh
-// requires `dump_diagnostics` and `dump_diagnostics_json` to give the bytes that `kite check` and
-// `kite check --json` print. This file continues parser.kite.
+// Kite's checker, written in Kite. ./bootstrap-check.sh requires `dump_diagnostics` and
+// `dump_diagnostics_json` to give the bytes that fixtures/pins holds for `kite check` and
+// `kite check --json`. This file continues parser.kite.
 //
 // These checks need no types: names resolve, assignments target vars, loop control sits inside loops,
 // record literals list exactly their declared fields, patterns name real cases, and every match
