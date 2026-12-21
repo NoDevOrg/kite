@@ -58,7 +58,8 @@ build() {
 }
 
 jobs=()
-for name in ${TARGETS:-macos-arm64 macos-x86_64 linux-arm64 linux-x86_64 wasm}; do
+# A target that is named twice is built once.
+for name in $(printf '%s\n' ${TARGETS:-macos-arm64 macos-x86_64 linux-arm64 linux-x86_64 wasm} | sort -u); do
   case "$name" in
     macos-arm64) build "$name" aarch64-macos & ;;
     macos-x86_64) build "$name" x86_64-macos & ;;

@@ -32,7 +32,7 @@ case "$(uname -sm)" in
   *) fail "no archive is for $(uname -sm)" ;;
 esac
 all="macos-arm64 macos-x86_64 linux-arm64 linux-x86_64 wasm"
-targets="${TARGETS:-$all}"
+targets=$(printf '%s\n' ${TARGETS:-$all} | sort -u)
 for t in $targets; do
   case " $all " in *" $t "*) ;; *) fail "there is no target '$t'" ;; esac
 done
