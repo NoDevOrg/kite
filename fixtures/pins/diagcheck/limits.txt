@@ -1,0 +1,3 @@
+# The pins of diagcheck.py limits: the key of each input, the digest of its output and a label.
+# KITE_PINS=record ./bootstrap-check.sh writes this file. See tools/pins.py.
+7c2bdbbaafa201cf 4edffa60ef0cf02c a long list of errors

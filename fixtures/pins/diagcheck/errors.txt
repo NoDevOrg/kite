@@ -1,0 +1,304 @@
+# The pins of diagcheck.py errors: the key of each input, the digest of its output and a label.
+# KITE_PINS=record ./bootstrap-check.sh writes this file. See tools/pins.py.
+0d0b9f2c0a1269b7 411c9498c04bf5eb ']'
+150ba3751c15479a 18e31d2e4ff71f66 ']'
+10d59dd4d946516c fe59def15c960359 'enum A { ok, err, some, none }'
+66782e00b03e1aed a1f0f9a3a31fc324 'enum A { ok, err, some, none }'
+126d3ea4b4fc81cc 72b153fcbd60b4a7 'enum A { one } enum A { two }'
+741c7594f45f029a f5f1bd0eed771887 'enum A { one } enum A { two }'
+41d0a1f77056f8e8 4d99bc6f05d0b236 'enum A { one } fn one() -> Int { 2 } fn none() -> Int { 1 }'
+99e10e0072e2870b 8021d007fab36fd3 'enum A { one } fn one() -> Int { 2 } fn none() -> Int { 1 }'
+6b6a105f5d959234 117083c2847f4d8f 'enum A { one } fn wrapper() -> Int { let one = first }'
+a845c3288bc85ec8 3a18033f032b2131 'enum A { one } fn wrapper() -> Int { let one = first }'
+5c05cdcdf6223697 97c0650aa0521a51 'enum A { one, one(Int), one } fn wrapper() -> Int { match 1 { one ->...
+7dd8f6cf436f8878 faaaf87748917ee7 'enum A { one, one(Int), one } fn wrapper() -> Int { match 1 { one ->...
+865fa04b45ec4a91 233127c576f22d4d 'enum A { one, two } enum B { two, three, one(Int) }'
+9ed607c39f9ce28a 084cf7278e62fb13 'enum A { one, two } enum B { two, three, one(Int) }'
+2a541e50843f21f9 671f5366798650e7 'enum A { range, http }'
+2e88e0743bc0347a ac3c0d041ed7dc03 'enum A { range, http }'
+94e362e742ef0350 53af456be9e2cb88 'enum E { pair(Int, (Int, Int)) } fn wrapper() -> Int { match 1 { pai...
+c15baced13092df9 c5cca58e1e564d4f 'enum E { pair(Int, (Int, Int)) } fn wrapper() -> Int { match 1 { pai...
+34599d69001c2f41 7b2f1e1e3715b450 'enum Nine { n1, n2, n3, n4, n5, n6, n7, n8, n9 } fn wrapper() -> Int...
+5d6057b69967d12d 1a3905cf7dec80f9 'enum Nine { n1, n2, n3, n4, n5, n6, n7, n8, n9 } fn wrapper() -> Int...
+5fbb5836d9045ace 3c902e8f0f675f04 'enum Nine { n1, n2, n3, n4, n5, n6, n7, n8, n9 } fn wrapper() -> Int...
+798c6e7f96824aab 4a0e706647af6685 'enum Nine { n1, n2, n3, n4, n5, n6, n7, n8, n9 } fn wrapper() -> Int...
+67c380892dcf789d 70483f271a983f95 'enum Option { some(Int, Int), zero } fn wrapper() -> Int { match 1 {...
+da8a994ea3e6249c 1e9e46d391f60e21 'enum Option { some(Int, Int), zero } fn wrapper() -> Int { match 1 {...
+b1beef9e61b5e807 86723c4543f250c8 'enum Option { zero } fn wrapper() -> Int { match 1 { some(x) -> x, n...
+b5c2d38136c68681 f67cf1d97c85073e 'enum Option { zero } fn wrapper() -> Int { match 1 { some(x) -> x, n...
+2e75f765366c0b72 f4bb9117678f8ce2 'enum Result { }'
+e6abaf43c30b2bb9 61658affdf99a76a 'enum Result { }'
+90158b15cb62fc25 178c4dd7e565e56c 'enum Shape { one } fn wrapper() -> Int { Shape { } }'
+d668c4e285720c49 febf305b4c9eb9b9 'enum Shape { one } fn wrapper() -> Int { Shape { } }'
+1737c9b54586ee97 f3887c34d7fa2472 'first "a\\q"'
+bd88387acbbf6f00 59407d6a9f5798a6 'first "a\\q"'
+1580f9c71c6bc206 752ed59e86396d7c 'fn http() -> Int { 1 } fn start() -> Int { 1 } fn range() -> Int { 1...
+7dcc403a16defeaf 9287cfadda7bfc60 'fn http() -> Int { 1 } fn start() -> Int { 1 } fn range() -> Int { 1...
+362cc0dc5ccf0b82 671f5366798650e7 'fn later() -> Int { wrapper() } fn wrapper() -> Int { later() zero }...
+f80206e37795727a ac3c0d041ed7dc03 'fn later() -> Int { wrapper() } fn wrapper() -> Int { later() zero }...
+180ad4515b9eb425 5b89e9da3207ae46 'fn max(some: Int) -> Int { 1 }'
+2877abe9f7cdcbf7 cdf9f6d78ffdbe67 'fn max(some: Int) -> Int { 1 }'
+416f9df988c62313 414dc3b8682a48ae 'fn one() -> Int { 1 } fn one() -> Int { 2 }'
+c0c204b434336fdb a57d07cecbd44293 'fn one() -> Int { 1 } fn one() -> Int { 2 }'
+05d01d3ccd4dc05e cb207cbb1c4b8aca 'fn wrapper() -> Int { !first && second == third }'
+8b261cf5e0bdc381 99fde7d14573c329 'fn wrapper() -> Int { !first && second == third }'
+b3343bbf28e3014d 91978eaac87ef354 'fn wrapper() -> Int { "a }'
+c86fb29598b9789d 94ce1bd039658dd6 'fn wrapper() -> Int { "a }'
+5dee891dfc30e36f a1add5a78203f967 'fn wrapper() -> Int { (none, x, err) -> x }'
+7523db5c9e9e4dec 76208eb0fef55cc4 'fn wrapper() -> Int { (none, x, err) -> x }'
+657b2d8e8314101c f4cf2318718cd614 'fn wrapper() -> Int { HtpError { } }'
+fe597c1f42589467 844f0ee2af1a1289 'fn wrapper() -> Int { HtpError { } }'
+8fb2f0374c016402 b7b2037c535f8b53 'fn wrapper() -> Int { HttpError { mesage: 1, statu: 2 } }'
+e967ed51888a12f4 71c21fcc8312904a 'fn wrapper() -> Int { HttpError { mesage: 1, statu: 2 } }'
+8238b4ed5539c3d2 004aba296ff379fa 'fn wrapper() -> Int { HttpError { status: 1 } }'
+f6eb78c275da905b df0f6e118645fac0 'fn wrapper() -> Int { HttpError { status: 1 } }'
+2eff0d76281dbadd 671f5366798650e7 'fn wrapper() -> Int { HttpError { status: 1, message: 2, status: 3 } }'
+c375472d551e281b ac3c0d041ed7dc03 'fn wrapper() -> Int { HttpError { status: 1, message: 2, status: 3 } }'
+827660b39bbafc30 92d034fe24f22bc9 'fn wrapper() -> Int { HttpError { status: HttpError { }, message: 1,...
+f8490b343b299ef5 c1ff79369444e639 'fn wrapper() -> Int { HttpError { status: HttpError { }, message: 1,...
+607d68d3ea25ccdd 0f27bfd3f06ced79 'fn wrapper() -> Int { HttpError { } }'
+c5d865ec75992b40 6e045b753d009d3b 'fn wrapper() -> Int { HttpError { } }'
+431a442eb6ea4255 7b812bb84140e4ba 'fn wrapper() -> Int { Missing { one: first } }'
+c22e2b4bf8fa806b ffcac56b9e12b220 'fn wrapper() -> Int { Missing { one: first } }'
+a0387dc799cd249f 63ba55357e651ec4 'fn wrapper() -> Int { Option { } Result { } }'
+e40a2d0a1c7d738d 641db406903506de 'fn wrapper() -> Int { Option { } Result { } }'
+92df6d8fed5d5a02 13ce5855bd736cdf 'fn wrapper() -> Int { [].fold(0, (some, x) -> first) }'
+d5772a3dd3e1faab 8a04f070181546ed 'fn wrapper() -> Int { [].fold(0, (some, x) -> first) }'
+1ba8bb374504f0c3 a2a49c1a4289798d 'fn wrapper() -> Int { [first, (second, 1)] }'
+aff708061e668147 c688b3c5a16527db 'fn wrapper() -> Int { [first, (second, 1)] }'
+851b079c6e2b5d75 85cd97d718a3d155 'fn wrapper() -> Int { _ let _ = 1 _ { _ -> _ } }'
+cb7a8f4b2bda2a43 f871f4855585a888 'fn wrapper() -> Int { _ let _ = 1 _ { _ -> _ } }'
+69a9fe3fc1318ec2 f3627eebfe537e8e 'fn wrapper() -> Int { break continue }'
+e91cf3c08ccb6311 b7dd9d16c228f361 'fn wrapper() -> Int { break continue }'
+7708303a26d667ad bc35f74d8038b4d5 'fn wrapper() -> Int { first ; }'
+c5341eca52fe8c3a d54edd87088145e5 'fn wrapper() -> Int { first ; }'
+3e5e28e23975e252 fd1b7c4091e9a7de 'fn wrapper() -> Int { first = ) }'
+df029b24d31e3069 4ca385efd50a276a 'fn wrapper() -> Int { first = ) }'
+00242cbd295d03d9 84974f333fb3876e 'fn wrapper() -> Int { first let first = 1 first }'
+d7533d19fc32604c fd3f75474fb6d75e 'fn wrapper() -> Int { first let first = 1 first }'
+00045ceb07f24ae1 fd3f75474fb6d75e 'fn wrapper() -> Int { first }'
+b627738be0144ed9 84974f333fb3876e 'fn wrapper() -> Int { first }'
+3df27dd81fd2ae3a 7569795eab3392ff 'fn wrapper() -> Int { first.b(second, c: third)[fourth]? + -fifth }'
+bb3a86a5d17d7ad0 d0940cbbd79520a3 'fn wrapper() -> Int { first.b(second, c: third)[fourth]? + -fifth }'
+618df6a9edb80114 ef8f0a853bfaa3f5 'fn wrapper() -> Int { first\nsecond third\n  fourth }'
+867c5c2725290c0b f5ee420e837a59e0 'fn wrapper() -> Int { first\nsecond third\n  fourth }'
+5d0dd001d2fd2e28 49363e5fb9677642 'fn wrapper() -> Int { for 1 in [] { } for true in [] { } for (one, "...
+f284dcb6662cc82b 3bdad82919188c2c 'fn wrapper() -> Int { for 1 in [] { } for true in [] { } for (one, "...
+622dd70116d2e3e1 89a6e8394d6f7253 'fn wrapper() -> Int { for (first, ok(_, _)) in [] { first } }'
+8f2e5b4142411fc9 2549f6e7ca6a1dc4 'fn wrapper() -> Int { for (first, ok(_, _)) in [] { first } }'
+7ef022b3f7e7de17 671f5366798650e7 'fn wrapper() -> Int { for (one, _) in [] { one } for _ in [] { } }'
+a77258a6f04bec78 ac3c0d041ed7dc03 'fn wrapper() -> Int { for (one, _) in [] { one } for _ in [] { } }'
+2630c01ce7d836e3 5da4286a2007af49 'fn wrapper() -> Int { for first in first { first } first }'
+e57bf1b2d263fe33 278dae4075b828da 'fn wrapper() -> Int { for first in first { first } first }'
+0a4bf81890746450 e4eaa5ee5b0f1e5c 'fn wrapper() -> Int { for none in [] { none } }'
+37473e2a507b7a0f 88126fe4b447e27d 'fn wrapper() -> Int { for none in [] { none } }'
+afa7eaa82f528f7c 88126fe4b447e27d 'fn wrapper() -> Int { for some(one) in [] { one } }'
+dbba4bd8c1c2f1c7 e4eaa5ee5b0f1e5c 'fn wrapper() -> Int { for some(one) in [] { one } }'
+3b02c63b34b4c354 85b24742f1855b12 'fn wrapper() -> Int { for total in [1] { total = 2 } }'
+90da773d29161c8b dff8e4d84ed99500 'fn wrapper() -> Int { for total in [1] { total = 2 } }'
+943f0afc17ea8b37 671f5366798650e7 'fn wrapper() -> Int { for x in [] { break continue if x { break } { ...
+c48de03a85177357 ac3c0d041ed7dc03 'fn wrapper() -> Int { for x in [] { break continue if x { break } { ...
+1f689833c0e1abc9 a4af521613c1794b 'fn wrapper() -> Int { for x in [] { y -> { break while y, max 1 { co...
+ba7bc0dfe2fef118 d34a45d0bea6229c 'fn wrapper() -> Int { for x in [] { y -> { break while y, max 1 { co...
+4ce6295a5f306acf ce9f91cbe8c88140 'fn wrapper() -> Int { if let (first, (_, second)) = 1 { first second...
+9b89b461628f46a5 0814a0bf9cab2d3d 'fn wrapper() -> Int { if let (first, (_, second)) = 1 { first second...
+46908491b2f1c02a 55a10de048e6a403 'fn wrapper() -> Int { if let _ = 1 { } else { first } }'
+5426ea9b7951ffb5 f79943257e8c461c 'fn wrapper() -> Int { if let _ = 1 { } else { first } }'
+54fbc38895dafa94 68a15baba85f866c 'fn wrapper() -> Int { if let first = 1 { first } }'
+c8c949ce7b775781 07a24e15ca9fd35f 'fn wrapper() -> Int { if let first = 1 { first } }'
+7aa48860873f9c2e 79c5ededae6e8c69 'fn wrapper() -> Int { if let missing(first) = 1 { first } }'
+aebe72af46245bd3 ea22eb74eeebfc39 'fn wrapper() -> Int { if let missing(first) = 1 { first } }'
+51da231c8b9313c9 671f5366798650e7 'fn wrapper() -> Int { if let none = 1 { } if let (_, 1) = 1 { } }'
+607cb9d47154feb7 ac3c0d041ed7dc03 'fn wrapper() -> Int { if let none = 1 { } if let (_, 1) = 1 { } }'
+419b6631858887e1 a357a91eec508c1c 'fn wrapper() -> Int { if let none(first) = 1 { first } }'
+d6f6381d9c7b4913 f57d12dbf001aabd 'fn wrapper() -> Int { if let none(first) = 1 { first } }'
+a6c718da6fe2470b 081f25a4ace52c30 'fn wrapper() -> Int { if let some((_, someone(sum(first), er()))) = ...
+ab5376e76b7d6d6a 06ed12c979a3ceb0 'fn wrapper() -> Int { if let some((_, someone(sum(first), er()))) = ...
+5683d76beb37a672 0ead920c3273d602 'fn wrapper() -> Int { if let some() = 1 { } }'
+ada7f061acb2230c deec41f920ad4e93 'fn wrapper() -> Int { if let some() = 1 { } }'
+2f15d45623e45492 5e2c15224a099c9c 'fn wrapper() -> Int { if let some(first) = 1 { first } else if let o...
+d009ef1a0dbbe685 b96a193357da4edf 'fn wrapper() -> Int { if let some(first) = 1 { first } else if let o...
+b86c61b5593400a8 063ecc4ae36817b8 'fn wrapper() -> Int { if let some(first) = first { first } else { fi...
+c570d35cc5af1c79 2ff7aa6970bb6ca0 'fn wrapper() -> Int { if let some(first) = first { first } else { fi...
+72852c8aed422cc7 489b4119a58817f4 'fn wrapper() -> Int { if let some(first, second) = 1 { first second ...
+7308d4c8d589d52b 820c312d08ef210c 'fn wrapper() -> Int { if let some(first, second) = 1 { first second ...
+71f5df73dcc2697a 8477fc5e66dba73c 'fn wrapper() -> Int { if let some(total) = 1 { total = 2 } }'
+c9370120d8a28d44 0b685dfc3f83313c 'fn wrapper() -> Int { if let some(total) = 1 { total = 2 } }'
+1d30de96bcf248f7 5b5657c6fa33ac6c 'fn wrapper() -> Int { if true { let first = 1 } else { first } first }'
+fc553aa3bf055c73 39ad1954199b9b27 'fn wrapper() -> Int { if true { let first = 1 } else { first } first }'
+b3c63c7f270eda5a dd24971d1bc749ca 'fn wrapper() -> Int { if true { var total = 1 } total = 2 }'
+d8e11de83174ebd4 b179aeee9387cdb6 'fn wrapper() -> Int { if true { var total = 1 } total = 2 }'
+3dd68041041b579a 15b242d91d21c86b 'fn wrapper() -> Int { let 1 = 1 let "a" = 1 var true = 1 var -1 = 1 }'
+dcb30cf3f016d75a 8db0e4683957c896 'fn wrapper() -> Int { let 1 = 1 let "a" = 1 var true = 1 var -1 = 1 }'
+c5a777f31b210965 1e540b110122e37b 'fn wrapper() -> Int { let (one, (_, none)) = 1 one }'
+e05cc3afae756abd c0dc9735903af565 'fn wrapper() -> Int { let (one, (_, none)) = 1 one }'
+2a525c796259a9fe 671f5366798650e7 'fn wrapper() -> Int { let (one, (_, two)) = 1 let _ = one var (three...
+a15a7901ddb0ba78 ac3c0d041ed7dc03 'fn wrapper() -> Int { let (one, (_, two)) = 1 let _ = one var (three...
+4d02942792d4ec34 730bb1129e3ca3bf 'fn wrapper() -> Int { let first = first first }'
+b95b60a08d39f246 729a35e32c3fe0c5 'fn wrapper() -> Int { let first = first first }'
+1c96c9b5e0d7041e 950343502d4cb5eb 'fn wrapper() -> Int { let g = (first, second) -> first g(first, seco...
+afe05d87a4b84d03 1fe35f0a35cc06c9 'fn wrapper() -> Int { let g = (first, second) -> first g(first, seco...
+11c85c9c45b63e76 ac3c0d041ed7dc03 'fn wrapper() -> Int { let max = 1 let wrapper = max wrapper }'
+b295888eb1cb0025 671f5366798650e7 'fn wrapper() -> Int { let max = 1 let wrapper = max wrapper }'
+5a3faa9b16ef25a0 627f7c75cbad3b51 'fn wrapper() -> Int { let ok = 1 var none = 2 }'
+bff9731d71c10c62 3baf07767799da5c 'fn wrapper() -> Int { let ok = 1 var none = 2 }'
+258171fe5087fee2 e873a77ca0689272 'fn wrapper() -> Int { let some(missing(_), 1) = (ok, err) -> { break...
+2726904e42a2d250 61d15d0e49daf62d 'fn wrapper() -> Int { let some(missing(_), 1) = (ok, err) -> { break...
+c052e5658520a7e1 c0dc9735903af565 'fn wrapper() -> Int { let some(one) = 1 one }'
+e2aba12bd7ae5b47 1e540b110122e37b 'fn wrapper() -> Int { let some(one) = 1 one }'
+73993e32e3e98e4a defd13e24a1d1230 'fn wrapper() -> Int { let sone(one) = 1 one }'
+ed5478c396ad50ac 0950d11e183c55fb 'fn wrapper() -> Int { let sone(one) = 1 one }'
+06b10976e3e00e8f b81ded8969e67f03 'fn wrapper() -> Int { let total = 1 total = 2 total[0] = 3 }'
+54e86e7fe4a2135c 94106852cf6f15be 'fn wrapper() -> Int { let total = 1 total = 2 total[0] = 3 }'
+312b7b4c18637093 bd3dd5498c790af1 'fn wrapper() -> Int { let total = 1 totl = 2 }'
+3f32b2003ecd4bf7 8cf1dda4dceec56d 'fn wrapper() -> Int { let total = 1 totl = 2 }'
+8712871b6559e6e6 5e4501cd6429152f 'fn wrapper() -> Int { let total = 1 totl } fn other(tote: Int) -> In...
+f74da576739590c5 0fe04206a838717f 'fn wrapper() -> Int { let total = 1 totl } fn other(tote: Int) -> In...
+136d9bc221ae810f ac3c0d041ed7dc03 'fn wrapper() -> Int { let total = 1 var total = 2 total = 3 }'
+3a544cdc4bd5c8de 671f5366798650e7 'fn wrapper() -> Int { let total = 1 var total = 2 total = 3 }'
+6f94a7a11fe2cce5 dcd326219c86aba6 'fn wrapper() -> Int { let wrapper(first) = 1 first }'
+e7b9252f891579be 0a778010a745257a 'fn wrapper() -> Int { let wrapper(first) = 1 first }'
+34a6ff61ccf87760 02cbb42c6201de35 'fn wrapper() -> Int { match 1 { 1 -> 1, -1 -> 2 } match 1 { "a" -> 1...
+b69f76a64fe8945c 09f92bf3867436a6 'fn wrapper() -> Int { match 1 { 1 -> 1, -1 -> 2 } match 1 { "a" -> 1...
+7e552e9368020d2e 671f5366798650e7 'fn wrapper() -> Int { match 1 { (_, none) -> 1, some(_) -> 2, _ -> 3...
+da8cd3074a13b63c ac3c0d041ed7dc03 'fn wrapper() -> Int { match 1 { (_, none) -> 1, some(_) -> 2, _ -> 3...
+3db95d3ca9e511e7 19db1f3d87329356 'fn wrapper() -> Int { match 1 { _ -> 1, 2 -> 2, _ -> 3 } }'
+bca0bfe045a839c1 c4e83bdf9a16db5c 'fn wrapper() -> Int { match 1 { _ -> 1, 2 -> 2, _ -> 3 } }'
+8f42196d29c21e1e af54273a7ad8a2a3 'fn wrapper() -> Int { match 1 { _ -> 1, _ -> 2, (a, b) -> 3, (_, (_,...
+b27d8cd15c0ddacc 06524440dbc355c0 'fn wrapper() -> Int { match 1 { _ -> 1, _ -> 2, (a, b) -> 3, (_, (_,...
+8212135cc1a2afd5 f38f16450b77266b 'fn wrapper() -> Int { match 1 { first -> 1, _ -> 2 } }'
+e224b6bf4ba92319 7a103f431fea313b 'fn wrapper() -> Int { match 1 { first -> 1, _ -> 2 } }'
+2f244cae524f5de5 56133201c8f705a3 'fn wrapper() -> Int { match 1 { missing() -> 1 } }'
+897cd60acfbda04e 1bb4e2f157cf7dae 'fn wrapper() -> Int { match 1 { missing() -> 1 } }'
+7ab3f1ea93e51150 ab4d9881302acb53 'fn wrapper() -> Int { match 1 { nonne -> 1, some(x) -> x } }'
+c75451121e9b4619 9cdeebe6305235a3 'fn wrapper() -> Int { match 1 { nonne -> 1, some(x) -> x } }'
+9c3544da77897abe ac3c0d041ed7dc03 'fn wrapper() -> Int { match 1 { some -> 1, none -> 2 } }'
+c54fc9a51300e817 671f5366798650e7 'fn wrapper() -> Int { match 1 { some -> 1, none -> 2 } }'
+2b2eca5bbb7318d2 0cd8f6866307fd3d 'fn wrapper() -> Int { match 1 { some(first) -> first, _ -> first } }'
+3da621174164ec66 c88acdf0a5cb49c4 'fn wrapper() -> Int { match 1 { some(first) -> first, _ -> first } }'
+5e140516414b47b0 30acc8d5c2dba8a3 'fn wrapper() -> Int { match 1 { some(ok((true, _))) -> 1, none -> 2,...
+c9e54a5d8c25c52d 86c34fcf0a005771 'fn wrapper() -> Int { match 1 { some(ok((true, _))) -> 1, none -> 2,...
+0475b2d4902cfc76 97ac82422eccfd10 'fn wrapper() -> Int { match 1 { some(x) -> x, sone(x) -> x, none -> ...
+c86da55c6885f3fa 5757ee4ff0fdf00c 'fn wrapper() -> Int { match 1 { some(x) -> x, sone(x) -> x, none -> ...
+a1a8890483c81984 2a8b85c93fa002c7 'fn wrapper() -> Int { match 1 { sone(x) -> x, some(x) -> x, none -> ...
+b88e1c2185902c79 abfd5ee64929318a 'fn wrapper() -> Int { match 1 { sone(x) -> x, some(x) -> x, none -> ...
+40415784943ef190 b364a325b493c20a 'fn wrapper() -> Int { match 1 { total -> { total = 2 } } }'
+b662b6819f320686 43632e699c424528 'fn wrapper() -> Int { match 1 { total -> { total = 2 } } }'
+c6309ced2ab28368 480538bfc1ec4612 'fn wrapper() -> Int { match first { first -> first } first }'
+d8f94a02c3a04310 d85f2781309abe6e 'fn wrapper() -> Int { match first { first -> first } first }'
+08bc7a85fba50ffa 02fdc5477e14c6fc 'fn wrapper() -> Int { match first { } }'
+e0ad6f576143fef9 2376e97082d4fd4b 'fn wrapper() -> Int { match first { } }'
+28783b9553f61508 c435d7f02cbbe5db 'fn wrapper() -> Int { ok -> 1 }'
+a5660fc7f9ffe9fe ffbf90c0c82045cd 'fn wrapper() -> Int { ok -> 1 }'
+02192ce9f2c36327 671f5366798650e7 'fn wrapper() -> Int { return 1 }'
+fdf42b187659a46e ac3c0d041ed7dc03 'fn wrapper() -> Int { return 1 }'
+769d42ab95652484 8c673257aada5e6e 'fn wrapper() -> Int { return first }'
+c1c1f7c0cb7a6135 26b722e46479ffd5 'fn wrapper() -> Int { return first }'
+636d2db732b08d79 ac3c0d041ed7dc03 'fn wrapper() -> Int { some(1)? }'
+ffdd0043fb7afab2 671f5366798650e7 'fn wrapper() -> Int { some(1)? }'
+2ff13999a798cce0 1dc1210d551ad0d6 'fn wrapper() -> Int { total = 1 }'
+433908c59faefff0 2d64019e47da98ca 'fn wrapper() -> Int { total = 1 }'
+bb2a58351c3d0686 cc389b8ce6926b8d 'fn wrapper() -> Int { total = other }'
+dfc17e9d27784292 ec46226487530459 'fn wrapper() -> Int { total = other }'
+0a8be915e3615095 098cb6597be9432f 'fn wrapper() -> Int { total[other][0] = 1 }'
+9e4be36a4f2aa5ea cd337ffcf854fac7 'fn wrapper() -> Int { total[other][0] = 1 }'
+66d6377f7b8f830d 5605a2ed8411ea30 'fn wrapper() -> Int { var first = x -> first first }'
+8fde7555811009c6 ec7e646ae8639cf0 'fn wrapper() -> Int { var first = x -> first first }'
+08db4b1afc3fd7c4 ac3c0d041ed7dc03 'fn wrapper() -> Int { var max = 1 max = 2 }'
+f6d3abdd337c1b78 671f5366798650e7 'fn wrapper() -> Int { var max = 1 max = 2 }'
+47f18ebcee0b01b6 8446a7d9d8cd04ab 'fn wrapper() -> Int { var some(one) = 1 one = 2 }'
+74d273253821fa85 984a6abfbe5dab42 'fn wrapper() -> Int { var some(one) = 1 one = 2 }'
+78600fc6616eb0da d4b50cc9f63f0fc1 'fn wrapper() -> Int { var total = 1 let total = 2 total = 3 }'
+ce3aa14c038410b2 e70ba458d47e4945 'fn wrapper() -> Int { var total = 1 let total = 2 total = 3 }'
+a81fcf4f3c958ae0 6cac8947510ff55d 'fn wrapper() -> Int { var total = 1 let tote = 2 totl = 3 }'
+cb033d47d50e66ea b5f49c639166a9aa 'fn wrapper() -> Int { var total = 1 let tote = 2 totl = 3 }'
+6beb8798e27c45c2 8477fc5e66dba73c 'fn wrapper() -> Int { var total = 1 total -> { total = 2 } }'
+d3142b3dbb1f19fd 0b685dfc3f83313c 'fn wrapper() -> Int { var total = 1 total -> { total = 2 } }'
+bf1a55c612c7878d 3472ee35e4268875 'fn wrapper() -> Int { var total = 1 x -> y -> { total[x] = y total } }'
+f14568d3ca927a7f d5f96605c8ca1b49 'fn wrapper() -> Int { var total = 1 x -> y -> { total[x] = y total } }'
+ac4692dc98bc417c 1bc71200f5e3ae76 'fn wrapper() -> Int { var total = 1 x -> { if x { while x, max 1 { t...
+d167dd33b36e483d c14b72672c37ac7c 'fn wrapper() -> Int { var total = 1 x -> { if x { while x, max 1 { t...
+8837ab56ca4ca694 048bb84f5a820b2d 'fn wrapper() -> Int { var total = 1 x -> { let total = 1 total = 2 } }'
+f1f9a85ba7078c16 da8f912bd3dce0e6 'fn wrapper() -> Int { var total = 1 x -> { let total = 1 total = 2 } }'
+2829354a59a022e5 dd7091f374eb2b9f 'fn wrapper() -> Int { var total = 1 x -> { total = 2 } }'
+fff6ee628fb2c642 1853ceb72c3f1f63 'fn wrapper() -> Int { var total = 1 x -> { total = 2 } }'
+5955f568a94e4a15 f887c4c7b9828bf0 'fn wrapper() -> Int { var total = 1 x -> { totl = 2 } }'
+6fe7b6275220a938 3ad01870e87d80ea 'fn wrapper() -> Int { var total = 1 x -> { totl = 2 } }'
+65459d0a6a309f28 ac3c0d041ed7dc03 'fn wrapper() -> Int { var total = 1 x -> { var total = 2 total = 3 }...
+7e3b11cd8cf0ee6f 671f5366798650e7 'fn wrapper() -> Int { var total = 1 x -> { var total = 2 total = 3 }...
+1b80c181bbae9e37 de6e28b384a3d614 'fn wrapper() -> Int { while first, max second { let first = 1 first ...
+c42dacdfb79ac9fc 099ba40491227957 'fn wrapper() -> Int { while first, max second { let first = 1 first ...
+1f2c2d25835074ed 0e4d23ff2310fe86 'fn wrapper() -> Int { while true, max 1 { break continue } break }'
+674a076922d18c62 53b0608a8d33cc0e 'fn wrapper() -> Int { while true, max 1 { break continue } break }'
+171a8e264a8bbbb8 e3a1a2f42a59a42a 'fn wrapper() -> Int { wraper() + rang(1, 2) + nonee + htttp.get(1) }'
+ab2b4ef8fd64472d dc4d5cca321d89af 'fn wrapper() -> Int { wraper() + rang(1, 2) + nonee + htttp.get(1) }'
+e6d72e94ee6af1d2 aa49e704ba9ea2f3 'fn wrapper() -> Int { wrapper = 1 max = 2 none = 3 http = 4 }'
+f5fc2d2f8d94c240 afe496acda31d4d6 'fn wrapper() -> Int { wrapper = 1 max = 2 none = 3 http = 4 }'
+2ae6c4256c7d3cbe 9b516cb430e7bdac 'fn wrapper() -> Int { x -> { var total = 1 total = 2 y -> { total = ...
+eac3cfacd297066c 79d47ca1a7741991 'fn wrapper() -> Int { x -> { var total = 1 total = 2 y -> { total = ...
+4ebad1b4e679c604 36faf7f5ece6d8c0 'fn wrapper() -> Int { { first { second } } x -> { third } }'
+71e11679f5d4eec0 6acf2c345febd2c7 'fn wrapper() -> Int { { first { second } } x -> { third } }'
+5d05fbb07552aa3f 6ac760fce1080c1e 'fn wrapper() -> Int { { let first = 1 first } first }'
+d3d62ded8a65434d b60d092c5ec1ae16 'fn wrapper() -> Int { { let first = 1 first } first }'
+baf7d78f128ba30e ae0fe0c214416951 'fn wrapper(first: Int) -> Int { first } fn other() -> Int { first }'
+d1b7a37903f50f84 bd4e2ca32cf492ea 'fn wrapper(first: Int) -> Int { first } fn other() -> Int { first }'
+276db2b95ab01637 671f5366798650e7 'fn wrapper(max: Int, wrapper: Int) -> Int { max }'
+42ffbb8a08734f18 ac3c0d041ed7dc03 'fn wrapper(max: Int, wrapper: Int) -> Int { max }'
+b0b132f7516b7abe 8ebceaf75669613a 'fn wrapper(none: Int, one: Int, err: Int) -> Int { one }'
+fd857a3f7814432f 051b8941ff128a53 'fn wrapper(none: Int, one: Int, err: Int) -> Int { one }'
+365d6d84cbcc78a5 4533241a8815a03e 'fn wrapper(ok: Int) -> Int { ok }'
+e3fd18c1aac1caa1 df8a767d64d68aec 'fn wrapper(ok: Int) -> Int { ok }'
+50042b7e33230202 b2a4064b7297b3dd 'fn wrapper(total: Int) -> Int { total = 1 }'
+d9fef57a0ffe04a0 afdaaf6fa81b23c7 'fn wrapper(total: Int) -> Int { total = 1 }'
+56b7b4a7c62eb831 a8d9f22f728e2592 'test "" { break }'
+d46b18c2e5270cbf e907fbdbe8567adb 'test "" { break }'
+a21bfa47139aa633 5709e141f28064ed 'test "" { expect first == second expect first < second expect !first...
+ef9195341130f1d3 b83ee41a3d722626 'test "" { expect first == second expect first < second expect !first...
+3bcc73da874d4489 6eb9dc9ea0490bb0 'test "" { first?.b? }'
+5efb26b84a22c3f7 4406593739d866a5 'test "" { first?.b? }'
+c47fc03ee6caf590 bc4b1edeb9434e50 'test "" { if true { return first } }'
+ccb1c9b1ce6d3f64 8764106ee494f8c7 'test "" { if true { return first } }'
+d0d0ad8551b99457 2aeb52d9a1e6ca6d 'test "" { let first = 1 } test "" { first }'
+f267752f81f42525 41e2914f01c9ea5b 'test "" { let first = 1 } test "" { first }'
+1583bb9a549c77d1 435dae269ccffda5 'test "" { name0 name1 name2 name3 name4 name5 name6 name7 name8 name...
+3d95a4a4594f6681 0738fa3236959445 'test "" { name0 name1 name2 name3 name4 name5 name6 name7 name8 name...
+a2d799d25ff92073 aca92558dc53a39c 'test "" { return 1 }'
+f20a742ab4bfaf52 73ee564614fc71c8 'test "" { return 1 }'
+92247bd67c41b948 cd2857287f545373 'test "" { return first }\nfn one() -> Int { second }\nfn one() -> In...
+9fb210f8cebd7e9f fded96ffdc08195e 'test "" { return first }\nfn one() -> Int { second }\nfn one() -> In...
+0d6d6765f6cf5c3a 0ca14079231b3bc3 'test "" { some(1)? }'
+d6bc8a02daa1f2d8 c3a33c8446e2bacd 'test "" { some(1)? }'
+a2c3ceddf6162c56 8e6e72716875c87d 'test "" { var total = 1 x -> { total = 2 } }'
+e4d99081c0b11291 52aec93ecf012e17 'test "" { var total = 1 x -> { total = 2 } }'
+9289091df1c7527d d5fb7c66fcd8b56a 'test "" { x -> x? some(1)? }'
+c390a36fcb8cd2d4 a9bd613b3567e7ef 'test "" { x -> x? some(1)? }'
+683c3a406207cd08 475c6f927146b5f3 'test "" { x -> { return 1 } return 1 }'
+89ee0dfa49d3ef3e 4b470f7e58d9f9ea 'test "" { x -> { return 1 } return 1 }'
+5c3aaf997bacef7e ac3c0d041ed7dc03 'test "" { x -> { return x } }'
+a2f1067aca5c666e 671f5366798650e7 'test "" { x -> { return x } }'
+1861bd170d53f984 ac3c0d041ed7dc03 'type A { } enum A { one } enum B { two } type B { }'
+6095b15533feda1a 671f5366798650e7 'type A { } enum A { one } enum B { two } type B { }'
+1723d5c128f2cf13 560ea476f6ada9c3 'type A { } type A { b: Int } fn wrapper() -> A { A { b: 1 } }'
+655356f4e6091605 d207624a18b3bb74 'type A { } type A { b: Int } fn wrapper() -> A { A { b: 1 } }'
+489d3e36e090879a 44ef8963a589e6bf 'type A { } type A { } fn '
+a8a9b1c2418ddfdb fbf56746eb33eac9 'type A { } type A { } fn '
+aaab47b5062374b0 6b9c498259043060 'type A { } type A { } type A { }'
+cbf739404336de2c d339449daefc5546 'type A { } type A { } type A { }'
+0efb024181ebd67f 671f5366798650e7 'type Http { } fn other() -> Int { 1 }'
+2eac4b44935d41b1 ac3c0d041ed7dc03 'type Http { } fn other() -> Int { 1 }'
+26a2f9185894ee91 2a18ebfda2436979 'type HttpError { code: Int } fn wrapper() -> HttpError { HttpError {...
+d15188ebb8cc263c 8200b3180f4cdfcd 'type HttpError { code: Int } fn wrapper() -> HttpError { HttpError {...
+cb6ed472fbef7d4f d4787c268fa4d566 'type T { one: Int } fn wrapper() -> T { T { one: 1, third: first, oe...
+f676145b774fc8df 46c499cce94be0aa 'type T { one: Int } fn wrapper() -> T { T { one: 1, third: first, oe...
+4e4a794ebf01d584 864cc2d72e86e5dc 'type T { one: Int, one: Int } fn wrapper() -> T { T { } }'
+6384d41a2a362956 0467467c39cedc5c 'type T { one: Int, one: Int } fn wrapper() -> T { T { } }'
+489985af3138413f a22f868eaa06b99b 'type T { one: Int, two: Int, three: Int } fn wrapper() -> T { T { tw...
+5ca9d848496e08f9 4def5745daed2505 'type T { one: Int, two: Int, three: Int } fn wrapper() -> T { T { tw...
+2cd7edebf95a72bb 671f5366798650e7 'type T { } fn wrapper() -> T { T { } }'
+5e3f6a55684c56ec ac3c0d041ed7dc03 'type T { } fn wrapper() -> T { T { } }'
+02ab5dd5b5af14e8 57343b7959339bdc a directory
+48fe35e502edbe3b 6340d0e5779679dc a directory
+572d47f5b8138106 d148594649a128b3 a file that isn't there
+e976ff43eb47fa24 07cb99aec1f2aa66 a file that isn't there
+4b705ef7506abd05 b3782f428d5f1482 a path to escape
+a4ace2f0244484b3 033e3ed191de0265 a path to escape

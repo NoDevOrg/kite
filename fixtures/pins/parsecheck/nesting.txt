@@ -1,0 +1,28 @@
+# The pins of parsecheck.py nesting: the key of each input, the digest of its output and a label.
+# KITE_PINS=record ./bootstrap-check.sh writes this file. See tools/pins.py.
+758ea2eab3975387 32bf7ed69a6a53bd arguments
+f0d150692a0bd020 7db539ee80e92756 assignment
+efb9cfe117584453 19accf1eaf4732c1 blocks
+015974eda8fe11a4 3e046b8aa9b516d5 calls
+b6236d992aaf45cf 014ec8f0ec57c22e case patterns
+bde73818059fe100 1c40225200158eb1 else if
+af9009ca7868a023 eb26896fb9cb287d fields
+59de7111481a95a3 61d60f21b2773a59 for
+eefe25ee85480853 af570677cf4f3e5e if
+2db6aadfea6729f4 43b064793f0f3110 if let
+513de8c2388b629d d01ba3d12aa7efab index after index
+2c844e30f5094fd5 06739e66bef1d9dc indexes
+afee8322b86d9a7b 5d5b063ea2677d5e lambdas
+dd7d52f02d972592 b5c1359fb2e847fd lists
+d43014e5033f8be5 d68213f499832c25 match
+e81d80e6acf4924d 34f315f47a40f500 minus signs
+e3dbc74fa98d5ec0 e09c537b6bfe9ed4 not
+c84b3570f6270310 86cebdaba1af12a1 operators
+de761912ae48642b a0999ef514b56db3 parentheses
+e32886309ed029bb b27bf50761a2c363 question marks
+e24b8095b96d1465 fe69f1a6e27f7899 records
+39fc8523c5bd49b3 25b049837f7ec519 tuple patterns
+27c8c6f3f2e98aaa dda391805753a126 tuple types
+4feb84b13c681da2 2803b40f20ab034f tuples
+e375fb1ed61b7395 4a70387e9c4edf35 type arguments
+4fe6ca99a55748be 66fc49c7dbb85119 while

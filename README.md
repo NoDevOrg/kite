@@ -230,19 +230,19 @@ clang -std=c11 -O2 -pthread -DKITE_NO_MAIN -I runtime /tmp/second.c compiler/mai
 
 The C holds the path that the command was given, so use the same path each time. `seed/compiler.c` is this C for the path `compiler.kite`. After a change to `compiler/`, `./seed/update.sh` writes it again, starting from the old seed.
 
-Every command prints the same from the Swift code, except for the time that `check` and `test` took and what [REFERENCE.md](REFERENCE.md) says about Strings. [bootstrap-check.sh](bootstrap-check.sh) compares the two on every `.kite` file in the repository, on files with errors, on random programs and edits, and on thousands of sets of patterns for `match`. It also checks that the compiler compiles itself to the same C. The driver exits with 0, with 1 for an error in the source, with 2 for wrong usage and with 3 when the Kite code traps. It traps when its source or its output is over 20,000,000 bytes, and on code nested deeper than 100,000 calls can follow, which is between 11,000 and 100,000 levels. The Swift code has neither limit. The designs of the [lexer](docs/specs/2026-12-19-kite-lexer-design.md), the [parser](docs/specs/2026-12-19-kite-parser-design.md), the [checker](docs/specs/2026-12-19-kite-checker-design.md), the [emitter](docs/specs/2026-12-19-kite-emitter-design.md), the [interpreter](docs/specs/2026-12-19-kite-interpreter-design.md) and the [typed compiler](docs/specs/2026-12-20-kite-typed-design.md) have the formats, the syntax tree, every diagnostic and runtime error, the order of the C, the rules of the budgets and the conventions of the code.
+Every command prints the same from the Swift code, except for the time that `check` and `test` took and what [REFERENCE.md](REFERENCE.md) says about Strings. [bootstrap-check.sh](bootstrap-check.sh) compares the two on every `.kite` file in the repository, on files with errors, on random programs and edits, and on thousands of sets of patterns for `match`. It also checks that the compiler compiles itself to the same C. Each output also has to match its pin in [fixtures/pins/](fixtures/pins/), a digest recorded from the Swift build, and `KITE_REFERENCE= ./bootstrap-check.sh` compares with the pins alone, without Swift. The driver exits with 0, with 1 for an error in the source, with 2 for wrong usage and with 3 when the Kite code traps. It traps when its source or its output is over 20,000,000 bytes, and on code nested deeper than 100,000 calls can follow, which is between 11,000 and 100,000 levels. The Swift code has neither limit. The designs of the [lexer](docs/specs/2026-12-19-kite-lexer-design.md), the [parser](docs/specs/2026-12-19-kite-parser-design.md), the [checker](docs/specs/2026-12-19-kite-checker-design.md), the [emitter](docs/specs/2026-12-19-kite-emitter-design.md), the [interpreter](docs/specs/2026-12-19-kite-interpreter-design.md) and the [typed compiler](docs/specs/2026-12-20-kite-typed-design.md) have the formats, the syntax tree, every diagnostic and runtime error, the order of the C, the rules of the budgets and the conventions of the code.
 
-To compare them on 10,000 other random inputs, build both and run
+To compare them on 10,000 other random inputs, build both and run these. Other seeds have no pins, so `KITE_PINS=off` compares with the Swift build alone.
 
 ```sh
-python3 tools/lexcheck.py /tmp/compiler random 10000 2
-python3 tools/parsecheck.py /tmp/compiler random 10000 3
-python3 tools/diagcheck.py /tmp/compiler random 10000 4
-python3 tools/diagcheck.py /tmp/compiler matches 10000 5
-python3 tools/emitcheck.py /tmp/compiler trees 10000 6
-python3 tools/emitcheck.py /tmp/compiler edits 10000 7
-python3 tools/typedcheck.py /tmp/compiler programs 10000 8
-python3 tools/typedcheck.py /tmp/compiler mutations 10000 9
+KITE_PINS=off python3 tools/lexcheck.py /tmp/compiler random 10000 2
+KITE_PINS=off python3 tools/parsecheck.py /tmp/compiler random 10000 3
+KITE_PINS=off python3 tools/diagcheck.py /tmp/compiler random 10000 4
+KITE_PINS=off python3 tools/diagcheck.py /tmp/compiler matches 10000 5
+KITE_PINS=off python3 tools/emitcheck.py /tmp/compiler trees 10000 6
+KITE_PINS=off python3 tools/emitcheck.py /tmp/compiler edits 10000 7
+KITE_PINS=off python3 tools/typedcheck.py /tmp/compiler programs 10000 8
+KITE_PINS=off python3 tools/typedcheck.py /tmp/compiler mutations 10000 9
 ```
 
 ## Compile a rule and generate bindings

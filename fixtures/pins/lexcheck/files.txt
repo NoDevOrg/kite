@@ -1,0 +1,33 @@
+# The pins of lexcheck.py files: the key of each input, the digest of its output and a label.
+# KITE_PINS=record ./bootstrap-check.sh writes this file. See tools/pins.py.
+5bd87e183e70aae0 c3e2e5980e983103 examples/algorithms.kite
+a6ed37d4b32d7703 79c3eee1268f054c examples/effects.kite
+cb948ca4336f672b d480c6fc533c4c1a examples/language.kite
+5bdaae5cd26c919b 88b0d8cc08de83d1 examples/rules.kite
+5a19f78eaf74a520 68a0f3abc441f72c examples/todos.kite
+131a99320fa536a6 9fd80d13d2be7754 fixtures/app-failures.kite
+d06acb166e13c7d4 d14603eaa9fb0881 fixtures/app-limits.kite
+d87e208c0d27a3c4 48fc7ddf5abf3402 fixtures/apps.kite
+a1d70e1066a58ab9 613b2886aae82ff7 fixtures/calls.kite
+ca573d0f43f0fe7a e2f5764b272d4d02 fixtures/cycles.kite
+1a1cbe0433c2010a 34ae5910cbcbaca9 fixtures/failures.kite
+3b2acd5ffd66ef2c 039e6745a262c077 fixtures/interpreter.kite
+dfb60c1de76f209c 1e7559fbe101af41 fixtures/limits.kite
+58e8dac816465790 527b0abea69b86e9 fixtures/programs.kite
+a7f2fa7b546218f5 ace737cb886e5c06 fixtures/rollback.kite
+f11388e7712e9a7b d74374edb2a3dd41 fixtures/typed/arithmetic.kite
+a012be611641c54b 644828f232e142e7 fixtures/typed/folds.kite
+e90255deb7d2929b 4cab9ca44a310be9 fixtures/typed/records.kite
+4dfb204ae0dba788 cc7b80f36c1e5bd6 fixtures/typed/scalars.kite
+1c170abd68d151c3 9962c83a6381b3fb trials/2026-10-18-fresh-agent/solutions.kite
+3adbde6085845dbd c49222a16445e3b3 trials/2026-12-08-fresh-agent/algorithms/solutions.kite
+211df18fbe3cb7ea 2c40f41a986b3536 trials/2026-12-08-fresh-agent/append-cliff.kite
+f1904b0e33fa9bb6 8d7646a4e3941404 trials/2026-12-08-fresh-agent/cores-after-docs/cart.kite
+fa67065c17eba2f4 5296b459e28b4d14 trials/2026-12-08-fresh-agent/cores-after-docs/search.kite
+78d0c834d3ff4881 c5052245c5dbc901 trials/2026-12-08-fresh-agent/cores/cart.kite
+51cdd8db364865c8 5809c68a9b75a95f trials/2026-12-08-fresh-agent/cores/hidden/cart_hidden.kite
+890a91525bc190d0 1276bf502870045b trials/2026-12-08-fresh-agent/cores/hidden/cart_ref.kite
+78c7a034f81d0d88 0bc3fda8dc462007 trials/2026-12-08-fresh-agent/cores/hidden/search_hidden.kite
+c66e7cfb2eb76094 0a3b4812b956e735 trials/2026-12-08-fresh-agent/cores/hidden/search_ref.kite
+a05b6cb46ab47760 95c1ab04891e1ea5 trials/2026-12-08-fresh-agent/cores/search.kite
+553d41e56317aefa c21aae611838dbe6 trials/closure-leak.kite

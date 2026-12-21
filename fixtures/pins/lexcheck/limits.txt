@@ -1,0 +1,3 @@
+# The pins of lexcheck.py limits: the key of each input, the digest of its output and a label.
+# KITE_PINS=record ./bootstrap-check.sh writes this file. See tools/pins.py.
+bc2ae9ca3fc86cfc d5b85ea585013647 a source at the limit

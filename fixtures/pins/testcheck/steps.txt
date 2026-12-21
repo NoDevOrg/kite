@@ -1,0 +1,199 @@
+# The pins of testcheck.py steps: the key of each input, the digest of its output and a label.
+# KITE_PINS=record ./bootstrap-check.sh writes this file. See tools/pins.py.
+1ff75a022cfc834a 2634ebcfdb48fa62 enum E { aa, bb(Int) } test "a" { let x = aa } --max-steps 0
+33a3a0059849f140 16b7b770488f2b7e enum E { aa, bb(Int) } test "a" { let x = aa } --max-steps 1
+b32dd9df9118e226 16b7b770488f2b7e enum E { aa, bb(Int) } test "a" { let x = aa } --max-steps 2
+eecc48b131343758 111d8b53923d22d7 enum E { aa, bb(Int) } test "a" { let x = bb(1) } --max-steps 2
+ad44020be78fc09d 16b7b770488f2b7e enum E { aa, bb(Int) } test "a" { let x = bb(1) } --max-steps 3
+8fcff01911f8e865 16b7b770488f2b7e enum E { aa, bb(Int) } test "a" { let x = bb(1) } --max-steps 4
+55d7afe1f655759f 16b7b770488f2b7e enum E { aa, bb(Int) } test "a" { match bb(1) { aa -> 0, bb(n) -> n }...
+89ade67eb4298626 7ac4b5e1b7c6ed77 enum E { aa, bb(Int) } test "a" { match bb(1) { aa -> 0, bb(n) -> n }...
+ad2c3dc3d5b8350a 16b7b770488f2b7e enum E { aa, bb(Int) } test "a" { match bb(1) { aa -> 0, bb(n) -> n }...
+86dc83d321dbf56a caf78cc959927a54 fn f(n: Int) -> Int { if n == 0 { 0 } else { f(n - 1) } } test "a" { ...
+95e372b08da95c47 16b7b770488f2b7e fn f(n: Int) -> Int { if n == 0 { 0 } else { f(n - 1) } } test "a" { ...
+c5dcdab13b22b53d 16b7b770488f2b7e fn f(n: Int) -> Int { if n == 0 { 0 } else { f(n - 1) } } test "a" { ...
+912862524aa036e6 85af5220e696b8b4 fn f(n: Int) -> Int { n } test "a" { f(1) } --max-steps 4
+95521d61a26671d2 16b7b770488f2b7e fn f(n: Int) -> Int { n } test "a" { f(1) } --max-steps 5
+a6885feb1397d470 16b7b770488f2b7e fn f(n: Int) -> Int { n } test "a" { f(1) } --max-steps 6
+55303a6ff38cfe38 89b3ff8ae1c8a09d fn f(n: Int) -> Int { n } test "a" { f(f(1)) } --max-steps 8
+6d0612ab62ecdd21 16b7b770488f2b7e fn f(n: Int) -> Int { n } test "a" { f(f(1)) } --max-steps 9
+27971ab767ddf2be 16b7b770488f2b7e fn f(n: Int) -> Int { n } test "a" { f(f(1)) } --max-steps 10
+1c4202fce5b68a83 16b7b770488f2b7e fn f(n: Int) -> Int { n } test "a" { let x = [1, 2, 3].map(f) } --max...
+642c3345b1d1a872 16b7b770488f2b7e fn f(n: Int) -> Int { n } test "a" { let x = [1, 2, 3].map(f) } --max...
+929985d9508503fa e2731a9fb9d07c18 fn f(n: Int) -> Int { n } test "a" { let x = [1, 2, 3].map(f) } --max...
+76428c8a11458225 d8f7cfb035af2eea fn f(n: Int) -> Int { return n } test "a" { f(1) } --max-steps 4
+5b6fec3876383783 16b7b770488f2b7e fn f(n: Int) -> Int { return n } test "a" { f(1) } --max-steps 5
+31b1b4825ee1a4f5 16b7b770488f2b7e fn f(n: Int) -> Int { return n } test "a" { f(1) } --max-steps 6
+0e7a64d2a3f5ee3a 16b7b770488f2b7e fn f(x: Option<Int>) -> Option<Int> { some(x? + 1) } test "a" { f(non...
+0f211d77c992c3c8 16b7b770488f2b7e fn f(x: Option<Int>) -> Option<Int> { some(x? + 1) } test "a" { f(non...
+80115b2a7e54c485 e21754b8e9c3f5eb fn f(x: Option<Int>) -> Option<Int> { some(x? + 1) } test "a" { f(non...
+2905731f8eebcdc5 16b7b770488f2b7e fn f(x: Option<Int>) -> Option<Int> { some(x? + 1) } test "a" { f(som...
+2c532a0f5237d9dc cb97da6611773c8a fn f(x: Option<Int>) -> Option<Int> { some(x? + 1) } test "a" { f(som...
+339a9883301764fd 16b7b770488f2b7e fn f(x: Option<Int>) -> Option<Int> { some(x? + 1) } test "a" { f(som...
+47468a96fc2e1f18 16b7b770488f2b7e test "a" {  } --max-steps 0
+0a3b916cdbb1fbe4 16b7b770488f2b7e test "a" {  } --max-steps 1
+a502946248e06cf2 278c232b67acf9d9 test "a" { expect 1 < 2 } --max-steps 4
+eadba63732aaa619 16b7b770488f2b7e test "a" { expect 1 < 2 } --max-steps 5
+d88b16cbd06c7333 16b7b770488f2b7e test "a" { expect 1 < 2 } --max-steps 6
+6f182fbec9b5523a 340d6ff3dee1774b test "a" { expect 1 == 1 } --max-steps 1
+c8f8486101ee32b7 16b7b770488f2b7e test "a" { expect 1 == 1 } --max-steps 2
+c6f07905fcf036d8 16b7b770488f2b7e test "a" { expect 1 == 1 } --max-steps 3
+e123bccb0ffba6c2 d7c01cec8dfdc6fd test "a" { expect !false && true } --max-steps 3
+f205c0e50e87787c 16b7b770488f2b7e test "a" { expect !false && true } --max-steps 4
+d0990ec48219c11c 16b7b770488f2b7e test "a" { expect !false && true } --max-steps 5
+f797f509ba123659 7c53bef4fd79ff4c test "a" { expect false || true } --max-steps 2
+615bb8e51113ed32 16b7b770488f2b7e test "a" { expect false || true } --max-steps 3
+f0c9e8924b01f299 16b7b770488f2b7e test "a" { expect false || true } --max-steps 4
+f9b616ce28197d9e 340d6ff3dee1774b test "a" { expect true || false } --max-steps 1
+b26502f8dfb7fa84 16b7b770488f2b7e test "a" { expect true || false } --max-steps 2
+fa4e0224f27d5583 16b7b770488f2b7e test "a" { expect true || false } --max-steps 3
+b21644f2fd6d0bef db08943b9155d9ff test "a" { for i in [1, 2, 3] { break } } --max-steps 3
+5ffa211b1d18770c 16b7b770488f2b7e test "a" { for i in [1, 2, 3] { break } } --max-steps 4
+03a6dbc3cbe7a186 16b7b770488f2b7e test "a" { for i in [1, 2, 3] { break } } --max-steps 5
+dc67d0c564bc1c15 7ae3a88bb81a47c4 test "a" { for i in [1, 2, 3] { i } } --max-steps 6
+79cd71ff62682a00 16b7b770488f2b7e test "a" { for i in [1, 2, 3] { i } } --max-steps 7
+92f5ac0eca987c80 16b7b770488f2b7e test "a" { for i in [1, 2, 3] { i } } --max-steps 8
+70d68df811bb498e 16b7b770488f2b7e test "a" { for i in [1, 2, 3] { if i == 2 { continue } } } --max-step...
+807bf122c19486a0 d0721083aa037e9c test "a" { for i in [1, 2, 3] { if i == 2 { continue } } } --max-step...
+a7d97c60d0aa9933 16b7b770488f2b7e test "a" { for i in [1, 2, 3] { if i == 2 { continue } } } --max-step...
+05aabe9d184fd14a e0d353bc2b3a50d5 test "a" { for i in range(0, 3) { } } --max-steps 3
+82ee640c989007d5 16b7b770488f2b7e test "a" { for i in range(0, 3) { } } --max-steps 4
+32d5a006378288b2 16b7b770488f2b7e test "a" { for i in range(0, 3) { } } --max-steps 5
+8748b786e8f6f3f2 b38dd3b9ccd9d01b test "a" { if false { 1 } else if true { 2 } else { 3 } } --max-steps 5
+eb95e99704113328 16b7b770488f2b7e test "a" { if false { 1 } else if true { 2 } else { 3 } } --max-steps 6
+1830a3ea965e39a0 16b7b770488f2b7e test "a" { if false { 1 } else if true { 2 } else { 3 } } --max-steps 7
+280fe8341f7889d3 5b0633242bc70050 test "a" { if false { 1 } } --max-steps 1
+73a04dbb241ab711 16b7b770488f2b7e test "a" { if false { 1 } } --max-steps 2
+4dc038953cb7351c 16b7b770488f2b7e test "a" { if false { 1 } } --max-steps 3
+5ddb58500cab44f7 5b0633242bc70050 test "a" { if let some(x) = none { x } } --max-steps 1
+cd3b7b8d39d2211e 16b7b770488f2b7e test "a" { if let some(x) = none { x } } --max-steps 2
+e592e27f458fcefc 16b7b770488f2b7e test "a" { if let some(x) = none { x } } --max-steps 3
+f961b753d2254e61 fc6b71ad31242e49 test "a" { if let some(x) = some(1) { x } else { 0 } } --max-steps 5
+5641b54cf62ab504 16b7b770488f2b7e test "a" { if let some(x) = some(1) { x } else { 0 } } --max-steps 6
+ed63e30de85b3368 16b7b770488f2b7e test "a" { if let some(x) = some(1) { x } else { 0 } } --max-steps 7
+f9c524a313f60e3d db08943b9155d9ff test "a" { if true { 1 } else { 2 } } --max-steps 3
+5c646bdf42c94dbb 16b7b770488f2b7e test "a" { if true { 1 } else { 2 } } --max-steps 4
+d88c1419cecbfff3 16b7b770488f2b7e test "a" { if true { 1 } else { 2 } } --max-steps 5
+cd6c959ff0947d53 1e0db453a26bded2 test "a" { let d = dict().set(1, 2).get(1) } --max-steps 8
+5a582d14a1089ed7 16b7b770488f2b7e test "a" { let d = dict().set(1, 2).get(1) } --max-steps 9
+01409ede36facdfe 16b7b770488f2b7e test "a" { let d = dict().set(1, 2).get(1) } --max-steps 10
+2c56ee5fc16cab7c bf7098a21497a838 test "a" { let f = (x, y) -> { x }\n  f(1, 2) } --max-steps 6
+2c3b818b2dd68d6e 16b7b770488f2b7e test "a" { let f = (x, y) -> { x }\n  f(1, 2) } --max-steps 7
+ca58419cba080778 16b7b770488f2b7e test "a" { let f = (x, y) -> { x }\n  f(1, 2) } --max-steps 8
+fef027f576402362 bf7098a21497a838 test "a" { let f = x -> x + 1\n  f(1) } --max-steps 6
+7768f9093ae79a8d 16b7b770488f2b7e test "a" { let f = x -> x + 1\n  f(1) } --max-steps 7
+5d73c4878e878e94 16b7b770488f2b7e test "a" { let f = x -> x + 1\n  f(1) } --max-steps 8
+3f8a130e2a352838 783e5fb08a6fdcd7 test "a" { let x = 1 + 2 * 3 } --max-steps 4
+dada1641061d0df4 16b7b770488f2b7e test "a" { let x = 1 + 2 * 3 } --max-steps 5
+4cf4cebe24e531e4 16b7b770488f2b7e test "a" { let x = 1 + 2 * 3 } --max-steps 6
+3f0bae44e9d3604f 41c4cbd1cb858b66 test "a" { let x = 1.then() } --max-steps 2
+3ae8d0dba3d8bdc1 16b7b770488f2b7e test "a" { let x = 1.then() } --max-steps 3
+baff10beabeac5bc 16b7b770488f2b7e test "a" { let x = 1.then() } --max-steps 4
+e301391054de8d18 a5ad4d44dfe129ce test "a" { let x = "a" + "b" } --max-steps 2
+5caba20e566a1e8d 16b7b770488f2b7e test "a" { let x = "a" + "b" } --max-steps 3
+ed38add1475e29cf 16b7b770488f2b7e test "a" { let x = "a" + "b" } --max-steps 4
+996c6169dbf4df7e 3599667ec090566e test "a" { let x = "abc".chars().reverse().join("") } --max-steps 7
+e4209dacf7e58f23 16b7b770488f2b7e test "a" { let x = "abc".chars().reverse().join("") } --max-steps 8
+19ccd5f5b1d5a7ee 16b7b770488f2b7e test "a" { let x = "abc".chars().reverse().join("") } --max-steps 9
+ae33e82e56ea749f a5ad4d44dfe129ce test "a" { let x = (1, 2) } --max-steps 2
+c48e67cb8ecd61c5 16b7b770488f2b7e test "a" { let x = (1, 2) } --max-steps 3
+3737ac0ac6ec5773 16b7b770488f2b7e test "a" { let x = (1, 2) } --max-steps 4
+e894c40dda6105d1 db08943b9155d9ff test "a" { let x = (1, 2).0 } --max-steps 3
+b3e4fc3f29c13dd3 16b7b770488f2b7e test "a" { let x = (1, 2).0 } --max-steps 4
+653e682e1ea8ef20 16b7b770488f2b7e test "a" { let x = (1, 2).0 } --max-steps 5
+375825aaddc31970 a5ad4d44dfe129ce test "a" { let x = -1 } --max-steps 2
+dc318a92e6fef81f 16b7b770488f2b7e test "a" { let x = -1 } --max-steps 3
+2c8fbcc1fb260280 16b7b770488f2b7e test "a" { let x = -1 } --max-steps 4
+6249fcbe3be4693f db08943b9155d9ff test "a" { let x = [1, 2, 3] } --max-steps 3
+fc7e3a7812919df8 16b7b770488f2b7e test "a" { let x = [1, 2, 3] } --max-steps 4
+8a7aaf65f793b242 16b7b770488f2b7e test "a" { let x = [1, 2, 3] } --max-steps 5
+54f293b94c54c542 c8c116efdff50ef6 test "a" { let x = [1, 2, 3].all(x -> x == 1) } --max-steps 12
+d968910c2b16c71a 16b7b770488f2b7e test "a" { let x = [1, 2, 3].all(x -> x == 1) } --max-steps 13
+2670a9ef5de20681 16b7b770488f2b7e test "a" { let x = [1, 2, 3].all(x -> x == 1) } --max-steps 14
+9f57249475c27ec6 c8c116efdff50ef6 test "a" { let x = [1, 2, 3].any(x -> x == 2) } --max-steps 12
+10ca6bd1fc74e7c7 16b7b770488f2b7e test "a" { let x = [1, 2, 3].any(x -> x == 2) } --max-steps 13
+0b36c2dbf8169d08 16b7b770488f2b7e test "a" { let x = [1, 2, 3].any(x -> x == 2) } --max-steps 14
+815127ed69c4f44b bb34a62126f49ebd test "a" { let x = [1, 2, 3].filter(x -> x > 1) } --max-steps 15
+e282a5ff4b7477fa 16b7b770488f2b7e test "a" { let x = [1, 2, 3].filter(x -> x > 1) } --max-steps 16
+89c688941076b447 16b7b770488f2b7e test "a" { let x = [1, 2, 3].filter(x -> x > 1) } --max-steps 17
+3024b2e83dac0f15 91c275fea7ba964a test "a" { let x = [1, 2, 3].fold(0, (a, x) -> a + x) } --max-steps 16
+746007c821ba3f96 16b7b770488f2b7e test "a" { let x = [1, 2, 3].fold(0, (a, x) -> a + x) } --max-steps 17
+600917c55992f754 16b7b770488f2b7e test "a" { let x = [1, 2, 3].fold(0, (a, x) -> a + x) } --max-steps 18
+b15a6870873f20e0 f67431a8f276603c test "a" { let x = [1, 2, 3].map(abs) } --max-steps 6
+b8a9b10b0a2c895c 16b7b770488f2b7e test "a" { let x = [1, 2, 3].map(abs) } --max-steps 7
+c8363b11cb0828e1 16b7b770488f2b7e test "a" { let x = [1, 2, 3].map(abs) } --max-steps 8
+5d3ef62681290b59 7ec88b297457e775 test "a" { let x = [1, 2, 3].map(x -> x) } --max-steps 9
+163a53b06188f1ce 16b7b770488f2b7e test "a" { let x = [1, 2, 3].map(x -> x) } --max-steps 10
+90f5db3637efd637 16b7b770488f2b7e test "a" { let x = [1, 2, 3].map(x -> x) } --max-steps 11
+4ae8d1625310a90b 783e5fb08a6fdcd7 test "a" { let x = [1, 2][0] } --max-steps 4
+5eca9639326513c4 16b7b770488f2b7e test "a" { let x = [1, 2][0] } --max-steps 5
+a747141fe578b739 16b7b770488f2b7e test "a" { let x = [1, 2][0] } --max-steps 6
+0ff8f37d153851b0 f6255c973cd6a18b test "a" { let x = [3, 1, 2].sort() } --max-steps 5
+a3edbe3c723c6fd2 16b7b770488f2b7e test "a" { let x = [3, 1, 2].sort() } --max-steps 6
+7a62ad659e5df04c 16b7b770488f2b7e test "a" { let x = [3, 1, 2].sort() } --max-steps 7
+8ba5654fd53dbb3c 820311e3b2740078 test "a" { let x = [3, 1, 2].sort_by(x -> x) } --max-steps 9
+fa723d1a687ff977 16b7b770488f2b7e test "a" { let x = [3, 1, 2].sort_by(x -> x) } --max-steps 10
+ef09e60e2833cb73 16b7b770488f2b7e test "a" { let x = [3, 1, 2].sort_by(x -> x) } --max-steps 11
+1584130a8f6fcf20 2634ebcfdb48fa62 test "a" { let x = [] } --max-steps 0
+fd605d3af6c113b2 16b7b770488f2b7e test "a" { let x = [] } --max-steps 1
+d0d65465b5e51a67 16b7b770488f2b7e test "a" { let x = [] } --max-steps 2
+37882e5cd6434bcc 6ddfeb13b270b5e9 test "a" { let x = some(1).or(2) } --max-steps 5
+97860ff3d19cc5d5 16b7b770488f2b7e test "a" { let x = some(1).or(2) } --max-steps 6
+99145c56859a859e 16b7b770488f2b7e test "a" { let x = some(1).or(2) } --max-steps 7
+c160aa1f419bd831 5b0633242bc70050 test "a" { let x = { 1 } } --max-steps 1
+536182dfee57990c 16b7b770488f2b7e test "a" { let x = { 1 } } --max-steps 2
+59a78a61d79a5c23 16b7b770488f2b7e test "a" { let x = { 1 } } --max-steps 3
+1a5e7fd6b5317fb3 a5ad4d44dfe129ce test "a" { let x = { let y = 1\n  y } } --max-steps 2
+19e6d8bb69531ab7 16b7b770488f2b7e test "a" { let x = { let y = 1\n  y } } --max-steps 3
+ed3c23d059a24102 16b7b770488f2b7e test "a" { let x = { let y = 1\n  y } } --max-steps 4
+e05f1bb899d532fb a5ad4d44dfe129ce test "a" { match 3 { 1 -> 1, 2 -> 2, _ -> 3 } } --max-steps 2
+d0fa16692f9c5341 16b7b770488f2b7e test "a" { match 3 { 1 -> 1, 2 -> 2, _ -> 3 } } --max-steps 3
+cb68608a66bbbef7 16b7b770488f2b7e test "a" { match 3 { 1 -> 1, 2 -> 2, _ -> 3 } } --max-steps 4
+246b02f27e10a732 6a8a8884f5c84bd8 test "a" { var d = dict()\n  d = d.remove(1) } --max-steps 2
+10723b38bfdaa735 16b7b770488f2b7e test "a" { var d = dict()\n  d = d.remove(1) } --max-steps 3
+71fa0d11af74324b 16b7b770488f2b7e test "a" { var d = dict()\n  d = d.remove(1) } --max-steps 4
+96f5161e855b3928 f4e3816d769eb67c test "a" { var d = dict()\n  d = d.set(1, 2) } --max-steps 3
+5143e7bb8eb91ce7 16b7b770488f2b7e test "a" { var d = dict()\n  d = d.set(1, 2) } --max-steps 4
+835bcc497370414e 16b7b770488f2b7e test "a" { var d = dict()\n  d = d.set(1, 2) } --max-steps 5
+25456b4badb63db6 fa5477d798ead011 test "a" { var i = 0\n  while i < 3, max 9 { i = i + 1 } } --max-step...
+45146b854249b834 16b7b770488f2b7e test "a" { var i = 0\n  while i < 3, max 9 { i = i + 1 } } --max-step...
+f57e10f22108b63a 16b7b770488f2b7e test "a" { var i = 0\n  while i < 3, max 9 { i = i + 1 } } --max-step...
+3db10e739fea474c fa5477d798ead011 test "a" { var i = 0\n  while i < 3, max 9 { i = i + 1\n    continue ...
+9d3bd6b725135e3c 16b7b770488f2b7e test "a" { var i = 0\n  while i < 3, max 9 { i = i + 1\n    continue ...
+b64063e556230366 16b7b770488f2b7e test "a" { var i = 0\n  while i < 3, max 9 { i = i + 1\n    continue ...
+19b3e678c9d7a914 6a8a8884f5c84bd8 test "a" { var s = set()\n  s = s.add(1) } --max-steps 2
+cd6764955698baa2 16b7b770488f2b7e test "a" { var s = set()\n  s = s.add(1) } --max-steps 3
+975d6b781fe13e77 16b7b770488f2b7e test "a" { var s = set()\n  s = s.add(1) } --max-steps 4
+2552c86e808430e1 6b17f25a28289687 test "a" { var x = 1\n  x = 2 } --max-steps 1
+618e362bedeeff18 16b7b770488f2b7e test "a" { var x = 1\n  x = 2 } --max-steps 2
+e7f96cab354b5537 16b7b770488f2b7e test "a" { var x = 1\n  x = 2 } --max-steps 3
+6b526ff79dec2a6d c93ed1291ba92be9 test "a" { var xs = [1]\n  let ys = xs.append(2) } --max-steps 5
+a476425d8459c020 16b7b770488f2b7e test "a" { var xs = [1]\n  let ys = xs.append(2) } --max-steps 6
+74edcafa5a4e391e 16b7b770488f2b7e test "a" { var xs = [1]\n  let ys = xs.append(2) } --max-steps 7
+362b5da5e5525cd7 6a8a8884f5c84bd8 test "a" { var xs = [1]\n  xs = xs.append(2) } --max-steps 2
+7a251c7b3d61f457 16b7b770488f2b7e test "a" { var xs = [1]\n  xs = xs.append(2) } --max-steps 3
+4dcbe97b2f018d0b 16b7b770488f2b7e test "a" { var xs = [1]\n  xs = xs.append(2) } --max-steps 4
+2cdaa54eae80bfd5 5b0633242bc70050 test "a" { var xs = [1]\n  xs = xs.drop_last() } --max-steps 1
+9ccff8b79ad72f50 16b7b770488f2b7e test "a" { var xs = [1]\n  xs = xs.drop_last() } --max-steps 2
+651404a3695b9161 16b7b770488f2b7e test "a" { var xs = [1]\n  xs = xs.drop_last() } --max-steps 3
+b556d73b08795069 f4e3816d769eb67c test "a" { var xs = [1]\n  xs = xs.set(0, 2) } --max-steps 3
+7386a18fb46b252a 16b7b770488f2b7e test "a" { var xs = [1]\n  xs = xs.set(0, 2) } --max-steps 4
+7a03dde4b4c1e40b 16b7b770488f2b7e test "a" { var xs = [1]\n  xs = xs.set(0, 2) } --max-steps 5
+0e1e9bf7d14c7489 f4e3816d769eb67c test "a" { var xs = [1]\n  xs[0] = 2 } --max-steps 3
+585ba41d8cce1759 16b7b770488f2b7e test "a" { var xs = [1]\n  xs[0] = 2 } --max-steps 4
+0c1691c7e51c7638 16b7b770488f2b7e test "a" { var xs = [1]\n  xs[0] = 2 } --max-steps 5
+533438dd4980ae9b 6033d36fa15bf687 test "a" { var xs = [[1]]\n  xs[0][0] = 2 } --max-steps 5
+ae716d1b17f18197 16b7b770488f2b7e test "a" { var xs = [[1]]\n  xs[0][0] = 2 } --max-steps 6
+f5e3a62683d57b6e 16b7b770488f2b7e test "a" { var xs = [[1]]\n  xs[0][0] = 2 } --max-steps 7
+f13bfc570fb47dd1 5b0633242bc70050 test "a" { while true, max 9 { break } } --max-steps 1
+6ecebf81c90fb51c 16b7b770488f2b7e test "a" { while true, max 9 { break } } --max-steps 2
+58cb57cf41002750 16b7b770488f2b7e test "a" { while true, max 9 { break } } --max-steps 3
+5aa5c77672c6554a 16b7b770488f2b7e type P { x: Int, y: Int } test "a" { let x = P { x: 1, y: 2 } } --max...
+5ac5cc2e1cb5afd1 a5ad4d44dfe129ce type P { x: Int, y: Int } test "a" { let x = P { x: 1, y: 2 } } --max...
+905c537c2c1763d2 16b7b770488f2b7e type P { x: Int, y: Int } test "a" { let x = P { x: 1, y: 2 } } --max...
+0432b3ab37b9eaff 16b7b770488f2b7e type P { x: Int, y: Int } test "a" { let x = P { x: 1, y: 2 }.with(x:...
+91ab851624925a55 7ce039835013eeba type P { x: Int, y: Int } test "a" { let x = P { x: 1, y: 2 }.with(x:...
+d8889814a9685c94 16b7b770488f2b7e type P { x: Int, y: Int } test "a" { let x = P { x: 1, y: 2 }.with(x:...
+5d3163ec43490921 16b7b770488f2b7e type P { x: Int, y: Int } test "a" { let x = P { x: 1, y: 2 }.x } --m...
+73a29b1712b80ee1 db08943b9155d9ff type P { x: Int, y: Int } test "a" { let x = P { x: 1, y: 2 }.x } --m...
+a6bea8c78cc8ed00 16b7b770488f2b7e type P { x: Int, y: Int } test "a" { let x = P { x: 1, y: 2 }.x } --m...

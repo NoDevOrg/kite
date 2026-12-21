@@ -1,0 +1,13 @@
+# The pins of typedcheck.py limits: the key of each input, the digest of its output and a label.
+# KITE_PINS=record ./bootstrap-check.sh writes this file. See tools/pins.py.
+29cbe9925c789ebc 86889e7cc3341f91 a call that comes back
+5e1165840b385198 86889e7cc3341f91 a call that comes back
+9a016a751cf9df56 86889e7cc3341f91 a call that comes back
+ff450c6ae7332f29 86889e7cc3341f91 a call that comes back
+25eae2a8e866ae4b 378efbe3e453ff01 a wrong type
+744185446acd9faa 378efbe3e453ff01 a wrong type
+8d2c69f69c5322f6 378efbe3e453ff01 a wrong type
+fcadc8748a306f0c 378efbe3e453ff01 a wrong type
+2880c7534dbb65a4 27f03b85d19390d6 the large function, emit-header
+e09d3d15af51c047 04d4984d41e2223c the large function, emit-swift
+e9b24b1e297fc182 2286ef5b3448bd0a the large function, emit-ts

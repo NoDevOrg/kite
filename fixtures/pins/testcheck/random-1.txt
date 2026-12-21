@@ -1,0 +1,62 @@
+# The pins of testcheck.py random-1: the key of each input, the digest of its output and a label.
+# KITE_PINS=record ./bootstrap-check.sh writes this file. See tools/pins.py.
+cae2835b28363ff3 e505b4b002bcc3e7 seed 1 --json
+c820b18433603f2a b40fe0e31e4386e6 seed 1 --max-items 1
+55ae8162bbca07e6 e99bedf2cf0f60bf seed 1 --max-steps 4 --json
+1d6506f67e9eaba8 5fb8a2be354d5107 seed 1 --max-steps 32 --json
+e8e8a2b7743187f8 883a456cb6e98ff9 seed 1 --max-steps 72 --json
+fd3c3d746154a424 8603f799fc974cb0 seed 1 --max-steps 261 --json
+185e1a34ef9f422b 3481cd1b4fed7491 seed 1 --max-update-steps 0 --json
+834ebc2a45829416 8edeadf4cb8d38ba seed 1 --max-update-steps 60 --json
+7ebc9977761c01a0 18189612f0e8094e seed 1 --max-update-steps 97 --json
+4f9803b94c006902 949f6e0a46c61483 seed 1 --record
+cdfa4d30c5295d94 2fd2b6a43fd500b6 seed 2 --json
+bb97dc5251faefe4 4458bce7ab1d9fa8 seed 2 --max-items 5
+103cb004fa30aef0 284f40e7fa0a69d1 seed 2 --max-steps 3 --json
+54355a4b85f59151 978402181d098f1d seed 2 --max-steps 63 --json
+381cbc401eba1b59 467e07ce08047c90 seed 2 --max-steps 230 --json
+42be345edae4e378 810af0b0b197b870 seed 2 --max-steps 483 --json
+cb62d076b5265d17 979f2e731893d647 seed 2 --max-update-steps 6 --json
+1f45b9026d5e3fac 9a2390b87f66d632 seed 2 --max-update-steps 27 --json
+cdbdde95cda228fb bc27ec59eb27f6a0 seed 2 --max-update-steps 185 --json
+120b856aa0e0703f 4f71f5a204b8b7e8 seed 2 --record
+790b752f8b7e5749 fc3114d623c9de41 seed 3 --json
+4f2a82fc8d282bc1 ff60156303630c0d seed 3 --max-items 0
+61965f0fce1d93fe 33cd36c9ef3c51ae seed 3 --max-steps 20 --json
+60e9fb9afc2c55ff 8ef1723c64753ef4 seed 3 --max-steps 48 --json
+5217c2801091635b beba37ad3be9ff13 seed 3 --max-steps 96 --json
+0d5dd118736a3b68 65424745adb16578 seed 3 --max-steps 107 --json
+65234ca1f83605a2 c44fff64aba13455 seed 3 --max-update-steps 0 --json
+524e1e5a5e5877b7 3dff076c7e3889b5 seed 3 --max-update-steps 33 --json
+3b47e9623d5be823 0479b59ddf198290 seed 3 --max-update-steps 56 --json
+32a7fb3b46d8373d 1c214e6f62b030c1 seed 3 --record
+b12f67485c4ab965 ab329a20a334d1b3 seed 4 --json
+9006914e74ba6310 04f3fdca5afd65a1 seed 4 --max-items 0
+ecbb5c18f96a88af e6f9c7636f81162e seed 4 --max-steps 3 --json
+6066321ef5ff9f9d 8e61ace1efd6f86a seed 4 --max-steps 15 --json
+8535b16158d53222 3f4e5dc7624f90a1 seed 4 --max-steps 199 --json
+2efbfd6e852ddc67 89683bf05c713082 seed 4 --max-steps 443 --json
+ab3fef1daff5abcd 55b9e137b223e9c7 seed 4 --max-update-steps 14 --json
+acc63c9dcc7313b3 172dd5e99c2d1207 seed 4 --max-update-steps 60 --json
+fd04d7b5d732a468 dc195af2930fb386 seed 4 --max-update-steps 126 --json
+fcc646e71eddc19d b01bc9caac856c09 seed 4 --record
+52e6d7ec524d0c50 d2a5dcb3facf1dd0 seed 5 --json
+6a4af5c727e29834 7c2b5ccf731d62c8 seed 5 --max-items 0
+32d7ecbfc8eff887 d5b2e8b164f202e4 seed 5 --max-steps 1 --json
+37fe760bb1e44712 a6349fcfa67d9f38 seed 5 --max-steps 19 --json
+d1e0491c50fb4ea6 8472d786b6c85caa seed 5 --max-steps 97 --json
+d9f7008d8f269f2c 9419ca17432f034d seed 5 --max-steps 712 --json
+7f1ec05c92cfa993 fb51c21975d9c79e seed 5 --max-update-steps 14 --json
+b2f4f88999b2256b 219528b8b57d47a9 seed 5 --max-update-steps 17 --json
+1d6773568c33bb43 553d286973e0842d seed 5 --max-update-steps 88 --json
+02cd5934224f0527 46dd09685d662fa8 seed 5 --record
+902fc526a65f10c9 fc15923881656092 seed 6 --json
+a7624999eae5a01c 159021dd7b724edd seed 6 --max-items 8
+736d0d9b2788967e b420516f91d3dbd7 seed 6 --max-steps 14 --json
+349d7cc31f248a1d 1770d96ef53c15b5 seed 6 --max-steps 34 --json
+799284678669f040 76e0d5c381da05e0 seed 6 --max-steps 117 --json
+7fea53727796fd8b a8598c8925e4dfcd seed 6 --max-steps 605 --json
+32767b75eecf57db 8388207cb990298a seed 6 --max-update-steps 7 --json
+a5e424f0b8581daf 8388207cb990298a seed 6 --max-update-steps 43 --json
+042caa0dbbd59c79 65ea3313be11d262 seed 6 --max-update-steps 56 --json
+22e9a3438921fb91 5653feb480c1ffd0 seed 6 --record

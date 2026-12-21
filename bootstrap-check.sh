@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
-# Compiles the parts of the compiler that are written in Kite, and compares each with its Swift
-# counterpart. Also checks the calls from C that their drivers make.
+# Compiles the parts of the compiler that are written in Kite, and compares each with its pins in fixtures/pins and
+# with a reference build. Also checks the calls from C that their drivers make.
+#
+# KITE_REFERENCE is the reference: the Swift build at .build/release/kite unless it names another kite, such as one
+# that tools/kite-at.sh built. Set it to nothing to compare with the pins alone. KITE_PINS=record writes the pins of
+# the groups that run, and recording runs the sanitized groups with the plain driver. See tools/pins.py.
 #
 # usage: ./bootstrap-check.sh [<part>|<part>-sanitized|interpreter-files-{1,2,3,4}|record-sanitized-{1,2}]...
 #
@@ -28,9 +32,34 @@ wants() { [[ "$chosen" == *" $1 "* ]]; }
 # Put the tools pinned in mise.toml on PATH. The script changes directory later.
 eval "$(mise env -s bash)"
 root="$PWD"
-kite="$root/.build/release/kite"
+swift="$root/.build/release/kite"
+fail() { echo "bootstrap-check: $*" >&2; exit 1; }
+if [ "${KITE_REFERENCE+set}" = set ]; then
+  reference="$KITE_REFERENCE"
+elif [ -f "$swift" ]; then
+  reference="$swift"
+else
+  fail "there is no Swift build at $swift. Build it, or set KITE_REFERENCE= to compare with the pins alone"
+fi
+if [ -n "$reference" ]; then
+  [ -f "$reference" ] || fail "KITE_REFERENCE names $reference, which isn't a file"
+  reference="$(cd "$(dirname "$reference")" && pwd)/$(basename "$reference")"
+fi
+export KITE_REFERENCE="$reference" KITE_PINS="${KITE_PINS:-check}"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+# The kite that checks the parts and prints the C of the driver: the Swift build when it is the reference, and
+# otherwise the kite built from the seed.
+if [ -n "$reference" ] && [ "$reference" -ef "$swift" ]; then
+  kite="$swift"
+  printer="the Swift kite"
+else
+  kite="$work/seed-kite"
+  CC=clang ./build.sh "$kite" > /dev/null || fail "kite doesn't build from the seed"
+  printer="the seed's kite"
+fi
+# The tools run the parts of the compiler in this kite's interpreter until the driver is built.
+export KITE="$kite"
 cp fixtures/calls.kite fixtures/calls.c "$work"
 # Each part uses only itself and the parts before it, so the files make one program in this order.
 parts=(lexer parser checker emitter interpreter typed)
@@ -42,7 +71,6 @@ done
 seed/join.sh "$work"
 cd "$work"
 
-fail() { echo "bootstrap-check: $*" >&2; exit 1; }
 cmp compiler.kite "up-to-$part.kite" || fail "seed/join.sh joins other parts, or in another order"
 
 # Independent steps run side by side. `join` waits for all of them and fails if any did.
@@ -89,20 +117,31 @@ done
 # seed-check.sh compares the seed with what the kite built from it prints.
 if wants emitter; then
   cmp "$root/seed/compiler.c" compiler.gen.c ||
-    fail "seed/compiler.c isn't the C that the Swift kite prints for compiler/. Run ./seed/update.sh and commit the seed. If that changes nothing, ProgramCompiler.swift and compiler/emitter.kite print different C"
-  echo "bootstrap-check: the Swift kite prints the committed seed, $(cksum < compiler.gen.c | awk '{ print $2 " bytes, cksum " $1 }')"
+    fail "seed/compiler.c isn't the C that $printer prints for compiler/. Run ./seed/update.sh and commit the seed. If that changes nothing, ProgramCompiler.swift and compiler/emitter.kite print different C"
+  echo "bootstrap-check: $printer prints the committed seed, $(cksum < compiler.gen.c | awk '{ print $2 " bytes, cksum " $1 }')"
 fi
 start build calls -DKITE_NO_MAIN calls.gen.c calls.c
 start sanitize calls.sanitized -DKITE_NO_MAIN calls.gen.c calls.c
 start build tests compiler.gen.c
 start build driver -DKITE_NO_MAIN compiler.gen.c "$root/compiler/main.c"
 drivers=(./driver)
-# This build takes longer than the others together, so only the runs that use it make it.
-if [[ "$chosen" == *-sanitized* ]]; then
+# This build takes longer than the others together, so only the runs that use it make it. Recording doesn't use it,
+# because the sanitizers change no output.
+sanitized=./driver.sanitized
+if [ "$KITE_PINS" = record ]; then
+  sanitized=./driver
+elif [[ "$chosen" == *-sanitized* ]]; then
   drivers+=(./driver.sanitized)
   start sanitize driver.sanitized -DKITE_NO_MAIN compiler.gen.c "$root/compiler/main.c"
 fi
 join
+# Without the Swift build, the driver's interpreter runs the parts of the compiler and the compiler's tests.
+if [ "$kite" != "$swift" ]; then
+  KITE="$PWD/driver"
+  interpreter=./driver
+else
+  interpreter="$kite"
+fi
 
 # called <count> <command>: runs the calls and checks how many there were.
 called() {
@@ -123,14 +162,14 @@ echo "bootstrap-check: 51 calls from C return, fail or trap as they should, also
 # The compiler's own tests, in the interpreter and compiled.
 tests=62
 untimed() { grep -v '^  "milliseconds" : ' "$1"; }
-"$kite" test compiler.kite --json > interpreted.json || { cat interpreted.json >&2; fail "a test fails in the interpreter"; }
+"$interpreter" test compiler.kite --json > interpreted.json || { cat interpreted.json >&2; fail "a test fails in the interpreter"; }
 ./tests --json > compiled.json || { cat compiled.json >&2; fail "a test fails when compiled"; }
 diff <(untimed interpreted.json) <(untimed compiled.json) || fail "the two reports differ"
 jq -e --argjson n "$tests" '.passed == $n and .failed == 0 and .snapshots_written == 0' compiled.json >/dev/null ||
   fail "compiler/ should have $tests tests"
 echo "bootstrap-check: $tests tests in compiler/ pass in the interpreter and compiled"
 
-# The compiled parts against the Swift ones. The number of .kite files that git tracks keeps an empty
+# The compiled parts against their pins and the reference. The number of .kite files that git tracks keeps an empty
 # list from passing. Change it when you add or remove a file.
 files=37
 export ASAN_OPTIONS="detect_leaks=$leaks"
@@ -181,33 +220,33 @@ emitted() {
   group emitcheck "emitter" ./driver tokens 1000 1
 }
 lexer_sanitized() {
-  group lexcheck "lexer with sanitizers" ./driver.sanitized files "$files"
-  group lexcheck "lexer with sanitizers" ./driver.sanitized errors
-  group lexcheck "lexer with sanitizers" ./driver.sanitized random 400 1
+  group lexcheck "lexer with sanitizers" "$sanitized" files "$files"
+  group lexcheck "lexer with sanitizers" "$sanitized" errors
+  group lexcheck "lexer with sanitizers" "$sanitized" random 400 1
 }
 parser_sanitized() {
-  group parsecheck "parser with sanitizers" ./driver.sanitized files "$files" compiler.kite
-  group parsecheck "parser with sanitizers" ./driver.sanitized errors
-  group parsecheck "parser with sanitizers" ./driver.sanitized edges
-  group parsecheck "parser with sanitizers" ./driver.sanitized random 2000 2
+  group parsecheck "parser with sanitizers" "$sanitized" files "$files" compiler.kite
+  group parsecheck "parser with sanitizers" "$sanitized" errors
+  group parsecheck "parser with sanitizers" "$sanitized" edges
+  group parsecheck "parser with sanitizers" "$sanitized" random 2000 2
 }
 checker_sanitized() {
-  group diagcheck "checker with sanitizers" ./driver.sanitized files "$files" compiler.kite
-  group diagcheck "checker with sanitizers" ./driver.sanitized errors
-  group diagcheck "checker with sanitizers" ./driver.sanitized json
-  group diagcheck "checker with sanitizers" ./driver.sanitized matches 2000 2
-  group diagcheck "checker with sanitizers" ./driver.sanitized random 500 2
+  group diagcheck "checker with sanitizers" "$sanitized" files "$files" compiler.kite
+  group diagcheck "checker with sanitizers" "$sanitized" errors
+  group diagcheck "checker with sanitizers" "$sanitized" json
+  group diagcheck "checker with sanitizers" "$sanitized" matches 2000 2
+  group diagcheck "checker with sanitizers" "$sanitized" random 500 2
 }
 # `limits` traps, which leaves memory behind, so it isn't here.
 emitted_sanitized() {
-  group emitcheck "emitter with sanitizers" ./driver.sanitized files "$files" compiler.kite
-  group emitcheck "emitter with sanitizers" ./driver.sanitized errors
-  group emitcheck "emitter with sanitizers" ./driver.sanitized constructs
-  group emitcheck "emitter with sanitizers" ./driver.sanitized text
-  group emitcheck "emitter with sanitizers" ./driver.sanitized nesting
-  group emitcheck "emitter with sanitizers" ./driver.sanitized trees 500 2
-  group emitcheck "emitter with sanitizers" ./driver.sanitized typed 10 101
-  group emitcheck "emitter with sanitizers" ./driver.sanitized edits 300 2
+  group emitcheck "emitter with sanitizers" "$sanitized" files "$files" compiler.kite
+  group emitcheck "emitter with sanitizers" "$sanitized" errors
+  group emitcheck "emitter with sanitizers" "$sanitized" constructs
+  group emitcheck "emitter with sanitizers" "$sanitized" text
+  group emitcheck "emitter with sanitizers" "$sanitized" nesting
+  group emitcheck "emitter with sanitizers" "$sanitized" trees 500 2
+  group emitcheck "emitter with sanitizers" "$sanitized" typed 10 101
+  group emitcheck "emitter with sanitizers" "$sanitized" edits 300 2
 }
 typed() {
   group typedcheck "typed compiler" ./driver scripts
@@ -221,10 +260,10 @@ typed() {
   group typedcheck "typed compiler" ./driver tokens 500 1
 }
 typed_sanitized() {
-  group typedcheck "typed compiler with sanitizers" ./driver.sanitized scripts
-  group typedcheck "typed compiler with sanitizers" ./driver.sanitized errors
-  group typedcheck "typed compiler with sanitizers" ./driver.sanitized programs 60 10001
-  group typedcheck "typed compiler with sanitizers" ./driver.sanitized mutations 200 10001
+  group typedcheck "typed compiler with sanitizers" "$sanitized" scripts
+  group typedcheck "typed compiler with sanitizers" "$sanitized" errors
+  group typedcheck "typed compiler with sanitizers" "$sanitized" programs 60 10001
+  group typedcheck "typed compiler with sanitizers" "$sanitized" mutations 200 10001
 }
 interpreted() {
   local name
@@ -240,27 +279,26 @@ hosted() {
 interpreted_files() { group testcheck "interpreter" ./driver files "$files" compiler.kite "$1" 4; }
 interpreted_sanitized() {
   local name
-  for name in fixtures errors steps names; do group testcheck "interpreter with sanitizers (leaks=$leaks)" ./driver.sanitized "$name"; done
+  for name in fixtures errors steps names; do group testcheck "interpreter with sanitizers (leaks=$leaks)" "$sanitized" "$name"; done
 }
 hosted_sanitized() {
   local name
-  for name in rollback updates writes; do group testcheck "test host with sanitizers (leaks=$leaks)" ./driver.sanitized "$name"; done
-  group testcheck "test host with sanitizers (leaks=$leaks)" ./driver.sanitized random 2 60 101
+  for name in rollback updates writes; do group testcheck "test host with sanitizers (leaks=$leaks)" "$sanitized" "$name"; done
+  group testcheck "test host with sanitizers (leaks=$leaks)" "$sanitized" random 2 60 101
 }
 # One run of limits.kite takes over a minute here, and it has nothing to record.
 recorded_sanitized() {
-  group testcheck "test host with sanitizers (leaks=$leaks), share $1 of 2" ./driver.sanitized record "$1" 2 fixtures/limits.kite
+  group testcheck "test host with sanitizers (leaks=$leaks), share $1 of 2" "$sanitized" record "$1" 2 fixtures/limits.kite
 }
-# The compiler compiles itself. The Swift emitter makes the C for the first driver, and that driver makes
-# the C for the second one. All the C has to be the same. It holds the path of the source, so each step
-# gets the same path.
+# The compiler compiles itself. $printer makes the C for the first driver, and that driver makes the C for the
+# second one. All the C has to be the same. It holds the path of the source, so each step gets the same path.
 fixed_point() {
   ./driver emit-program compiler.kite > second.c || fail "the driver doesn't emit the compiler"
-  cmp compiler.gen.c second.c || fail "the Kite emitter's C for the compiler isn't the Swift emitter's"
+  cmp compiler.gen.c second.c || fail "the Kite emitter's C for the compiler isn't what $printer prints"
   build second -DKITE_NO_MAIN second.c "$root/compiler/main.c" || fail "the Kite emitter's C doesn't build"
   ./second emit-program compiler.kite > third.c || fail "the driver that the compiler built doesn't emit it"
   cmp second.c third.c || fail "the compiler changes when it compiles itself"
-  echo "bootstrap-check: the compiler compiles itself to the same $(wc -c < third.c | tr -d ' ') bytes of C, from the Swift emitter, from the driver built with that C, and from the driver built with its own"
+  echo "bootstrap-check: the compiler compiles itself to the same $(wc -c < third.c | tr -d ' ') bytes of C, from $printer, from the driver built with that C, and from the driver built with its own"
 }
 # The examples, compiled by the Kite emitter, report what the interpreter does. One test in language.kite
 # needs a step budget, which compiled programs don't have, so its lines are left blank.
@@ -269,7 +307,7 @@ example() {
   sed '/^test "a runaway update/,/^}/s/.*//' "$root/examples/$name.kite" > "$name.kite"
   ./driver emit-program "$name.kite" > "$name.c" || fail "the driver doesn't emit $name.kite"
   build "$name" "$name.c" || fail "the Kite emitter's C for $name.kite doesn't build"
-  "$kite" test "$name.kite" --json > "$name.interpreted.json" || fail "$name.kite fails in the interpreter"
+  "$interpreter" test "$name.kite" --json > "$name.interpreted.json" || fail "$name.kite fails in the interpreter"
   "./$name" --json > "$name.compiled.json" || fail "$name.kite fails when compiled"
   diff <(untimed "$name.interpreted.json") <(untimed "$name.compiled.json") || fail "the two reports on $name.kite differ"
   jq -e --argjson n "$count" '.passed == $n and .failed == 0 and .snapshots_written == 0' "$name.compiled.json" >/dev/null ||
@@ -350,22 +388,24 @@ usage: $1 dump-tokens|dump-ast|emit-program <file.kite>
 END
   diff wanted.err usage.err || fail "$* should print its usage on stderr"
 }
+# The Swift build prints its usage on stdout.
+swift_usage() { if [ "$kite" = "$swift" ]; then usage "$swift" "$@"; fi; }
 for command in dump-tokens dump-ast; do
-  usage "$kite" "$command"
-  usage "$kite" "$command" compiler.kite --json
+  swift_usage "$command"
+  swift_usage "$command" compiler.kite --json
   for driver in "${drivers[@]}"; do
     driver_usage "$driver" "$command"
     driver_usage "$driver" "$command" compiler.kite compiler.kite
   done
 done
-usage "$kite" emit-program
-usage "$kite" emit-program compiler.kite compiler.kite
-usage "$kite" emit-program compiler.kite --quiet
-usage "$kite" emit-program compiler.kite --max-steps
-usage "$kite" check
+swift_usage emit-program
+swift_usage emit-program compiler.kite compiler.kite
+swift_usage emit-program compiler.kite --quiet
+swift_usage emit-program compiler.kite --max-steps
+swift_usage check
 for command in emit-c emit-header emit-swift emit-ts; do
-  usage "$kite" "$command"
-  usage "$kite" "$command" compiler.kite --json
+  swift_usage "$command"
+  swift_usage "$command" compiler.kite --json
   for driver in "${drivers[@]}"; do
     driver_usage "$driver" "$command"
     driver_usage "$driver" "$command" compiler.kite --json

@@ -1,0 +1,80 @@
+# The pins of diagcheck.py matches-2: the key of each input, the digest of its output and a label.
+# KITE_PINS=record ./bootstrap-check.sh writes this file. See tools/pins.py.
+73a0d15fc7f586fb be0757173f3bf211 matches 0 to 100
+8b5e33d61e40e127 a555e0b2c75ae44b matches 100 to 200
+41327ca2a13635f8 96ec671e9addb0e9 matches 200 to 300
+3d6e4882a9bf3f10 2f90d07fb98189b3 matches 300 to 400
+5b55e6feafb3b96e 280252f4ecd7c1d1 matches 400 to 500
+2f94f9e03a7e624f 8890c7eb289edfd1 matches 500 to 600
+fa585d588b17ff56 3e2cba6bda920c02 matches 600 to 700
+184fd11e413d1958 48f2f339c7399f6f matches 700 to 800
+aea68db30fcfafe2 c8bb744f4a10965c matches 800 to 900
+7a38a3285669d072 0453bb322412c7b1 matches 900 to 1000
+3f16b98821c3e85d 22448c57ccb612fb matches 1000 to 1100
+00b252d7d30e4a6a 2cc29d9bc83a6d4b matches 1100 to 1200
+e96a0b5046b30cef c40905f7bd9ce3a4 matches 1200 to 1300
+b0712ce4fd2fbadd de31683052a1e94d matches 1300 to 1400
+a04a33686dc7ad4e 548ebdf7721e057f matches 1400 to 1500
+ed234536e9dc9cba 89dc3293c405c223 matches 1500 to 1600
+8a94a0f7d0ee6735 c685f150ca9e801d matches 1600 to 1700
+55d51df995c7d367 0f26b606a872f22b matches 1700 to 1800
+8a7a5e61bc3e22ca 14ce1b97e60c9c92 matches 1800 to 1900
+77ca3ab94c2811c9 246146678f258035 matches 1900 to 2000
+52e06b7ce57928ee 98a370721e067b73 matches 2000 to 2100
+b13a094c4a8a829a efefdfe2e04aa216 matches 2100 to 2200
+073cb84fd2e78e90 2aba22b60d5eb1cd matches 2200 to 2300
+d810c379fb350846 f71464b0c366fa8d matches 2300 to 2400
+633e69b1f73c30de e03cbae9c305cf1d matches 2400 to 2500
+ade59778f906a24e 8a1aebb77b9d6af5 matches 2500 to 2600
+fea7ae3e34282f26 0f1851a80d4e2d67 matches 2600 to 2700
+9f3c77cb3374e2aa 2ff2ec9fb404495a matches 2700 to 2800
+23eaf51c1b029aa4 00b9db188ec7f546 matches 2800 to 2900
+ecf7a4337168660f e1d23cb6a15914eb matches 2900 to 3000
+67b91ccd2f10bffc 8cf92c898cb41555 matches 3000 to 3100
+753fbbce9aad9927 b3604ef1d4281beb matches 3100 to 3200
+54661b7b87ccbf54 a7251fd5e06f2a74 matches 3200 to 3300
+c7806423c2cfab7e f5fe2df2a6660207 matches 3300 to 3400
+a9398b86ff5cbe02 c4975241bc52f89e matches 3400 to 3500
+5ccd1b0cbcc73177 05bf72853ebb4976 matches 3500 to 3600
+6a2b1c98db76193a 7c7999b9f0ec9566 matches 3600 to 3700
+07588812805493cb 44cf7c8a1686329b matches 3700 to 3800
+9c337007597234c4 873aaf64370d1a1d matches 3800 to 3900
+15e2787fdbd06b4e 79007c66b7ab642d matches 3800 to 3900 with odd enums
+accb0e68e962f893 9e0b836a98dd4279 matches 3900 to 4000
+06a6c7732d7a9617 13b1bd4a3a94f07f matches 3900 to 4000 with odd enums
+78b3666aee19baea 20224da4d25af45b matches 4000 to 4100
+16012c38bab784d4 81252fe4fc7c4a92 matches 4000 to 4100 with odd enums
+1f94fb1528944dcc a172b3e14f80370c matches 4100 to 4200
+fd9f882ceb3a2643 0cf50c8fdcfa1770 matches 4100 to 4200 with odd enums
+5d652bad1de563a1 4a453ce09f981a00 matches 4200 to 4300
+9430a6b59e9902d0 5a241b45b7bdb4ce matches 4200 to 4300 with odd enums
+40cb7239b968f88d f73fcd53fd869188 matches 4300 to 4400
+43d7cc04c71489f1 e1109aceecad8c56 matches 4300 to 4400 with odd enums
+974a165f520551e4 77c1862c64cc55c6 matches 4400 to 4500
+a9a8197196286450 e343b2b086b74e16 matches 4400 to 4500 with odd enums
+9368b740fe38585c fbb907496d592a79 matches 4500 to 4600
+c2d09ccdb408a980 5106596c203846a5 matches 4500 to 4600 with odd enums
+c4c5360663b86cac 17dc842f8e0ccc33 matches 4600 to 4700
+9e5ba81699828a2d 8c40e7042ab79e29 matches 4600 to 4700 with odd enums
+1ccbe9879d2c6f70 d23de128596ce922 matches 4700 to 4800
+79ee9f52bb7b9ace 4329ce3f25bd20d5 matches 4700 to 4800 with odd enums
+0a2fb76e5a379393 1eba9b5b33265128 matches 4800 to 4900
+3cdac41609c2af47 fe8b56c636e536fe matches 4800 to 4900 with odd enums
+4f324dc5ae897cf8 54f6d56b3c003585 matches 4900 to 5000
+579c37c556dc37a5 856310c92ba0aa3a matches 4900 to 5000 with odd enums
+6de5eee2619ba076 8792b436d36be591 matches 5000 to 5100
+b6e6651e605f9d60 ea427dd036c5547f matches 5000 to 5100 with odd enums
+cb5586d4a262eb42 3733803ef5389f22 matches 5100 to 5200
+f824afe6fef920bb f071b7419188c6a2 matches 5100 to 5200 with odd enums
+4747769609852224 1e1c8741eb2938fd matches 5200 to 5300
+369e7912d46d6c8c c8e817495fd3bac5 matches 5200 to 5300 with odd enums
+2dd14ccd2d8efb20 ea6b9ce5ab3177c5 matches 5300 to 5400
+f424dbed1f226d85 9261d5ff034d141e matches 5300 to 5400 with odd enums
+a81e65e815ff482b f3c7cd4d040d804b matches 5400 to 5500
+667f9c88eb907f6e 92237ebbb01d4f38 matches 5400 to 5500 with odd enums
+2d773d432a90a54f bf29a929854192b0 matches 5500 to 5600
+e3f98f73cbe98e4e 77ac6341637006e8 matches 5500 to 5600 with odd enums
+aeaf9f3281b743c4 dfe617f88cf9b67b matches 5600 to 5700
+82fc156cb9f26674 eb6d5a1b8bc57029 matches 5600 to 5700 with odd enums
+4ba133be6ca95359 6ea865c3c9e5b314 matches 5700 to 5800
+2423ec9b31858af5 f4bccf0f4b26b20f matches 5700 to 5800 with odd enums

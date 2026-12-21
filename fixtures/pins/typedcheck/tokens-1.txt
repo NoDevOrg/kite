@@ -1,0 +1,1998 @@
+# The pins of typedcheck.py tokens-1: the key of each input, the digest of its output and a label.
+# KITE_PINS=record ./bootstrap-check.sh writes this file. See tools/pins.py.
+307f47444a73c3c6 da7401515b6cc7d8 edit 0 of seed 1, of fixtures/typed/folds.kite
+7b29d87ab416438f da7401515b6cc7d8 edit 0 of seed 1, of fixtures/typed/folds.kite
+8b283a87dde20e95 da7401515b6cc7d8 edit 0 of seed 1, of fixtures/typed/folds.kite
+c2a09765c1f70859 da7401515b6cc7d8 edit 0 of seed 1, of fixtures/typed/folds.kite
+1d86b8766b093d95 777a15bd07ec5d7a edit 1 of seed 1, of fixtures/typed/scalars.kite
+203e60acecb56dbc 777a15bd07ec5d7a edit 1 of seed 1, of fixtures/typed/scalars.kite
+525d66ffc8d4696e 777a15bd07ec5d7a edit 1 of seed 1, of fixtures/typed/scalars.kite
+6aebcbf8526c6175 777a15bd07ec5d7a edit 1 of seed 1, of fixtures/typed/scalars.kite
+5916c6764829f595 df4782908036c97b edit 2 of seed 1, of fixtures/typed/records.kite
+a1e20295a012d4e9 df4782908036c97b edit 2 of seed 1, of fixtures/typed/records.kite
+a4782aee31b49478 df4782908036c97b edit 2 of seed 1, of fixtures/typed/records.kite
+cbbf95f30ae2eca7 df4782908036c97b edit 2 of seed 1, of fixtures/typed/records.kite
+2d3ce57063b38c40 57e90ae2d3937775 edit 3 of seed 1, of fixtures/typed/scalars.kite
+ad51a843e0c9cab5 57e90ae2d3937775 edit 3 of seed 1, of fixtures/typed/scalars.kite
+d5456e0ae961bd63 57e90ae2d3937775 edit 3 of seed 1, of fixtures/typed/scalars.kite
+ff04490ad3691dfd 57e90ae2d3937775 edit 3 of seed 1, of fixtures/typed/scalars.kite
+7d4d5de58aa58e12 d4e21cf2206cfb46 edit 4 of seed 1, of fixtures/typed/records.kite
+98604476243f446c d4e21cf2206cfb46 edit 4 of seed 1, of fixtures/typed/records.kite
+bc0812941fd857bb d4e21cf2206cfb46 edit 4 of seed 1, of fixtures/typed/records.kite
+e4f908c0fb9044f8 d4e21cf2206cfb46 edit 4 of seed 1, of fixtures/typed/records.kite
+2a8e773a0b90034a 2e55619ac46624ef edit 5 of seed 1, of input 0
+61f5a801ee1f729f 2e55619ac46624ef edit 5 of seed 1, of input 0
+79b17532ecbb400f 2e55619ac46624ef edit 5 of seed 1, of input 0
+c0df905ab6639d20 2e55619ac46624ef edit 5 of seed 1, of input 0
+09417babb07a2103 0ec7e035ac4936b0 edit 6 of seed 1, of fixtures/typed/scalars.kite
+14b0d478ebf57ae1 0ec7e035ac4936b0 edit 6 of seed 1, of fixtures/typed/scalars.kite
+62899002afe5829e 0ec7e035ac4936b0 edit 6 of seed 1, of fixtures/typed/scalars.kite
+c37bea7f16a8b05b 0ec7e035ac4936b0 edit 6 of seed 1, of fixtures/typed/scalars.kite
+0e1d5f39c866abdc c76c2151a0bb092a edit 7 of seed 1, of fixtures/typed/scalars.kite
+81f835426bb32bea c76c2151a0bb092a edit 7 of seed 1, of fixtures/typed/scalars.kite
+b4b020d851f3276e c76c2151a0bb092a edit 7 of seed 1, of fixtures/typed/scalars.kite
+d4bf89af9cc17e17 c76c2151a0bb092a edit 7 of seed 1, of fixtures/typed/scalars.kite
+2cddbf5c4f17197a 22bf345cb4ee9eac edit 8 of seed 1, of examples/rules.kite
+824fe9ee8fc306d9 22bf345cb4ee9eac edit 8 of seed 1, of examples/rules.kite
+888b3f7bd55a3aba 22bf345cb4ee9eac edit 8 of seed 1, of examples/rules.kite
+e30380b3ddf41cfd 22bf345cb4ee9eac edit 8 of seed 1, of examples/rules.kite
+2909cb4299afa029 86bbba85ab79ac6f edit 9 of seed 1, of examples/rules.kite
+3666258fbdc28972 86bbba85ab79ac6f edit 9 of seed 1, of examples/rules.kite
+73d81494e41e6b4a 86bbba85ab79ac6f edit 9 of seed 1, of examples/rules.kite
+a74895e1e1c2e550 86bbba85ab79ac6f edit 9 of seed 1, of examples/rules.kite
+0accc0b655fdc84c bc5b353cbdff5d68 edit 10 of seed 1, of examples/rules.kite
+1d49cb4ea5fb0791 bc5b353cbdff5d68 edit 10 of seed 1, of examples/rules.kite
+43fafbb2a3e764a2 bc5b353cbdff5d68 edit 10 of seed 1, of examples/rules.kite
+5c133e7213ede15e bc5b353cbdff5d68 edit 10 of seed 1, of examples/rules.kite
+c1466800878d324d 83584ca23d0cc29d edit 11 of seed 1, of input 0
+cb06ddf8b9b6fbf7 83584ca23d0cc29d edit 11 of seed 1, of input 0
+dd6d83bf6565b44c 83584ca23d0cc29d edit 11 of seed 1, of input 0
+f26a4f9f93b55b10 83584ca23d0cc29d edit 11 of seed 1, of input 0
+21be119c04054fb4 938eccce9afc4df6 edit 12 of seed 1, of fixtures/typed/records.kite
+48a477cc86434a37 938eccce9afc4df6 edit 12 of seed 1, of fixtures/typed/records.kite
+54ed850eafc58634 938eccce9afc4df6 edit 12 of seed 1, of fixtures/typed/records.kite
+c3fbee6b03c98f0c 938eccce9afc4df6 edit 12 of seed 1, of fixtures/typed/records.kite
+065742365f8a6ca5 fb88d5a0993d3f11 edit 13 of seed 1, of fixtures/typed/records.kite
+07e6045101da81e9 bc55870c5a1e6064 edit 13 of seed 1, of fixtures/typed/records.kite
+186ad8ab49306eea abeb8f5c68590a20 edit 13 of seed 1, of fixtures/typed/records.kite
+2c2b6803c9198a6c 3b4aee5729296e71 edit 13 of seed 1, of fixtures/typed/records.kite
+210da59635dded6e 590030cddd2d081e edit 14 of seed 1, of input 0
+76139920badcf909 590030cddd2d081e edit 14 of seed 1, of input 0
+9492ae9afcbac1a1 590030cddd2d081e edit 14 of seed 1, of input 0
+e948b3672c4f526a 590030cddd2d081e edit 14 of seed 1, of input 0
+46f4fd1d312719e2 53723080572aa59f edit 15 of seed 1, of examples/rules.kite
+60183c02cfe0e386 53723080572aa59f edit 15 of seed 1, of examples/rules.kite
+67ec7cacf0040100 53723080572aa59f edit 15 of seed 1, of examples/rules.kite
+73d9edbc6740012b 53723080572aa59f edit 15 of seed 1, of examples/rules.kite
+2da94e08c5fc6b97 967f00c03ee43c70 edit 16 of seed 1, of fixtures/typed/arithmetic.kite
+82bd04028623368a 967f00c03ee43c70 edit 16 of seed 1, of fixtures/typed/arithmetic.kite
+e48510f363d2194f 967f00c03ee43c70 edit 16 of seed 1, of fixtures/typed/arithmetic.kite
+f75dd26dc78fb29b 967f00c03ee43c70 edit 16 of seed 1, of fixtures/typed/arithmetic.kite
+5bacfef32cbfd9df d7294e4cf47b0fcd edit 17 of seed 1, of fixtures/typed/folds.kite
+6017a72f025a51ac cdc4acb35035ab12 edit 17 of seed 1, of fixtures/typed/folds.kite
+7e635de60b918681 2fb10b5c8a8a9e7f edit 17 of seed 1, of fixtures/typed/folds.kite
+fb5e677bad8502c7 065f396d970d51c9 edit 17 of seed 1, of fixtures/typed/folds.kite
+5e8e13f13b545005 88ba4d51d6b61023 edit 18 of seed 1, of fixtures/typed/records.kite
+691de5ba06011526 88ba4d51d6b61023 edit 18 of seed 1, of fixtures/typed/records.kite
+75377842111533cf 88ba4d51d6b61023 edit 18 of seed 1, of fixtures/typed/records.kite
+e910d7a723f3c501 88ba4d51d6b61023 edit 18 of seed 1, of fixtures/typed/records.kite
+35a7f6703098a8ef 1ef8108c83e3d26e edit 19 of seed 1, of fixtures/typed/arithmetic.kite
+7125588463663068 736b946722339508 edit 19 of seed 1, of fixtures/typed/arithmetic.kite
+9c7b0ee87b4fe696 41bfdbef11279e41 edit 19 of seed 1, of fixtures/typed/arithmetic.kite
+b6ba8f43cfeaed2e 82671e5768b32e91 edit 19 of seed 1, of fixtures/typed/arithmetic.kite
+05495447678e450a edc7c8a4566cd6f4 edit 20 of seed 1, of fixtures/typed/folds.kite
+aa15d642c6769646 edc7c8a4566cd6f4 edit 20 of seed 1, of fixtures/typed/folds.kite
+c50f1e972a5b86ca edc7c8a4566cd6f4 edit 20 of seed 1, of fixtures/typed/folds.kite
+d2c26f1323f62f2f edc7c8a4566cd6f4 edit 20 of seed 1, of fixtures/typed/folds.kite
+207087b3ce50f898 1062e7a1c0e8f334 edit 21 of seed 1, of input 0
+6470ab86d15bf75d 1062e7a1c0e8f334 edit 21 of seed 1, of input 0
+9c52a947e67a0a7f 1062e7a1c0e8f334 edit 21 of seed 1, of input 0
+db6816b2e75cbdab 1062e7a1c0e8f334 edit 21 of seed 1, of input 0
+8502df2a8684ac61 2501248fb7b4ad0f edit 22 of seed 1, of fixtures/typed/arithmetic.kite
+b4e4e31f044aea33 2501248fb7b4ad0f edit 22 of seed 1, of fixtures/typed/arithmetic.kite
+dc747b988d2a0b06 2501248fb7b4ad0f edit 22 of seed 1, of fixtures/typed/arithmetic.kite
+f6d57087d7c695dc 2501248fb7b4ad0f edit 22 of seed 1, of fixtures/typed/arithmetic.kite
+87cadaa4d97a24ba 955dd9f45e97703d edit 23 of seed 1, of fixtures/typed/scalars.kite
+9c588ffb2a2ee275 955dd9f45e97703d edit 23 of seed 1, of fixtures/typed/scalars.kite
+9e5b2fe54ef1c48c 955dd9f45e97703d edit 23 of seed 1, of fixtures/typed/scalars.kite
+e7baeb074f5cf0cc 955dd9f45e97703d edit 23 of seed 1, of fixtures/typed/scalars.kite
+34fd945de59c77fe 0e25e7ec4c370c2d edit 24 of seed 1, of fixtures/typed/folds.kite
+880c54ef2f32a944 0e25e7ec4c370c2d edit 24 of seed 1, of fixtures/typed/folds.kite
+95c9dfa1cfcc2208 0e25e7ec4c370c2d edit 24 of seed 1, of fixtures/typed/folds.kite
+e1d80de632ba2f2b 0e25e7ec4c370c2d edit 24 of seed 1, of fixtures/typed/folds.kite
+4154eb3055024014 222fdbe9cb73a0f3 edit 25 of seed 1, of fixtures/typed/records.kite
+94140115c150faeb 222fdbe9cb73a0f3 edit 25 of seed 1, of fixtures/typed/records.kite
+f9c00e3e5749de8a 222fdbe9cb73a0f3 edit 25 of seed 1, of fixtures/typed/records.kite
+fec5635c65e45121 222fdbe9cb73a0f3 edit 25 of seed 1, of fixtures/typed/records.kite
+211cd1205074f1aa cdaea20bcfb0fd29 edit 26 of seed 1, of fixtures/typed/records.kite
+2a2a5d26e60d8c91 cdaea20bcfb0fd29 edit 26 of seed 1, of fixtures/typed/records.kite
+3f9e998f4db8ed79 cdaea20bcfb0fd29 edit 26 of seed 1, of fixtures/typed/records.kite
+d37243a731765114 cdaea20bcfb0fd29 edit 26 of seed 1, of fixtures/typed/records.kite
+3cc9f5608dce7a11 250a1b9104743c56 edit 27 of seed 1, of fixtures/typed/records.kite
+584ec4873c585b7c 250a1b9104743c56 edit 27 of seed 1, of fixtures/typed/records.kite
+af85af0fa03ebf90 250a1b9104743c56 edit 27 of seed 1, of fixtures/typed/records.kite
+b530be40b40987a4 250a1b9104743c56 edit 27 of seed 1, of fixtures/typed/records.kite
+2ead4006c0e45157 3484f49583fca42f edit 28 of seed 1, of examples/rules.kite
+38e440901f57a81c 3484f49583fca42f edit 28 of seed 1, of examples/rules.kite
+5929895d03424e0c 3484f49583fca42f edit 28 of seed 1, of examples/rules.kite
+e2a5cb698b23306e 3484f49583fca42f edit 28 of seed 1, of examples/rules.kite
+0de265982cf6216d b109a94f6639e072 edit 29 of seed 1, of fixtures/typed/arithmetic.kite
+34e2457d3d5a6378 b109a94f6639e072 edit 29 of seed 1, of fixtures/typed/arithmetic.kite
+706dfd7b04e5933e b109a94f6639e072 edit 29 of seed 1, of fixtures/typed/arithmetic.kite
+8eeda5ade94ce3f3 b109a94f6639e072 edit 29 of seed 1, of fixtures/typed/arithmetic.kite
+0763754f6d78fcde d4916e0848c273f9 edit 30 of seed 1, of fixtures/typed/scalars.kite
+2a37220a85d54cab d4916e0848c273f9 edit 30 of seed 1, of fixtures/typed/scalars.kite
+91584d44cca30a8c d4916e0848c273f9 edit 30 of seed 1, of fixtures/typed/scalars.kite
+dadfbda0cb6fd991 d4916e0848c273f9 edit 30 of seed 1, of fixtures/typed/scalars.kite
+212b0b761d48378d 73f54d0f6ffa9990 edit 31 of seed 1, of examples/rules.kite
+34f7e1b56e377f0a 73f54d0f6ffa9990 edit 31 of seed 1, of examples/rules.kite
+6a9f7b8e404da432 73f54d0f6ffa9990 edit 31 of seed 1, of examples/rules.kite
+c49e1fd34ab78b4b 73f54d0f6ffa9990 edit 31 of seed 1, of examples/rules.kite
+3e653fd8608da19f e7df9c85d53095f7 edit 32 of seed 1, of fixtures/typed/records.kite
+7aeb38232580441e e7df9c85d53095f7 edit 32 of seed 1, of fixtures/typed/records.kite
+b3f58baa3c7fdbc1 e7df9c85d53095f7 edit 32 of seed 1, of fixtures/typed/records.kite
+e7937cf9779616c1 e7df9c85d53095f7 edit 32 of seed 1, of fixtures/typed/records.kite
+b4b449655397c001 36f38c0cfccac778 edit 33 of seed 1, of fixtures/typed/records.kite
+cdca84a46141702b 36f38c0cfccac778 edit 33 of seed 1, of fixtures/typed/records.kite
+ede0c50dfe0fbd5e 36f38c0cfccac778 edit 33 of seed 1, of fixtures/typed/records.kite
+ef27cc8e7c54dc0b 36f38c0cfccac778 edit 33 of seed 1, of fixtures/typed/records.kite
+2f7a1f1a7089ad8f 8b2654998c76d40c edit 34 of seed 1, of fixtures/typed/records.kite
+3383de319e3345b3 8b2654998c76d40c edit 34 of seed 1, of fixtures/typed/records.kite
+cdf7a74c98806cbd 8b2654998c76d40c edit 34 of seed 1, of fixtures/typed/records.kite
+d26835544ba0904b 8b2654998c76d40c edit 34 of seed 1, of fixtures/typed/records.kite
+206ebf35c7052a1e 02285c546ee8cae8 edit 35 of seed 1, of fixtures/typed/folds.kite
+86531d1e2f9c55eb 02285c546ee8cae8 edit 35 of seed 1, of fixtures/typed/folds.kite
+bae5fbcfa9acfd93 02285c546ee8cae8 edit 35 of seed 1, of fixtures/typed/folds.kite
+be6f4aa2b0078203 02285c546ee8cae8 edit 35 of seed 1, of fixtures/typed/folds.kite
+1b45b582a9a2cbc0 f51da936892a8a5e edit 36 of seed 1, of fixtures/typed/records.kite
+490b16cdc33efe86 f51da936892a8a5e edit 36 of seed 1, of fixtures/typed/records.kite
+a3a494b58b1ce40d f51da936892a8a5e edit 36 of seed 1, of fixtures/typed/records.kite
+ce4c9cdb16660d2c f51da936892a8a5e edit 36 of seed 1, of fixtures/typed/records.kite
+0c3289da035fbf03 bc4dc5839637fc54 edit 37 of seed 1, of fixtures/typed/records.kite
+1cfd09513c126eb2 bc4dc5839637fc54 edit 37 of seed 1, of fixtures/typed/records.kite
+61ea3f6a64bc6cde bc4dc5839637fc54 edit 37 of seed 1, of fixtures/typed/records.kite
+cdef29bc8527409d bc4dc5839637fc54 edit 37 of seed 1, of fixtures/typed/records.kite
+2ae993d48fdb95a2 97f3323e4e5581ad edit 38 of seed 1, of fixtures/typed/folds.kite
+5a2bf697c5b1bae2 97f3323e4e5581ad edit 38 of seed 1, of fixtures/typed/folds.kite
+6e26756a72a4bef4 97f3323e4e5581ad edit 38 of seed 1, of fixtures/typed/folds.kite
+a62ade46e57bbc30 97f3323e4e5581ad edit 38 of seed 1, of fixtures/typed/folds.kite
+77f905168cdbcb24 06f3386fcd17b69c edit 39 of seed 1, of fixtures/typed/records.kite
+7aa24d0d6313f151 06f3386fcd17b69c edit 39 of seed 1, of fixtures/typed/records.kite
+8b8ce7ffd0574213 06f3386fcd17b69c edit 39 of seed 1, of fixtures/typed/records.kite
+ba1615f9b60a6716 06f3386fcd17b69c edit 39 of seed 1, of fixtures/typed/records.kite
+32964ae8dcc36e6c d7294e4cf47b0fcd edit 40 of seed 1, of fixtures/typed/folds.kite
+c296312adbbc5370 cdc4acb35035ab12 edit 40 of seed 1, of fixtures/typed/folds.kite
+e04503ce20c74a70 065f396d970d51c9 edit 40 of seed 1, of fixtures/typed/folds.kite
+ed96e616e9c1e84d 03fe73b451d88f98 edit 40 of seed 1, of fixtures/typed/folds.kite
+00cb2e3d81891030 64acd46ab73f01c9 edit 41 of seed 1, of fixtures/typed/scalars.kite
+41175a21e163d71b 64acd46ab73f01c9 edit 41 of seed 1, of fixtures/typed/scalars.kite
+6728270f48e66bb0 64acd46ab73f01c9 edit 41 of seed 1, of fixtures/typed/scalars.kite
+e6a941fdec9954dc 64acd46ab73f01c9 edit 41 of seed 1, of fixtures/typed/scalars.kite
+470123efd024327b 0fd5c53dbff1b8c8 edit 42 of seed 1, of input 0
+4a8f43415fa79853 0fd5c53dbff1b8c8 edit 42 of seed 1, of input 0
+791448cb694f841d 0fd5c53dbff1b8c8 edit 42 of seed 1, of input 0
+7d5707a29ccf71cb 0fd5c53dbff1b8c8 edit 42 of seed 1, of input 0
+0e84f4b672a5bcdb a15fc18beab2536b edit 43 of seed 1, of fixtures/typed/folds.kite
+25c39743b81871ef a15fc18beab2536b edit 43 of seed 1, of fixtures/typed/folds.kite
+77bf52c9e908704b a15fc18beab2536b edit 43 of seed 1, of fixtures/typed/folds.kite
+7f8f9cee6f545e1e a15fc18beab2536b edit 43 of seed 1, of fixtures/typed/folds.kite
+92c7af2bdea08753 706a751a35cc62d5 edit 44 of seed 1, of fixtures/typed/arithmetic.kite
+ad3fac05ceda3e7c 706a751a35cc62d5 edit 44 of seed 1, of fixtures/typed/arithmetic.kite
+d15b19048586e1b3 706a751a35cc62d5 edit 44 of seed 1, of fixtures/typed/arithmetic.kite
+fc72b2f9694c9e9f 706a751a35cc62d5 edit 44 of seed 1, of fixtures/typed/arithmetic.kite
+04d3a9666e0fe6ad 6d6bcac8bb7a4ce1 edit 45 of seed 1, of fixtures/typed/folds.kite
+56a9c92ed9a9b5e1 6d6bcac8bb7a4ce1 edit 45 of seed 1, of fixtures/typed/folds.kite
+710edc145a8b5fb5 6d6bcac8bb7a4ce1 edit 45 of seed 1, of fixtures/typed/folds.kite
+97dc14343995a91c 6d6bcac8bb7a4ce1 edit 45 of seed 1, of fixtures/typed/folds.kite
+1925c3203200b0f7 9b7f9a5d1a22e7fe edit 46 of seed 1, of examples/rules.kite
+22ed2a8fe1ea6361 9b7f9a5d1a22e7fe edit 46 of seed 1, of examples/rules.kite
+a474b5ce11bd1915 9b7f9a5d1a22e7fe edit 46 of seed 1, of examples/rules.kite
+ce616d8738ce126c 9b7f9a5d1a22e7fe edit 46 of seed 1, of examples/rules.kite
+2aa406765b3e9849 3ef8a3e01900cab3 edit 47 of seed 1, of examples/rules.kite
+760e18b9f8ae0a42 3ef8a3e01900cab3 edit 47 of seed 1, of examples/rules.kite
+cf467c92073a5ee6 3ef8a3e01900cab3 edit 47 of seed 1, of examples/rules.kite
+f8154e092862bf7d 3ef8a3e01900cab3 edit 47 of seed 1, of examples/rules.kite
+0bf38e83c8e99e61 0e883133e9a1a764 edit 48 of seed 1, of fixtures/typed/folds.kite
+737714ffc3edc6b5 0e883133e9a1a764 edit 48 of seed 1, of fixtures/typed/folds.kite
+74d4d97366633ffa 0e883133e9a1a764 edit 48 of seed 1, of fixtures/typed/folds.kite
+d1b840852c9b3924 0e883133e9a1a764 edit 48 of seed 1, of fixtures/typed/folds.kite
+72566287cc98349e 8dfd99bdc0f63be4 edit 49 of seed 1, of fixtures/typed/arithmetic.kite
+74bdef233cfa1ec8 8dfd99bdc0f63be4 edit 49 of seed 1, of fixtures/typed/arithmetic.kite
+909d59d3419e1aaa 8dfd99bdc0f63be4 edit 49 of seed 1, of fixtures/typed/arithmetic.kite
+e036785f10838058 8dfd99bdc0f63be4 edit 49 of seed 1, of fixtures/typed/arithmetic.kite
+4be6e0d74071c21b f80b7eab47ca9351 edit 50 of seed 1, of fixtures/typed/scalars.kite
+93113848a35de779 f80b7eab47ca9351 edit 50 of seed 1, of fixtures/typed/scalars.kite
+aaca63ada307da5c f80b7eab47ca9351 edit 50 of seed 1, of fixtures/typed/scalars.kite
+b52cebde3906ecd1 f80b7eab47ca9351 edit 50 of seed 1, of fixtures/typed/scalars.kite
+78cde1dc3b6dc065 96ea7eb48b59e6c6 edit 51 of seed 1, of examples/rules.kite
+8377688e1ecdc2d6 96ea7eb48b59e6c6 edit 51 of seed 1, of examples/rules.kite
+d747895eb18e5cbc 96ea7eb48b59e6c6 edit 51 of seed 1, of examples/rules.kite
+eaf405b6d988d2e9 96ea7eb48b59e6c6 edit 51 of seed 1, of examples/rules.kite
+24a47ca414c5525d c7324e63872b4b05 edit 52 of seed 1, of input 0
+824707494dee586a 07b74b614763ab26 edit 52 of seed 1, of input 0
+8f4ff50b1e25887c bbc3a26ebc6fa8b9 edit 52 of seed 1, of input 0
+bb29600ec90e881a e8a156b076dd0a12 edit 52 of seed 1, of input 0
+501c73d483943ee4 057cecc5b246a778 edit 53 of seed 1, of fixtures/typed/arithmetic.kite
+6099e56058142eb4 057cecc5b246a778 edit 53 of seed 1, of fixtures/typed/arithmetic.kite
+849a6c6b087f3ab4 057cecc5b246a778 edit 53 of seed 1, of fixtures/typed/arithmetic.kite
+f344125bc48cbeec 057cecc5b246a778 edit 53 of seed 1, of fixtures/typed/arithmetic.kite
+1c59e79d9daa49cf b2ea8919b9e5a6b5 edit 54 of seed 1, of fixtures/typed/folds.kite
+2d8821604d789945 b2ea8919b9e5a6b5 edit 54 of seed 1, of fixtures/typed/folds.kite
+4cbd54f165bbab1b b2ea8919b9e5a6b5 edit 54 of seed 1, of fixtures/typed/folds.kite
+f85457fe705a3c0d b2ea8919b9e5a6b5 edit 54 of seed 1, of fixtures/typed/folds.kite
+0fa05f571cbd0f1b 4133e8364dc5d0ae edit 55 of seed 1, of fixtures/typed/records.kite
+51f1b5808165a80d 4133e8364dc5d0ae edit 55 of seed 1, of fixtures/typed/records.kite
+5b695606c99a5547 4133e8364dc5d0ae edit 55 of seed 1, of fixtures/typed/records.kite
+7afecf97f0dccaf1 4133e8364dc5d0ae edit 55 of seed 1, of fixtures/typed/records.kite
+6fce3fb0dc2f8cb0 a1a55d6f825c615c edit 56 of seed 1, of examples/rules.kite
+b7b2e197c6775a09 a1a55d6f825c615c edit 56 of seed 1, of examples/rules.kite
+db1a161366c5a4e2 a1a55d6f825c615c edit 56 of seed 1, of examples/rules.kite
+e4b3ae0d0817ef38 a1a55d6f825c615c edit 56 of seed 1, of examples/rules.kite
+7b94b786245663a6 25ee8dd88a36927a edit 57 of seed 1, of examples/rules.kite
+d8029fda4a75a6d8 c9da53cae0ec3296 edit 57 of seed 1, of examples/rules.kite
+d8719ded7c2ceaeb 490bf68cfbf1607f edit 57 of seed 1, of examples/rules.kite
+fb09bbe53734f9e2 9e0162630cf7016a edit 57 of seed 1, of examples/rules.kite
+7c9f1b432c1f42e5 da05914f732feb7d edit 58 of seed 1, of fixtures/typed/records.kite
+91c420a7efa3e912 da05914f732feb7d edit 58 of seed 1, of fixtures/typed/records.kite
+a09b8cf84aa26f8b da05914f732feb7d edit 58 of seed 1, of fixtures/typed/records.kite
+e58329a8b53f12b6 da05914f732feb7d edit 58 of seed 1, of fixtures/typed/records.kite
+2a9324feb07f08f3 175be43e9114a8f2 edit 59 of seed 1, of fixtures/typed/scalars.kite
+2f909376804da497 175be43e9114a8f2 edit 59 of seed 1, of fixtures/typed/scalars.kite
+55bba39edc38070b 175be43e9114a8f2 edit 59 of seed 1, of fixtures/typed/scalars.kite
+8c86c4e7c60ba4eb 175be43e9114a8f2 edit 59 of seed 1, of fixtures/typed/scalars.kite
+01531e936fd5729a 619368d05654f5ac edit 60 of seed 1, of examples/rules.kite
+44382ff528f2f2f6 619368d05654f5ac edit 60 of seed 1, of examples/rules.kite
+8684da831b6758eb 619368d05654f5ac edit 60 of seed 1, of examples/rules.kite
+f560e64a47f0cef9 619368d05654f5ac edit 60 of seed 1, of examples/rules.kite
+08d74e97a4bedcc1 4b6e43a0897aff47 edit 61 of seed 1, of fixtures/typed/arithmetic.kite
+1974f848b0bf1f44 4b6e43a0897aff47 edit 61 of seed 1, of fixtures/typed/arithmetic.kite
+24f36fd81aceb440 4b6e43a0897aff47 edit 61 of seed 1, of fixtures/typed/arithmetic.kite
+358a0071927316ad 4b6e43a0897aff47 edit 61 of seed 1, of fixtures/typed/arithmetic.kite
+8d64c779a15980f6 dd9a496214bec326 edit 62 of seed 1, of fixtures/typed/folds.kite
+8e257a8c5a745e7a dd9a496214bec326 edit 62 of seed 1, of fixtures/typed/folds.kite
+c6bb9f349f59c375 dd9a496214bec326 edit 62 of seed 1, of fixtures/typed/folds.kite
+eb8d624535df557d dd9a496214bec326 edit 62 of seed 1, of fixtures/typed/folds.kite
+4223ff8c8f463805 3c22edf365eaed1b edit 63 of seed 1, of input 0
+4659cd1a90ec6f77 07b74b614763ab26 edit 63 of seed 1, of input 0
+70bbe59ff33bf887 e8a156b076dd0a12 edit 63 of seed 1, of input 0
+97a7d0654697c7a9 6c905c986155dfc9 edit 63 of seed 1, of input 0
+302ec42c495aa29b 403d40a009224ff6 edit 64 of seed 1, of fixtures/typed/folds.kite
+6f79a0eea77d61b3 403d40a009224ff6 edit 64 of seed 1, of fixtures/typed/folds.kite
+a5749644daf54f5b 403d40a009224ff6 edit 64 of seed 1, of fixtures/typed/folds.kite
+d2abdc4d87e63750 403d40a009224ff6 edit 64 of seed 1, of fixtures/typed/folds.kite
+be3ff84701e6c2ca 07b74b614763ab26 edit 65 of seed 1, of input 0
+cf220ba99bda577a 6c905c986155dfc9 edit 65 of seed 1, of input 0
+dc84b93e858bf3e8 e8a156b076dd0a12 edit 65 of seed 1, of input 0
+ea61fc9ccb80e9a4 3c22edf365eaed1b edit 65 of seed 1, of input 0
+9e1b304b6dd3a148 560258bf74be0850 edit 66 of seed 1, of fixtures/typed/arithmetic.kite
+adb8d7ade0018010 560258bf74be0850 edit 66 of seed 1, of fixtures/typed/arithmetic.kite
+beea9f9399b3dd6b 560258bf74be0850 edit 66 of seed 1, of fixtures/typed/arithmetic.kite
+d6ed8cc473901806 560258bf74be0850 edit 66 of seed 1, of fixtures/typed/arithmetic.kite
+094d8a1c60bf826e 0a3ef22b5c81c4b8 edit 67 of seed 1, of fixtures/typed/records.kite
+44942a2fe996e4ae 0a3ef22b5c81c4b8 edit 67 of seed 1, of fixtures/typed/records.kite
+6ba00dbe720302a5 0a3ef22b5c81c4b8 edit 67 of seed 1, of fixtures/typed/records.kite
+a4458e273cb41b6b 0a3ef22b5c81c4b8 edit 67 of seed 1, of fixtures/typed/records.kite
+04880751441be055 7d537d3c6862a99d edit 68 of seed 1, of fixtures/typed/arithmetic.kite
+6fc9890a693e3b78 7d537d3c6862a99d edit 68 of seed 1, of fixtures/typed/arithmetic.kite
+a0881c9d930c38bf 7d537d3c6862a99d edit 68 of seed 1, of fixtures/typed/arithmetic.kite
+ee5b603cc6b64f03 7d537d3c6862a99d edit 68 of seed 1, of fixtures/typed/arithmetic.kite
+03e133fd3f460be1 4becb55c24fbe496 edit 69 of seed 1, of examples/rules.kite
+6b1d81b5e8c130da 4becb55c24fbe496 edit 69 of seed 1, of examples/rules.kite
+78bf2f2d2624fa4e 4becb55c24fbe496 edit 69 of seed 1, of examples/rules.kite
+9574b812a64dacf6 4becb55c24fbe496 edit 69 of seed 1, of examples/rules.kite
+2d246bddbb9526ab 76f17e238b1da2c5 edit 70 of seed 1, of fixtures/typed/scalars.kite
+830c1a27e9a67f1c 76f17e238b1da2c5 edit 70 of seed 1, of fixtures/typed/scalars.kite
+ba68305178b6cdb6 76f17e238b1da2c5 edit 70 of seed 1, of fixtures/typed/scalars.kite
+f4442254c17d32ae 76f17e238b1da2c5 edit 70 of seed 1, of fixtures/typed/scalars.kite
+08779ade9fa822f7 0ce0b3420503fb11 edit 71 of seed 1, of examples/rules.kite
+2c256eb30e7f0a76 0ce0b3420503fb11 edit 71 of seed 1, of examples/rules.kite
+d81e3ad8e91e4530 0ce0b3420503fb11 edit 71 of seed 1, of examples/rules.kite
+e7b832f849020aa3 0ce0b3420503fb11 edit 71 of seed 1, of examples/rules.kite
+6f070bcb52a18664 25ee8dd88a36927a edit 72 of seed 1, of examples/rules.kite
+9d3de832f08d379c 490bf68cfbf1607f edit 72 of seed 1, of examples/rules.kite
+a1aa34ac5f01ee79 c9da53cae0ec3296 edit 72 of seed 1, of examples/rules.kite
+cb20e2dcbb39d222 9e0162630cf7016a edit 72 of seed 1, of examples/rules.kite
+0d00aab115f8e35a 9e0162630cf7016a edit 73 of seed 1, of examples/rules.kite
+1ed678b73e07ce1b 490bf68cfbf1607f edit 73 of seed 1, of examples/rules.kite
+caa39c2ea0d3d013 c9da53cae0ec3296 edit 73 of seed 1, of examples/rules.kite
+e8c8a3be982d2541 25ee8dd88a36927a edit 73 of seed 1, of examples/rules.kite
+0c119c261ee414dc 6b138b36b7f8d827 edit 74 of seed 1, of fixtures/typed/records.kite
+636e7df57f7dad14 6b138b36b7f8d827 edit 74 of seed 1, of fixtures/typed/records.kite
+abf86c2baa6f5a80 6b138b36b7f8d827 edit 74 of seed 1, of fixtures/typed/records.kite
+b940aa97d55f63a4 6b138b36b7f8d827 edit 74 of seed 1, of fixtures/typed/records.kite
+1778a8c496676949 dd54cf3f183aba4f edit 75 of seed 1, of fixtures/typed/scalars.kite
+6ef35c500b9a8154 dd54cf3f183aba4f edit 75 of seed 1, of fixtures/typed/scalars.kite
+7f7a92052861b169 dd54cf3f183aba4f edit 75 of seed 1, of fixtures/typed/scalars.kite
+d92ddcd0a8ffcf37 dd54cf3f183aba4f edit 75 of seed 1, of fixtures/typed/scalars.kite
+0e3f098ca9df1698 b5a320a35b57f468 edit 76 of seed 1, of fixtures/typed/folds.kite
+2378198fde9bab6d b5a320a35b57f468 edit 76 of seed 1, of fixtures/typed/folds.kite
+70ab229ffae978ea b5a320a35b57f468 edit 76 of seed 1, of fixtures/typed/folds.kite
+a782e57230d1bec3 b5a320a35b57f468 edit 76 of seed 1, of fixtures/typed/folds.kite
+00ddeeef53d7a964 f8b6067631fcd75c edit 77 of seed 1, of fixtures/typed/folds.kite
+1e771025e7fe8336 f8b6067631fcd75c edit 77 of seed 1, of fixtures/typed/folds.kite
+28d97605d125293e f8b6067631fcd75c edit 77 of seed 1, of fixtures/typed/folds.kite
+719474ba6b880e87 f8b6067631fcd75c edit 77 of seed 1, of fixtures/typed/folds.kite
+007e53a9d91b7d9e e40128d11de07e55 edit 78 of seed 1, of fixtures/typed/arithmetic.kite
+7e6dc9ea20a7755c e40128d11de07e55 edit 78 of seed 1, of fixtures/typed/arithmetic.kite
+ec5d5997d3a28a70 e40128d11de07e55 edit 78 of seed 1, of fixtures/typed/arithmetic.kite
+fe99e6f9d0bb5e45 e40128d11de07e55 edit 78 of seed 1, of fixtures/typed/arithmetic.kite
+003222743bc97eb0 d05f9d1a60886b7c edit 79 of seed 1, of fixtures/typed/scalars.kite
+2d9cf4a9787959ad d05f9d1a60886b7c edit 79 of seed 1, of fixtures/typed/scalars.kite
+efea7bfa6d84473b d05f9d1a60886b7c edit 79 of seed 1, of fixtures/typed/scalars.kite
+f600199fc490a910 d05f9d1a60886b7c edit 79 of seed 1, of fixtures/typed/scalars.kite
+4416960b59bdb479 67f1cc2279941dc7 edit 80 of seed 1, of input 0
+73f123830e359980 67f1cc2279941dc7 edit 80 of seed 1, of input 0
+92fe541aa5602f07 67f1cc2279941dc7 edit 80 of seed 1, of input 0
+bf7ee4cc31b62f10 67f1cc2279941dc7 edit 80 of seed 1, of input 0
+35193e3bf65cccc0 fda3268abbc17f29 edit 81 of seed 1, of examples/rules.kite
+5341312168a484e6 fda3268abbc17f29 edit 81 of seed 1, of examples/rules.kite
+ae659fbbd82e4661 fda3268abbc17f29 edit 81 of seed 1, of examples/rules.kite
+ec44da1a09e234b3 fda3268abbc17f29 edit 81 of seed 1, of examples/rules.kite
+482f3dd62cbabd75 e4e63befae7e525d edit 82 of seed 1, of fixtures/typed/scalars.kite
+827722dee3cb99f0 e4e63befae7e525d edit 82 of seed 1, of fixtures/typed/scalars.kite
+97cc953ca2689e42 e4e63befae7e525d edit 82 of seed 1, of fixtures/typed/scalars.kite
+a7d2ec125b683f78 e4e63befae7e525d edit 82 of seed 1, of fixtures/typed/scalars.kite
+40f052bf7b7917be 8e449ae058f3096b edit 83 of seed 1, of input 0
+ba6f759679483b87 8e449ae058f3096b edit 83 of seed 1, of input 0
+ca378d7900b7e952 8e449ae058f3096b edit 83 of seed 1, of input 0
+e1f7d3a8d68155ea 8e449ae058f3096b edit 83 of seed 1, of input 0
+04ecbd496a32d610 7d541d5c272c3e80 edit 84 of seed 1, of fixtures/typed/scalars.kite
+3b0e044dbe55d129 7d541d5c272c3e80 edit 84 of seed 1, of fixtures/typed/scalars.kite
+7216460183d032fc 7d541d5c272c3e80 edit 84 of seed 1, of fixtures/typed/scalars.kite
+c7ebacae6c3a0a5a 7d541d5c272c3e80 edit 84 of seed 1, of fixtures/typed/scalars.kite
+34fdd733872d8188 f3b59e15cea8490f edit 85 of seed 1, of fixtures/typed/folds.kite
+6297cdcb081bf197 f3b59e15cea8490f edit 85 of seed 1, of fixtures/typed/folds.kite
+9a171166b91d09b1 f3b59e15cea8490f edit 85 of seed 1, of fixtures/typed/folds.kite
+e3ab30cde81477a1 f3b59e15cea8490f edit 85 of seed 1, of fixtures/typed/folds.kite
+0f4e0562ae9f7486 dcc8c563d58067a2 edit 86 of seed 1, of fixtures/typed/records.kite
+33277c546dd396a3 dcc8c563d58067a2 edit 86 of seed 1, of fixtures/typed/records.kite
+6f1a047c66e80595 dcc8c563d58067a2 edit 86 of seed 1, of fixtures/typed/records.kite
+d632107eeb40167b dcc8c563d58067a2 edit 86 of seed 1, of fixtures/typed/records.kite
+6b740f9e3fb04e3b 984f1afa4a24655a edit 87 of seed 1, of fixtures/typed/scalars.kite
+863ae9677bc6b62e 40a07fc08caaac3c edit 87 of seed 1, of fixtures/typed/scalars.kite
+98b079e94e22413b 015269f0b4ca3263 edit 87 of seed 1, of fixtures/typed/scalars.kite
+de2a467bd66f47d2 da48ed31decf405a edit 87 of seed 1, of fixtures/typed/scalars.kite
+29425f494d1dda8a 6c8a6c9ce2fa30a6 edit 88 of seed 1, of examples/rules.kite
+3004ce37663ed56a 6c8a6c9ce2fa30a6 edit 88 of seed 1, of examples/rules.kite
+77f9a347b7618f9a 6c8a6c9ce2fa30a6 edit 88 of seed 1, of examples/rules.kite
+a564e1c3e0972733 6c8a6c9ce2fa30a6 edit 88 of seed 1, of examples/rules.kite
+2d5195089d451c61 8ce502613d140a9b edit 89 of seed 1, of fixtures/typed/arithmetic.kite
+3322d156a6e650ef 8ce502613d140a9b edit 89 of seed 1, of fixtures/typed/arithmetic.kite
+7b82c6699383ac0d 8ce502613d140a9b edit 89 of seed 1, of fixtures/typed/arithmetic.kite
+e84fd53e6603875e 8ce502613d140a9b edit 89 of seed 1, of fixtures/typed/arithmetic.kite
+0a35ac96b456773a a47da5b86a841549 edit 90 of seed 1, of input 0
+11a82e838a364f1b a47da5b86a841549 edit 90 of seed 1, of input 0
+b6b68dd6f55474d6 a47da5b86a841549 edit 90 of seed 1, of input 0
+c7acff97d8a84ca4 a47da5b86a841549 edit 90 of seed 1, of input 0
+66cd796a5b331988 daa30b3cf80c25df edit 91 of seed 1, of fixtures/typed/records.kite
+8298e4ec431f51e0 daa30b3cf80c25df edit 91 of seed 1, of fixtures/typed/records.kite
+9c61d9b995366e16 daa30b3cf80c25df edit 91 of seed 1, of fixtures/typed/records.kite
+a8ae975976268a1a daa30b3cf80c25df edit 91 of seed 1, of fixtures/typed/records.kite
+444f721cc84cc64c af302c57ebd28696 edit 92 of seed 1, of fixtures/typed/records.kite
+9bc420dc82bf0f2a af302c57ebd28696 edit 92 of seed 1, of fixtures/typed/records.kite
+d5927ac6283d272e af302c57ebd28696 edit 92 of seed 1, of fixtures/typed/records.kite
+e4188bd1f9895d2d af302c57ebd28696 edit 92 of seed 1, of fixtures/typed/records.kite
+20feeaeabd057e91 dd8eb7ee8a15ac24 edit 93 of seed 1, of fixtures/typed/scalars.kite
+3a8473e44ff5a7af dd8eb7ee8a15ac24 edit 93 of seed 1, of fixtures/typed/scalars.kite
+708e6ac1e5fb7b70 dd8eb7ee8a15ac24 edit 93 of seed 1, of fixtures/typed/scalars.kite
+c00ade1ceeb45492 dd8eb7ee8a15ac24 edit 93 of seed 1, of fixtures/typed/scalars.kite
+80b8bb6e881093b0 b8f959231f003a7c edit 94 of seed 1, of fixtures/typed/records.kite
+8243f54928489841 b8f959231f003a7c edit 94 of seed 1, of fixtures/typed/records.kite
+be95149eba6fa08d b8f959231f003a7c edit 94 of seed 1, of fixtures/typed/records.kite
+de75e8d0e639824a b8f959231f003a7c edit 94 of seed 1, of fixtures/typed/records.kite
+31601e44e044cef8 e8a156b076dd0a12 edit 95 of seed 1, of input 0
+5b47d37d858eeb2b 3c22edf365eaed1b edit 95 of seed 1, of input 0
+7b826da81da36969 6c905c986155dfc9 edit 95 of seed 1, of input 0
+fa68a267fc35b3a3 07b74b614763ab26 edit 95 of seed 1, of input 0
+6346a495244b2329 a10f34cc15c066b3 edit 96 of seed 1, of fixtures/typed/records.kite
+a74de4430e57930f a10f34cc15c066b3 edit 96 of seed 1, of fixtures/typed/records.kite
+b7e0915b294e31eb a10f34cc15c066b3 edit 96 of seed 1, of fixtures/typed/records.kite
+d035b79c87cd2307 a10f34cc15c066b3 edit 96 of seed 1, of fixtures/typed/records.kite
+0bd66c1b480f8530 07dd2d7f8697b3f0 edit 97 of seed 1, of examples/rules.kite
+1c6813b3a9957bf7 07dd2d7f8697b3f0 edit 97 of seed 1, of examples/rules.kite
+af10f211ea2c19c8 07dd2d7f8697b3f0 edit 97 of seed 1, of examples/rules.kite
+f900d0dde3f833e0 07dd2d7f8697b3f0 edit 97 of seed 1, of examples/rules.kite
+654d3d3a04aaa9ec 51b37a7dc77ffa6c edit 98 of seed 1, of examples/rules.kite
+83ade059954ed207 51b37a7dc77ffa6c edit 98 of seed 1, of examples/rules.kite
+8cc3a5f31511dd94 51b37a7dc77ffa6c edit 98 of seed 1, of examples/rules.kite
+af96035bee661a99 51b37a7dc77ffa6c edit 98 of seed 1, of examples/rules.kite
+5e26d41ba4e83936 b91324014dccd032 edit 99 of seed 1, of fixtures/typed/folds.kite
+7a60b42b5076ce43 b91324014dccd032 edit 99 of seed 1, of fixtures/typed/folds.kite
+b9690b2fe2da3ec8 b91324014dccd032 edit 99 of seed 1, of fixtures/typed/folds.kite
+bc81002085322086 b91324014dccd032 edit 99 of seed 1, of fixtures/typed/folds.kite
+0bf99e2f895cefd1 fe7ccdda32c1a8d0 edit 100 of seed 1, of fixtures/typed/arithmetic.kite
+2ec01c2e16755aed fe7ccdda32c1a8d0 edit 100 of seed 1, of fixtures/typed/arithmetic.kite
+93b5f58a4ac082cc fe7ccdda32c1a8d0 edit 100 of seed 1, of fixtures/typed/arithmetic.kite
+b70e886af1633a5d fe7ccdda32c1a8d0 edit 100 of seed 1, of fixtures/typed/arithmetic.kite
+1c49c94a539960ab 03fe73b451d88f98 edit 101 of seed 1, of fixtures/typed/folds.kite
+3d224f66dbc83dc5 cdc4acb35035ab12 edit 101 of seed 1, of fixtures/typed/folds.kite
+91cb475d80c4e14e d7294e4cf47b0fcd edit 101 of seed 1, of fixtures/typed/folds.kite
+ac754228ef09e167 065f396d970d51c9 edit 101 of seed 1, of fixtures/typed/folds.kite
+0b96b6c5263d52fc 3c22edf365eaed1b edit 102 of seed 1, of input 0
+6d1751d101f67675 6c905c986155dfc9 edit 102 of seed 1, of input 0
+93c364ef375bc551 e8a156b076dd0a12 edit 102 of seed 1, of input 0
+b33f5ea0c0d9b45f 07b74b614763ab26 edit 102 of seed 1, of input 0
+13aac9d32c906e47 9c0075c2e7c089b9 edit 103 of seed 1, of fixtures/typed/folds.kite
+4039c333c8e3bb35 9c0075c2e7c089b9 edit 103 of seed 1, of fixtures/typed/folds.kite
+7bee6636d5026b92 9c0075c2e7c089b9 edit 103 of seed 1, of fixtures/typed/folds.kite
+cf46617c9b80ceb6 9c0075c2e7c089b9 edit 103 of seed 1, of fixtures/typed/folds.kite
+11c0a757a6b392b7 c529f77c32093893 edit 104 of seed 1, of fixtures/typed/scalars.kite
+4244b6b7fbb2b166 c529f77c32093893 edit 104 of seed 1, of fixtures/typed/scalars.kite
+49b9b32a9f12334e c529f77c32093893 edit 104 of seed 1, of fixtures/typed/scalars.kite
+bf6aec9b238c1b1e c529f77c32093893 edit 104 of seed 1, of fixtures/typed/scalars.kite
+4157547b43b5fa95 00172c33f3049cd3 edit 105 of seed 1, of examples/rules.kite
+4c7c49ad67c69b1c 00172c33f3049cd3 edit 105 of seed 1, of examples/rules.kite
+74a314395cfb411c 00172c33f3049cd3 edit 105 of seed 1, of examples/rules.kite
+79e1732d363f85d8 00172c33f3049cd3 edit 105 of seed 1, of examples/rules.kite
+82082952bf99cce3 a54d749dee5b21f7 edit 106 of seed 1, of input 0
+8b248c5aad0278c3 a54d749dee5b21f7 edit 106 of seed 1, of input 0
+a403ea36bde4b9c3 a54d749dee5b21f7 edit 106 of seed 1, of input 0
+abaab900cb96fb69 a54d749dee5b21f7 edit 106 of seed 1, of input 0
+00bb37f1232836d4 e597c9f4e4244561 edit 107 of seed 1, of input 0
+03391acaee8e0e08 e597c9f4e4244561 edit 107 of seed 1, of input 0
+1ecf659ac9b034aa e597c9f4e4244561 edit 107 of seed 1, of input 0
+4a5bd4048efba792 e597c9f4e4244561 edit 107 of seed 1, of input 0
+4fb2612925b16145 d3b019388b3f163b edit 108 of seed 1, of fixtures/typed/arithmetic.kite
+718725e0a2f29c1b d3b019388b3f163b edit 108 of seed 1, of fixtures/typed/arithmetic.kite
+79303c3d77937fd0 d3b019388b3f163b edit 108 of seed 1, of fixtures/typed/arithmetic.kite
+b81acf9a99c5a580 d3b019388b3f163b edit 108 of seed 1, of fixtures/typed/arithmetic.kite
+638cab870e619e44 830c7a250288719b edit 109 of seed 1, of fixtures/typed/records.kite
+b72c7f9cc324d5cd 830c7a250288719b edit 109 of seed 1, of fixtures/typed/records.kite
+b77b01e8ee7b7fee 830c7a250288719b edit 109 of seed 1, of fixtures/typed/records.kite
+bef6afcbc78e9c5d 830c7a250288719b edit 109 of seed 1, of fixtures/typed/records.kite
+467a9c690d9afac4 878b6dd8cfed5858 edit 110 of seed 1, of fixtures/typed/scalars.kite
+a7c5a30347a7ac74 878b6dd8cfed5858 edit 110 of seed 1, of fixtures/typed/scalars.kite
+bcb6fb3d03aaec60 878b6dd8cfed5858 edit 110 of seed 1, of fixtures/typed/scalars.kite
+c6a843ae19dd8a9e 878b6dd8cfed5858 edit 110 of seed 1, of fixtures/typed/scalars.kite
+0cd3f72d9c4e2aa9 856d51bbad42986e edit 111 of seed 1, of fixtures/typed/folds.kite
+6ac4855ca02acb83 856d51bbad42986e edit 111 of seed 1, of fixtures/typed/folds.kite
+b53e0a137c0b77ca 856d51bbad42986e edit 111 of seed 1, of fixtures/typed/folds.kite
+de1fc629198c6886 856d51bbad42986e edit 111 of seed 1, of fixtures/typed/folds.kite
+0ddc80f9899bc111 872d1ea7924833ad edit 112 of seed 1, of fixtures/typed/arithmetic.kite
+3363bf7359be500b 872d1ea7924833ad edit 112 of seed 1, of fixtures/typed/arithmetic.kite
+8f34f42aa394d531 872d1ea7924833ad edit 112 of seed 1, of fixtures/typed/arithmetic.kite
+ca90be058c5530b6 872d1ea7924833ad edit 112 of seed 1, of fixtures/typed/arithmetic.kite
+37afdebcfda3c9ef a69a1efbd3f023bd edit 113 of seed 1, of fixtures/typed/scalars.kite
+976d6a8247567322 a69a1efbd3f023bd edit 113 of seed 1, of fixtures/typed/scalars.kite
+c0e15fb330ca1109 a69a1efbd3f023bd edit 113 of seed 1, of fixtures/typed/scalars.kite
+f9d3c2451b47eefe a69a1efbd3f023bd edit 113 of seed 1, of fixtures/typed/scalars.kite
+1058fb9cf23edf44 d0707a39117d93c4 edit 114 of seed 1, of fixtures/typed/arithmetic.kite
+567152ddd3ed71ef d0707a39117d93c4 edit 114 of seed 1, of fixtures/typed/arithmetic.kite
+a47870f400ae9ec0 d0707a39117d93c4 edit 114 of seed 1, of fixtures/typed/arithmetic.kite
+fa959c7511858ece d0707a39117d93c4 edit 114 of seed 1, of fixtures/typed/arithmetic.kite
+332b05979687b23f 6a912a42c6ceda21 edit 115 of seed 1, of input 0
+b1c181a45c6ac217 6a912a42c6ceda21 edit 115 of seed 1, of input 0
+d7ec624e5f2d5922 6a912a42c6ceda21 edit 115 of seed 1, of input 0
+df3aab82e5e828e2 6a912a42c6ceda21 edit 115 of seed 1, of input 0
+3e462c24e21a2303 82113b8a9706a8f0 edit 116 of seed 1, of examples/rules.kite
+a291b57ae90e1d74 82113b8a9706a8f0 edit 116 of seed 1, of examples/rules.kite
+bbc143fe81d281f1 82113b8a9706a8f0 edit 116 of seed 1, of examples/rules.kite
+d0eca0275bf86a7e 82113b8a9706a8f0 edit 116 of seed 1, of examples/rules.kite
+093755103473cb0f 8406f498be000729 edit 117 of seed 1, of input 0
+60d2f9f955d40721 8406f498be000729 edit 117 of seed 1, of input 0
+f0dbc624b566745a 8406f498be000729 edit 117 of seed 1, of input 0
+f350532a2e96963f 8406f498be000729 edit 117 of seed 1, of input 0
+0fce5d1f4338ff74 850965c8b35ca915 edit 118 of seed 1, of examples/rules.kite
+8937e61a76184fe2 850965c8b35ca915 edit 118 of seed 1, of examples/rules.kite
+be0fdd999e23fe6a 850965c8b35ca915 edit 118 of seed 1, of examples/rules.kite
+c060984c5aa1efc2 850965c8b35ca915 edit 118 of seed 1, of examples/rules.kite
+05ae29c9568997f5 f93636f975938a03 edit 119 of seed 1, of fixtures/typed/scalars.kite
+26c09af404076399 f93636f975938a03 edit 119 of seed 1, of fixtures/typed/scalars.kite
+3d678c693ccb3672 f93636f975938a03 edit 119 of seed 1, of fixtures/typed/scalars.kite
+b7112d7a03ddf728 f93636f975938a03 edit 119 of seed 1, of fixtures/typed/scalars.kite
+299341566cd38379 30d72c083c1e1fd3 edit 120 of seed 1, of fixtures/typed/records.kite
+8c2f8be05ccefabb 30d72c083c1e1fd3 edit 120 of seed 1, of fixtures/typed/records.kite
+acc43d92111fce0f 30d72c083c1e1fd3 edit 120 of seed 1, of fixtures/typed/records.kite
+e048ca988c641ae7 30d72c083c1e1fd3 edit 120 of seed 1, of fixtures/typed/records.kite
+3f2cbe4b5de86e0a 5acea29724d97c1d edit 121 of seed 1, of input 0
+623f22c53a024eee 5acea29724d97c1d edit 121 of seed 1, of input 0
+6944135e9b7a618d 5acea29724d97c1d edit 121 of seed 1, of input 0
+72109fb2cded6782 5acea29724d97c1d edit 121 of seed 1, of input 0
+7a949e4d37f606ef 9e7fa2d302fadd5c edit 122 of seed 1, of fixtures/typed/scalars.kite
+7b0ecf100a893aef 9e7fa2d302fadd5c edit 122 of seed 1, of fixtures/typed/scalars.kite
+86c75978ef4d61e5 9e7fa2d302fadd5c edit 122 of seed 1, of fixtures/typed/scalars.kite
+b6fe47c9185791b6 9e7fa2d302fadd5c edit 122 of seed 1, of fixtures/typed/scalars.kite
+5716f5bf4f52fb48 578eb856353f38bc edit 123 of seed 1, of fixtures/typed/arithmetic.kite
+674651f516850755 578eb856353f38bc edit 123 of seed 1, of fixtures/typed/arithmetic.kite
+d89d3e1f5404cd32 578eb856353f38bc edit 123 of seed 1, of fixtures/typed/arithmetic.kite
+eedafffb3ffbc1d1 578eb856353f38bc edit 123 of seed 1, of fixtures/typed/arithmetic.kite
+28b4e2d633998e4b 2f34b64d2dc71a5d edit 124 of seed 1, of fixtures/typed/folds.kite
+542fe47e0eabd74e 2f34b64d2dc71a5d edit 124 of seed 1, of fixtures/typed/folds.kite
+cc1891e1f6f467e8 2f34b64d2dc71a5d edit 124 of seed 1, of fixtures/typed/folds.kite
+f3dea5ec68f84cb4 2f34b64d2dc71a5d edit 124 of seed 1, of fixtures/typed/folds.kite
+2d2238f2b72b9033 bd26f9a1c1241ba1 edit 125 of seed 1, of fixtures/typed/arithmetic.kite
+68df6649ce0a0d40 bd26f9a1c1241ba1 edit 125 of seed 1, of fixtures/typed/arithmetic.kite
+b66ebdfdf63142af bd26f9a1c1241ba1 edit 125 of seed 1, of fixtures/typed/arithmetic.kite
+d8011fb383babb31 bd26f9a1c1241ba1 edit 125 of seed 1, of fixtures/typed/arithmetic.kite
+5d30560b5fc82e32 7950ae83125070b8 edit 126 of seed 1, of fixtures/typed/records.kite
+7e7c9f34236f1c8e 7950ae83125070b8 edit 126 of seed 1, of fixtures/typed/records.kite
+7ea5720c88e35c14 7950ae83125070b8 edit 126 of seed 1, of fixtures/typed/records.kite
+ca9f8f2758ce7dc3 7950ae83125070b8 edit 126 of seed 1, of fixtures/typed/records.kite
+20c469b4c7d275c2 dbe2ff1edc9c547e edit 127 of seed 1, of fixtures/typed/folds.kite
+35b77bc1244d5409 dbe2ff1edc9c547e edit 127 of seed 1, of fixtures/typed/folds.kite
+461e33061093e4f7 dbe2ff1edc9c547e edit 127 of seed 1, of fixtures/typed/folds.kite
+d7d2f2b711c31e5c dbe2ff1edc9c547e edit 127 of seed 1, of fixtures/typed/folds.kite
+33a77d0d01c3fda9 fa9a74ae629b971f edit 128 of seed 1, of fixtures/typed/folds.kite
+75f5e23bac412df1 fa9a74ae629b971f edit 128 of seed 1, of fixtures/typed/folds.kite
+b9bfc411040d5689 fa9a74ae629b971f edit 128 of seed 1, of fixtures/typed/folds.kite
+c6be857f925729c6 fa9a74ae629b971f edit 128 of seed 1, of fixtures/typed/folds.kite
+2e41539427a8c059 845074397d3f9cbb edit 129 of seed 1, of examples/rules.kite
+754504781f017c41 845074397d3f9cbb edit 129 of seed 1, of examples/rules.kite
+a85420e9cc8bee68 845074397d3f9cbb edit 129 of seed 1, of examples/rules.kite
+af7011b54426b651 845074397d3f9cbb edit 129 of seed 1, of examples/rules.kite
+3aa785fe43cda24f 3a8aeb44f14aac5b edit 130 of seed 1, of fixtures/typed/arithmetic.kite
+4c36e536deac1a65 3a8aeb44f14aac5b edit 130 of seed 1, of fixtures/typed/arithmetic.kite
+abf822dbcdadd414 3a8aeb44f14aac5b edit 130 of seed 1, of fixtures/typed/arithmetic.kite
+d0c323c27d58a9e7 3a8aeb44f14aac5b edit 130 of seed 1, of fixtures/typed/arithmetic.kite
+1472b0e993a09d15 c9032fafb1ea50d1 edit 131 of seed 1, of fixtures/typed/folds.kite
+4fe386830ce42eda c9032fafb1ea50d1 edit 131 of seed 1, of fixtures/typed/folds.kite
+9e4bdd30a5d8c162 c9032fafb1ea50d1 edit 131 of seed 1, of fixtures/typed/folds.kite
+e98aa75d1db0d192 c9032fafb1ea50d1 edit 131 of seed 1, of fixtures/typed/folds.kite
+3f77c51e4abc4316 b7273e0e1628eeb6 edit 132 of seed 1, of fixtures/typed/folds.kite
+9501ce69d709aa1c b7273e0e1628eeb6 edit 132 of seed 1, of fixtures/typed/folds.kite
+f2d7ba3ad5c7c943 b7273e0e1628eeb6 edit 132 of seed 1, of fixtures/typed/folds.kite
+fbc37dfc40aa8121 b7273e0e1628eeb6 edit 132 of seed 1, of fixtures/typed/folds.kite
+134602e300ea16a9 3c22edf365eaed1b edit 133 of seed 1, of input 0
+43df5db1fa2f1bba 07b74b614763ab26 edit 133 of seed 1, of input 0
+b78bbe1b4eb91a73 e8a156b076dd0a12 edit 133 of seed 1, of input 0
+d05049e192cec2b3 6c905c986155dfc9 edit 133 of seed 1, of input 0
+537da656dce08e2c f72513b5710889ac edit 134 of seed 1, of input 0
+94b0a9d732e20659 f72513b5710889ac edit 134 of seed 1, of input 0
+e01357ed93ddab4c f72513b5710889ac edit 134 of seed 1, of input 0
+fbef99347e7c54ef f72513b5710889ac edit 134 of seed 1, of input 0
+5f9b7935554a724a 1c2e36c1570d40de edit 135 of seed 1, of fixtures/typed/scalars.kite
+7574e1bd2151950a 1c2e36c1570d40de edit 135 of seed 1, of fixtures/typed/scalars.kite
+afd665e730c37f78 1c2e36c1570d40de edit 135 of seed 1, of fixtures/typed/scalars.kite
+e405e615096d6694 1c2e36c1570d40de edit 135 of seed 1, of fixtures/typed/scalars.kite
+17b4f8d4ceeaacdf efe9d5173f02091b edit 136 of seed 1, of examples/rules.kite
+1bf692241d0fcfca efe9d5173f02091b edit 136 of seed 1, of examples/rules.kite
+50ffc59696b7e3e7 efe9d5173f02091b edit 136 of seed 1, of examples/rules.kite
+c589fbe35300ea41 efe9d5173f02091b edit 136 of seed 1, of examples/rules.kite
+2289b4375456a976 2b0072e15537ce33 edit 137 of seed 1, of input 0
+635dfd862292b9bb 2b0072e15537ce33 edit 137 of seed 1, of input 0
+b22c6c63863e812c 2b0072e15537ce33 edit 137 of seed 1, of input 0
+beba840cc5ac4c28 2b0072e15537ce33 edit 137 of seed 1, of input 0
+1de4004a8ecc9706 2e71b20db8eea1ef edit 138 of seed 1, of fixtures/typed/scalars.kite
+38db14d1c7cb0bed 2e71b20db8eea1ef edit 138 of seed 1, of fixtures/typed/scalars.kite
+3c142ce2ee187935 2e71b20db8eea1ef edit 138 of seed 1, of fixtures/typed/scalars.kite
+a9538d39b6a36590 2e71b20db8eea1ef edit 138 of seed 1, of fixtures/typed/scalars.kite
+552bdece76833d7c 05167d139c1d796f edit 139 of seed 1, of examples/rules.kite
+8a2685005fbf5627 05167d139c1d796f edit 139 of seed 1, of examples/rules.kite
+bc855a7ba7e35a77 05167d139c1d796f edit 139 of seed 1, of examples/rules.kite
+da650f8a6d7a38a1 05167d139c1d796f edit 139 of seed 1, of examples/rules.kite
+889bc6ed9c92dd7a c9a8135345547677 edit 140 of seed 1, of examples/rules.kite
+ab71f448c93a4de0 c9a8135345547677 edit 140 of seed 1, of examples/rules.kite
+c1343194bb19a244 c9a8135345547677 edit 140 of seed 1, of examples/rules.kite
+dc6affb8a18c80fa c9a8135345547677 edit 140 of seed 1, of examples/rules.kite
+6aa047f400b7aacf 6908ff5299b60bad edit 141 of seed 1, of examples/rules.kite
+a76dd183964c798a 6908ff5299b60bad edit 141 of seed 1, of examples/rules.kite
+e12070d09899dfa0 6908ff5299b60bad edit 141 of seed 1, of examples/rules.kite
+e620a7db46f0654f 6908ff5299b60bad edit 141 of seed 1, of examples/rules.kite
+64c3532377874cd2 abeb8f5c68590a20 edit 142 of seed 1, of fixtures/typed/records.kite
+8cd2cd3eb5a356f2 3b4aee5729296e71 edit 142 of seed 1, of fixtures/typed/records.kite
+d563894d3ee35a1f bc55870c5a1e6064 edit 142 of seed 1, of fixtures/typed/records.kite
+fe467b3f2140c8f7 fb88d5a0993d3f11 edit 142 of seed 1, of fixtures/typed/records.kite
+33a551454c082d3c 2cc8f49bba99db88 edit 143 of seed 1, of fixtures/typed/records.kite
+c7bcba489f2e97ad 2cc8f49bba99db88 edit 143 of seed 1, of fixtures/typed/records.kite
+d770ecfff152a401 2cc8f49bba99db88 edit 143 of seed 1, of fixtures/typed/records.kite
+d9785e6ebfecbb41 2cc8f49bba99db88 edit 143 of seed 1, of fixtures/typed/records.kite
+96937dc57076124e 087c9c7970fa968c edit 144 of seed 1, of fixtures/typed/folds.kite
+9b82387730d5edc5 087c9c7970fa968c edit 144 of seed 1, of fixtures/typed/folds.kite
+d3a1b0519da8db36 087c9c7970fa968c edit 144 of seed 1, of fixtures/typed/folds.kite
+eb2d9f7ffffee7df 087c9c7970fa968c edit 144 of seed 1, of fixtures/typed/folds.kite
+3035f4186277961d 1a53a630ccb3a357 edit 145 of seed 1, of input 0
+36b2a763c0095b52 1a53a630ccb3a357 edit 145 of seed 1, of input 0
+568c2947069e7963 1a53a630ccb3a357 edit 145 of seed 1, of input 0
+844b330dc05c1f6d 1a53a630ccb3a357 edit 145 of seed 1, of input 0
+0e7733ee00bfb448 cfe4754bebaf66f6 edit 146 of seed 1, of examples/rules.kite
+4f9c5c474842ca20 cfe4754bebaf66f6 edit 146 of seed 1, of examples/rules.kite
+a0a317760691237c cfe4754bebaf66f6 edit 146 of seed 1, of examples/rules.kite
+f3f264f0bc696a58 cfe4754bebaf66f6 edit 146 of seed 1, of examples/rules.kite
+11f137b0b9c72f9a 3e8f7658d425d28a edit 147 of seed 1, of fixtures/typed/arithmetic.kite
+3e8fae3e976dbdb8 3e8f7658d425d28a edit 147 of seed 1, of fixtures/typed/arithmetic.kite
+5bf0b019fdcf6fc6 3e8f7658d425d28a edit 147 of seed 1, of fixtures/typed/arithmetic.kite
+5d0d4311ca066a88 3e8f7658d425d28a edit 147 of seed 1, of fixtures/typed/arithmetic.kite
+154dc9c0e68e0c8a d7294e4cf47b0fcd edit 148 of seed 1, of fixtures/typed/folds.kite
+2a40244ec4af8272 cdc4acb35035ab12 edit 148 of seed 1, of fixtures/typed/folds.kite
+4d9b74c500aa27b3 065f396d970d51c9 edit 148 of seed 1, of fixtures/typed/folds.kite
+e40f87a9feede941 03fe73b451d88f98 edit 148 of seed 1, of fixtures/typed/folds.kite
+138f97a2a6335a2b ab921d4e4f68a821 edit 149 of seed 1, of fixtures/typed/scalars.kite
+1bac52f9c1138eae ab921d4e4f68a821 edit 149 of seed 1, of fixtures/typed/scalars.kite
+388a85bc75f8bd2b ab921d4e4f68a821 edit 149 of seed 1, of fixtures/typed/scalars.kite
+87082c2e64bbc6bd ab921d4e4f68a821 edit 149 of seed 1, of fixtures/typed/scalars.kite
+0144f7c02329fca6 d5e02cb54a6b7dfb edit 150 of seed 1, of examples/rules.kite
+118eb9ac7acc1380 d5e02cb54a6b7dfb edit 150 of seed 1, of examples/rules.kite
+6e60f9331b7519e8 d5e02cb54a6b7dfb edit 150 of seed 1, of examples/rules.kite
+df9e2db287270078 d5e02cb54a6b7dfb edit 150 of seed 1, of examples/rules.kite
+8b0f8cc849606e04 c9c17342ee39a468 edit 151 of seed 1, of fixtures/typed/arithmetic.kite
+90e3d93211532b92 c9c17342ee39a468 edit 151 of seed 1, of fixtures/typed/arithmetic.kite
+bbae80861f0c8154 c9c17342ee39a468 edit 151 of seed 1, of fixtures/typed/arithmetic.kite
+df4c4b22df57f457 c9c17342ee39a468 edit 151 of seed 1, of fixtures/typed/arithmetic.kite
+4f5214458fcb660d c8fc386972eb54fd edit 152 of seed 1, of input 0
+8128fbced7e195bf c8fc386972eb54fd edit 152 of seed 1, of input 0
+99c0cc64eac7d34b c8fc386972eb54fd edit 152 of seed 1, of input 0
+d2a8d5ea5e2849c0 c8fc386972eb54fd edit 152 of seed 1, of input 0
+01ec74aec0a2c48a 4157f959179a4433 edit 153 of seed 1, of fixtures/typed/records.kite
+972d399cc08d89cf 4157f959179a4433 edit 153 of seed 1, of fixtures/typed/records.kite
+cb4aa907e9f06f7c 4157f959179a4433 edit 153 of seed 1, of fixtures/typed/records.kite
+ea27c1a7dc21d146 4157f959179a4433 edit 153 of seed 1, of fixtures/typed/records.kite
+138f120df9386840 8a008f11142623c7 edit 154 of seed 1, of examples/rules.kite
+583a176b38449bed 8a008f11142623c7 edit 154 of seed 1, of examples/rules.kite
+85e490da22494af8 8a008f11142623c7 edit 154 of seed 1, of examples/rules.kite
+8bfff0f4e9ac1aa5 8a008f11142623c7 edit 154 of seed 1, of examples/rules.kite
+5590fae44f606a1f 44959a9ff41e24eb edit 155 of seed 1, of fixtures/typed/folds.kite
+68c590b4e44589a2 44959a9ff41e24eb edit 155 of seed 1, of fixtures/typed/folds.kite
+91662ff741e84373 44959a9ff41e24eb edit 155 of seed 1, of fixtures/typed/folds.kite
+fd93693fcd741300 44959a9ff41e24eb edit 155 of seed 1, of fixtures/typed/folds.kite
+1caf11576a3206b1 e0ad835e9b1eb0a5 edit 156 of seed 1, of examples/rules.kite
+4cc560cd41d9ec03 e0ad835e9b1eb0a5 edit 156 of seed 1, of examples/rules.kite
+accbe3382546c87b e0ad835e9b1eb0a5 edit 156 of seed 1, of examples/rules.kite
+dcf75d38fb992b1e e0ad835e9b1eb0a5 edit 156 of seed 1, of examples/rules.kite
+19ca5ff67abcca45 6b54f7c6cbe99a56 edit 157 of seed 1, of fixtures/typed/folds.kite
+44d74b39ca169edd 6b54f7c6cbe99a56 edit 157 of seed 1, of fixtures/typed/folds.kite
+9483e6a489de2467 6b54f7c6cbe99a56 edit 157 of seed 1, of fixtures/typed/folds.kite
+cf4e5870e9803b84 6b54f7c6cbe99a56 edit 157 of seed 1, of fixtures/typed/folds.kite
+04e7437e356b3a0b 23f84c0fe6a8a544 edit 158 of seed 1, of fixtures/typed/folds.kite
+34a3ab77c9477ef5 23f84c0fe6a8a544 edit 158 of seed 1, of fixtures/typed/folds.kite
+75f310616426ff8e 23f84c0fe6a8a544 edit 158 of seed 1, of fixtures/typed/folds.kite
+d2dce40626bc4f2c 23f84c0fe6a8a544 edit 158 of seed 1, of fixtures/typed/folds.kite
+1a70500e57a94133 c0f7ae0058fc0c14 edit 159 of seed 1, of fixtures/typed/folds.kite
+3bde18f4f884af67 c0f7ae0058fc0c14 edit 159 of seed 1, of fixtures/typed/folds.kite
+8baab80f54c7ef20 c0f7ae0058fc0c14 edit 159 of seed 1, of fixtures/typed/folds.kite
+df4c205219d3d503 c0f7ae0058fc0c14 edit 159 of seed 1, of fixtures/typed/folds.kite
+067438fd39f1af43 1fa66991a094fb60 edit 160 of seed 1, of fixtures/typed/folds.kite
+113b18cdf311044b 1fa66991a094fb60 edit 160 of seed 1, of fixtures/typed/folds.kite
+4779bda6793d3f17 1fa66991a094fb60 edit 160 of seed 1, of fixtures/typed/folds.kite
+e4f40495a9f624b5 1fa66991a094fb60 edit 160 of seed 1, of fixtures/typed/folds.kite
+6da8f8fa00c7099a 46d06f6af31ba20a edit 161 of seed 1, of examples/rules.kite
+c5c9c441fac05678 46d06f6af31ba20a edit 161 of seed 1, of examples/rules.kite
+c6ddfd482368d4c6 46d06f6af31ba20a edit 161 of seed 1, of examples/rules.kite
+d055059044e52df7 46d06f6af31ba20a edit 161 of seed 1, of examples/rules.kite
+370957d1843acb49 3b4aee5729296e71 edit 162 of seed 1, of fixtures/typed/records.kite
+70efe118078e5ab8 fb88d5a0993d3f11 edit 162 of seed 1, of fixtures/typed/records.kite
+7a66ad7970334ad4 abeb8f5c68590a20 edit 162 of seed 1, of fixtures/typed/records.kite
+8e67e12b4df6f61d bc55870c5a1e6064 edit 162 of seed 1, of fixtures/typed/records.kite
+36ed8e6cf635f339 f40393fa326133ba edit 163 of seed 1, of fixtures/typed/records.kite
+58e61d3e7d161568 f40393fa326133ba edit 163 of seed 1, of fixtures/typed/records.kite
+7f41699d25e032d5 f40393fa326133ba edit 163 of seed 1, of fixtures/typed/records.kite
+f8849084d2d669c0 f40393fa326133ba edit 163 of seed 1, of fixtures/typed/records.kite
+24715a668a08007e a303ba54028d9e7f edit 164 of seed 1, of input 0
+291971b6e178607a a303ba54028d9e7f edit 164 of seed 1, of input 0
+2ef40b8b35fe5a21 a303ba54028d9e7f edit 164 of seed 1, of input 0
+676354ec9fde2e5e a303ba54028d9e7f edit 164 of seed 1, of input 0
+8d034c18d4cec9e7 3ff0ad1970b66ef7 edit 165 of seed 1, of fixtures/typed/folds.kite
+a8e0ac4f0121abc7 3ff0ad1970b66ef7 edit 165 of seed 1, of fixtures/typed/folds.kite
+b91d4cfdbe2cb0a7 3ff0ad1970b66ef7 edit 165 of seed 1, of fixtures/typed/folds.kite
+f0f10e5acedefb1a 3ff0ad1970b66ef7 edit 165 of seed 1, of fixtures/typed/folds.kite
+1aef421c5e15be2b e3fb795e822b0be4 edit 166 of seed 1, of examples/rules.kite
+2637e7feff3413f1 e3fb795e822b0be4 edit 166 of seed 1, of examples/rules.kite
+3aedb8539251830d e3fb795e822b0be4 edit 166 of seed 1, of examples/rules.kite
+ea91c2e78328f218 e3fb795e822b0be4 edit 166 of seed 1, of examples/rules.kite
+0e9f466926048dd9 bf4ceea0efe21522 edit 167 of seed 1, of fixtures/typed/scalars.kite
+52e24b47b4920dfc bf4ceea0efe21522 edit 167 of seed 1, of fixtures/typed/scalars.kite
+c3ff7177ebe1c667 bf4ceea0efe21522 edit 167 of seed 1, of fixtures/typed/scalars.kite
+d55e27045f6d07fb bf4ceea0efe21522 edit 167 of seed 1, of fixtures/typed/scalars.kite
+33408f16e5455339 adc96bf3bfbbb25a edit 168 of seed 1, of examples/rules.kite
+82b3e870e50f3821 adc96bf3bfbbb25a edit 168 of seed 1, of examples/rules.kite
+88d1d1ab3de6c0c5 adc96bf3bfbbb25a edit 168 of seed 1, of examples/rules.kite
+ae3bea89f689eb5b adc96bf3bfbbb25a edit 168 of seed 1, of examples/rules.kite
+1b71bf4e27e09679 8f80be2f7c157ede edit 169 of seed 1, of fixtures/typed/arithmetic.kite
+2189aebe43d31576 8f80be2f7c157ede edit 169 of seed 1, of fixtures/typed/arithmetic.kite
+3a546bdb17617801 8f80be2f7c157ede edit 169 of seed 1, of fixtures/typed/arithmetic.kite
+90746dd15e0028a7 8f80be2f7c157ede edit 169 of seed 1, of fixtures/typed/arithmetic.kite
+45318e2ea7bf22a5 58b4ad44a106c6ec edit 170 of seed 1, of fixtures/typed/scalars.kite
+7eb31c86b4263577 58b4ad44a106c6ec edit 170 of seed 1, of fixtures/typed/scalars.kite
+d23d59314150fa8b 58b4ad44a106c6ec edit 170 of seed 1, of fixtures/typed/scalars.kite
+d60627e1c27e055d 58b4ad44a106c6ec edit 170 of seed 1, of fixtures/typed/scalars.kite
+2442396a1cbe5a1b eb3d90a80ab0829c edit 171 of seed 1, of examples/rules.kite
+316ba81260bf012b eb3d90a80ab0829c edit 171 of seed 1, of examples/rules.kite
+3b51740a6a441bc1 eb3d90a80ab0829c edit 171 of seed 1, of examples/rules.kite
+9d6f4dcd5d130324 eb3d90a80ab0829c edit 171 of seed 1, of examples/rules.kite
+22570ebb9ba37a4e 25ee8dd88a36927a edit 172 of seed 1, of examples/rules.kite
+34ee94cae2844d23 490bf68cfbf1607f edit 172 of seed 1, of examples/rules.kite
+6d53203c5219d04e c9da53cae0ec3296 edit 172 of seed 1, of examples/rules.kite
+de3bc387bbc0bc06 9e0162630cf7016a edit 172 of seed 1, of examples/rules.kite
+3fcca076e668b5e4 8fdd0130544317cb edit 173 of seed 1, of fixtures/typed/arithmetic.kite
+9330e3eac5713ed7 8fdd0130544317cb edit 173 of seed 1, of fixtures/typed/arithmetic.kite
+94e33132f8037c36 8fdd0130544317cb edit 173 of seed 1, of fixtures/typed/arithmetic.kite
+ddd0f4e623bcf42a 8fdd0130544317cb edit 173 of seed 1, of fixtures/typed/arithmetic.kite
+186db472a8391bdf 29f8d0f1bae2e49e edit 174 of seed 1, of examples/rules.kite
+7434be10de26ee53 29f8d0f1bae2e49e edit 174 of seed 1, of examples/rules.kite
+937168a631ce6c8a 29f8d0f1bae2e49e edit 174 of seed 1, of examples/rules.kite
+a39bed5ac051f626 29f8d0f1bae2e49e edit 174 of seed 1, of examples/rules.kite
+20654d66675122e9 1a40837630d1b68e edit 175 of seed 1, of input 0
+59bd5327cbff569a 1a40837630d1b68e edit 175 of seed 1, of input 0
+721d210d44bcb6c9 1a40837630d1b68e edit 175 of seed 1, of input 0
+fdd6e74b9540e61c 1a40837630d1b68e edit 175 of seed 1, of input 0
+165e74cd307f6ab2 8f66a617f67800c3 edit 176 of seed 1, of examples/rules.kite
+23f1bfc89dcc2060 8f66a617f67800c3 edit 176 of seed 1, of examples/rules.kite
+83c22e6ec42a8910 8f66a617f67800c3 edit 176 of seed 1, of examples/rules.kite
+901205ab52e85aeb 8f66a617f67800c3 edit 176 of seed 1, of examples/rules.kite
+2f2dd42a020e2a4b b9ccef5b05791e63 edit 177 of seed 1, of fixtures/typed/arithmetic.kite
+3e588e85ffdee310 b9ccef5b05791e63 edit 177 of seed 1, of fixtures/typed/arithmetic.kite
+76c077f816dd9453 b9ccef5b05791e63 edit 177 of seed 1, of fixtures/typed/arithmetic.kite
+fe0e1a68caf69712 b9ccef5b05791e63 edit 177 of seed 1, of fixtures/typed/arithmetic.kite
+2a617395cbb9f5f8 30ba8c8b94a127df edit 178 of seed 1, of examples/rules.kite
+3b3e7109b69a640a 30ba8c8b94a127df edit 178 of seed 1, of examples/rules.kite
+423790b75e6f2747 30ba8c8b94a127df edit 178 of seed 1, of examples/rules.kite
+8ecf829c7de5f7b5 30ba8c8b94a127df edit 178 of seed 1, of examples/rules.kite
+63a0cb2d12e651d8 ba30ebca357ea759 edit 179 of seed 1, of examples/rules.kite
+957eaa2220f0e6f5 ba30ebca357ea759 edit 179 of seed 1, of examples/rules.kite
+bf2215fdad11146d ba30ebca357ea759 edit 179 of seed 1, of examples/rules.kite
+df57d6b111ed172b ba30ebca357ea759 edit 179 of seed 1, of examples/rules.kite
+0bf2e34153182ede 7c62ebb22bf20c27 edit 180 of seed 1, of input 0
+1063e4517a155dd8 7c62ebb22bf20c27 edit 180 of seed 1, of input 0
+11efb00c393248c1 7c62ebb22bf20c27 edit 180 of seed 1, of input 0
+4bf66125e80d6d20 7c62ebb22bf20c27 edit 180 of seed 1, of input 0
+1f3bc5d4cf9e2a6d eba3edf0c2b48afb edit 181 of seed 1, of input 0
+441a91c6e6c8afc4 eba3edf0c2b48afb edit 181 of seed 1, of input 0
+ed9959c74e099288 eba3edf0c2b48afb edit 181 of seed 1, of input 0
+f7039e4a0caf0803 eba3edf0c2b48afb edit 181 of seed 1, of input 0
+2021065472f697ad 65775a570cd98c8b edit 182 of seed 1, of fixtures/typed/arithmetic.kite
+782795b06b784dd6 65775a570cd98c8b edit 182 of seed 1, of fixtures/typed/arithmetic.kite
+b3d685aaddce07ad 65775a570cd98c8b edit 182 of seed 1, of fixtures/typed/arithmetic.kite
+cd2f3fceafbc691a 65775a570cd98c8b edit 182 of seed 1, of fixtures/typed/arithmetic.kite
+b9c4796d92aae60d 97516f00d35d4684 edit 183 of seed 1, of fixtures/typed/scalars.kite
+ee3cc563d6f7963b 97516f00d35d4684 edit 183 of seed 1, of fixtures/typed/scalars.kite
+fc62ef31737895b9 97516f00d35d4684 edit 183 of seed 1, of fixtures/typed/scalars.kite
+fcd5e52d046a7761 97516f00d35d4684 edit 183 of seed 1, of fixtures/typed/scalars.kite
+05ab3eefc3ffbe1f dfd64388c4afdb35 edit 184 of seed 1, of fixtures/typed/folds.kite
+1d8fe04f19861191 dfd64388c4afdb35 edit 184 of seed 1, of fixtures/typed/folds.kite
+c2c2ed3b3c04ad60 dfd64388c4afdb35 edit 184 of seed 1, of fixtures/typed/folds.kite
+edde311d145c62cd dfd64388c4afdb35 edit 184 of seed 1, of fixtures/typed/folds.kite
+088b471c507e46a7 7a6f06b1fcdfa473 edit 185 of seed 1, of fixtures/typed/arithmetic.kite
+55d8899d6ba37562 7a6f06b1fcdfa473 edit 185 of seed 1, of fixtures/typed/arithmetic.kite
+ac90a080d03cbfcb 7a6f06b1fcdfa473 edit 185 of seed 1, of fixtures/typed/arithmetic.kite
+e453827d62f62f30 7a6f06b1fcdfa473 edit 185 of seed 1, of fixtures/typed/arithmetic.kite
+1dc80b5012e6e37d 01ff7c7b60c1565d edit 186 of seed 1, of fixtures/typed/arithmetic.kite
+6780a9ebee54725a 01ff7c7b60c1565d edit 186 of seed 1, of fixtures/typed/arithmetic.kite
+b9887141611ab2a8 01ff7c7b60c1565d edit 186 of seed 1, of fixtures/typed/arithmetic.kite
+e0796285b16a502c 01ff7c7b60c1565d edit 186 of seed 1, of fixtures/typed/arithmetic.kite
+1d54f66d6b8f9ba7 86d94704d0c6b841 edit 187 of seed 1, of fixtures/typed/scalars.kite
+386f587d5d817d58 86d94704d0c6b841 edit 187 of seed 1, of fixtures/typed/scalars.kite
+4d1999bd200e70aa 86d94704d0c6b841 edit 187 of seed 1, of fixtures/typed/scalars.kite
+7254f18af854c22e 86d94704d0c6b841 edit 187 of seed 1, of fixtures/typed/scalars.kite
+11b22103961e58ae 3b5fd1bf68c84354 edit 188 of seed 1, of fixtures/typed/folds.kite
+1267e4040be9d899 3b5fd1bf68c84354 edit 188 of seed 1, of fixtures/typed/folds.kite
+40e0989b9d171ce1 3b5fd1bf68c84354 edit 188 of seed 1, of fixtures/typed/folds.kite
+9873d29b28b52097 3b5fd1bf68c84354 edit 188 of seed 1, of fixtures/typed/folds.kite
+0e102cf1bfc83658 c9ff1e809faf5d73 edit 189 of seed 1, of examples/rules.kite
+1c3ab00e30416612 c9ff1e809faf5d73 edit 189 of seed 1, of examples/rules.kite
+4c4cb2b775fc3f60 c9ff1e809faf5d73 edit 189 of seed 1, of examples/rules.kite
+550673087de087f8 c9ff1e809faf5d73 edit 189 of seed 1, of examples/rules.kite
+20be1625c5a41d41 655d36cf629332f3 edit 190 of seed 1, of input 0
+3aef4112f2ea6ed3 655d36cf629332f3 edit 190 of seed 1, of input 0
+7210f3262286a0f7 655d36cf629332f3 edit 190 of seed 1, of input 0
+a401fef823b7f9ed 655d36cf629332f3 edit 190 of seed 1, of input 0
+11de4c6d3c5462aa abeb8f5c68590a20 edit 191 of seed 1, of fixtures/typed/records.kite
+4fd4ba1b6783300e fb88d5a0993d3f11 edit 191 of seed 1, of fixtures/typed/records.kite
+93d2838884d3ba6d bc55870c5a1e6064 edit 191 of seed 1, of fixtures/typed/records.kite
+eaaabf4db01dea04 3b4aee5729296e71 edit 191 of seed 1, of fixtures/typed/records.kite
+43168959103886e3 d3ea1ec8d0298f76 edit 192 of seed 1, of fixtures/typed/records.kite
+74bc3bf5ee826d01 d3ea1ec8d0298f76 edit 192 of seed 1, of fixtures/typed/records.kite
+a37789bfb1e765f8 d3ea1ec8d0298f76 edit 192 of seed 1, of fixtures/typed/records.kite
+b786f027398ab66a d3ea1ec8d0298f76 edit 192 of seed 1, of fixtures/typed/records.kite
+0f47fda9334ab969 cefeacebf9d21b67 edit 193 of seed 1, of fixtures/typed/records.kite
+19e174c50c8c7ee8 cefeacebf9d21b67 edit 193 of seed 1, of fixtures/typed/records.kite
+1d06cea8cb6ee72a cefeacebf9d21b67 edit 193 of seed 1, of fixtures/typed/records.kite
+faa5ca9e8b913c68 cefeacebf9d21b67 edit 193 of seed 1, of fixtures/typed/records.kite
+1b22c6b198f90c14 19363a56d0b3ada7 edit 194 of seed 1, of input 0
+1d4eea211b5ae718 19363a56d0b3ada7 edit 194 of seed 1, of input 0
+8cd4f287a2e7ec44 19363a56d0b3ada7 edit 194 of seed 1, of input 0
+a9cf54d59709bf96 19363a56d0b3ada7 edit 194 of seed 1, of input 0
+01f18588ea967ec7 bc92ae7f4487c171 edit 195 of seed 1, of examples/rules.kite
+17a551f12f4b85e0 bc92ae7f4487c171 edit 195 of seed 1, of examples/rules.kite
+4d85423f993fc2b3 bc92ae7f4487c171 edit 195 of seed 1, of examples/rules.kite
+5c95bf718e023d45 bc92ae7f4487c171 edit 195 of seed 1, of examples/rules.kite
+2803eb2ea26f5e7c db47c9c59dacfd67 edit 196 of seed 1, of fixtures/typed/folds.kite
+33ed3ce98c8d27c4 db47c9c59dacfd67 edit 196 of seed 1, of fixtures/typed/folds.kite
+386ac43cd14609c4 db47c9c59dacfd67 edit 196 of seed 1, of fixtures/typed/folds.kite
+c46334b3d84824f0 db47c9c59dacfd67 edit 196 of seed 1, of fixtures/typed/folds.kite
+4eebb58820c24146 614c345a5cf02127 edit 197 of seed 1, of fixtures/typed/folds.kite
+8d07b2e315359be8 614c345a5cf02127 edit 197 of seed 1, of fixtures/typed/folds.kite
+b94c9b0b50d63cd6 614c345a5cf02127 edit 197 of seed 1, of fixtures/typed/folds.kite
+fff498bea13cde48 614c345a5cf02127 edit 197 of seed 1, of fixtures/typed/folds.kite
+95239de27910cca0 83761dcce1e6e00a edit 198 of seed 1, of fixtures/typed/records.kite
+9a96ac303247232a 83761dcce1e6e00a edit 198 of seed 1, of fixtures/typed/records.kite
+cacbef16f10590ca 83761dcce1e6e00a edit 198 of seed 1, of fixtures/typed/records.kite
+dad05cd36172bf79 83761dcce1e6e00a edit 198 of seed 1, of fixtures/typed/records.kite
+70191604d9f9e8e3 6c7299655821db6b edit 199 of seed 1, of examples/rules.kite
+7a0676d58f96c979 6c7299655821db6b edit 199 of seed 1, of examples/rules.kite
+999664f405d1aab3 6c7299655821db6b edit 199 of seed 1, of examples/rules.kite
+dbdd43b947465d81 6c7299655821db6b edit 199 of seed 1, of examples/rules.kite
+09e06a88c1f62814 bff41ae2b6d87cc4 edit 200 of seed 1, of fixtures/typed/arithmetic.kite
+182a5ab184c59b95 bff41ae2b6d87cc4 edit 200 of seed 1, of fixtures/typed/arithmetic.kite
+51873e5598f2bd66 bff41ae2b6d87cc4 edit 200 of seed 1, of fixtures/typed/arithmetic.kite
+e67026917e43b00c bff41ae2b6d87cc4 edit 200 of seed 1, of fixtures/typed/arithmetic.kite
+13bafa6aaeef1782 0756ae769d0fbf50 edit 201 of seed 1, of fixtures/typed/folds.kite
+bdc2ee00536c6d4a 0756ae769d0fbf50 edit 201 of seed 1, of fixtures/typed/folds.kite
+eddf2025d112b3d1 0756ae769d0fbf50 edit 201 of seed 1, of fixtures/typed/folds.kite
+fa924467655e0b33 0756ae769d0fbf50 edit 201 of seed 1, of fixtures/typed/folds.kite
+0210d5d931a2f373 a5fb6b7237453501 edit 202 of seed 1, of input 0
+7d489c16647c4ac6 a5fb6b7237453501 edit 202 of seed 1, of input 0
+b1d3105e4dc306ef a5fb6b7237453501 edit 202 of seed 1, of input 0
+bd7fa86649466c75 a5fb6b7237453501 edit 202 of seed 1, of input 0
+1d45dd70cfa27044 ba3c818421d75550 edit 203 of seed 1, of fixtures/typed/scalars.kite
+65f16f1804ee6070 ba3c818421d75550 edit 203 of seed 1, of fixtures/typed/scalars.kite
+72b998315c47363d ba3c818421d75550 edit 203 of seed 1, of fixtures/typed/scalars.kite
+bf60b9e931ab905f ba3c818421d75550 edit 203 of seed 1, of fixtures/typed/scalars.kite
+97451f0f74ffda06 5f788c5b52664313 edit 204 of seed 1, of fixtures/typed/arithmetic.kite
+a975f9d3ce61aa9c 5f788c5b52664313 edit 204 of seed 1, of fixtures/typed/arithmetic.kite
+c6a15ba9b4c179e3 5f788c5b52664313 edit 204 of seed 1, of fixtures/typed/arithmetic.kite
+ee2ef14dba1b7f45 5f788c5b52664313 edit 204 of seed 1, of fixtures/typed/arithmetic.kite
+2cd734933ec07802 3b484e6cea3c2ddc edit 205 of seed 1, of fixtures/typed/arithmetic.kite
+4e4f733059572348 3b484e6cea3c2ddc edit 205 of seed 1, of fixtures/typed/arithmetic.kite
+789182951bd2fe26 3b484e6cea3c2ddc edit 205 of seed 1, of fixtures/typed/arithmetic.kite
+a8de3c4ca24bf766 3b484e6cea3c2ddc edit 205 of seed 1, of fixtures/typed/arithmetic.kite
+2d559455cebe2783 b9da2992446654ca edit 206 of seed 1, of input 0
+6ae101db0cc224e3 b9da2992446654ca edit 206 of seed 1, of input 0
+94a96536c6110b87 b9da2992446654ca edit 206 of seed 1, of input 0
+f8cdcb849e50c803 b9da2992446654ca edit 206 of seed 1, of input 0
+361424af80ec38e2 80e5c0222042c5f5 edit 207 of seed 1, of fixtures/typed/folds.kite
+413f919928b13f75 80e5c0222042c5f5 edit 207 of seed 1, of fixtures/typed/folds.kite
+9a8ab6e60ed64fba 80e5c0222042c5f5 edit 207 of seed 1, of fixtures/typed/folds.kite
+c3488dcdaa8515ec 80e5c0222042c5f5 edit 207 of seed 1, of fixtures/typed/folds.kite
+1676cf40c4de5d2f 53efe6884263e7d6 edit 208 of seed 1, of fixtures/typed/arithmetic.kite
+4e0490cc0d0ec929 53efe6884263e7d6 edit 208 of seed 1, of fixtures/typed/arithmetic.kite
+7cfecebaceb61bb7 53efe6884263e7d6 edit 208 of seed 1, of fixtures/typed/arithmetic.kite
+a14d1ffd0cc399b1 53efe6884263e7d6 edit 208 of seed 1, of fixtures/typed/arithmetic.kite
+2ec22689bb2e9c8a 2d22c9ff8081f4cf edit 209 of seed 1, of fixtures/typed/folds.kite
+6b4c2cf84b1c263b 2d22c9ff8081f4cf edit 209 of seed 1, of fixtures/typed/folds.kite
+6e45712c4145a1c1 2d22c9ff8081f4cf edit 209 of seed 1, of fixtures/typed/folds.kite
+8e2e0fd673a64672 2d22c9ff8081f4cf edit 209 of seed 1, of fixtures/typed/folds.kite
+14770ef0de66a274 193234b0404f1ec1 edit 210 of seed 1, of fixtures/typed/scalars.kite
+1a4e13e9541cffe0 193234b0404f1ec1 edit 210 of seed 1, of fixtures/typed/scalars.kite
+32b1f91873efad37 193234b0404f1ec1 edit 210 of seed 1, of fixtures/typed/scalars.kite
+39d5531ea8d8a126 193234b0404f1ec1 edit 210 of seed 1, of fixtures/typed/scalars.kite
+10863a44c31802cc aa2fd6fcfa13024c edit 211 of seed 1, of fixtures/typed/scalars.kite
+5609c0751917dff2 aa2fd6fcfa13024c edit 211 of seed 1, of fixtures/typed/scalars.kite
+dbe59901ed160e1e aa2fd6fcfa13024c edit 211 of seed 1, of fixtures/typed/scalars.kite
+f7e9c36d6ff4b8e2 aa2fd6fcfa13024c edit 211 of seed 1, of fixtures/typed/scalars.kite
+6fdd87e3e2346e98 e28c822b7732a8b4 edit 212 of seed 1, of fixtures/typed/records.kite
+79b43f51db77e0e5 e28c822b7732a8b4 edit 212 of seed 1, of fixtures/typed/records.kite
+79ff432f585dd48d e28c822b7732a8b4 edit 212 of seed 1, of fixtures/typed/records.kite
+ec9bb02ce9903975 e28c822b7732a8b4 edit 212 of seed 1, of fixtures/typed/records.kite
+620a1e96cb28f7cf 48e5175944501b13 edit 213 of seed 1, of input 0
+62e3a00bb8ea022c 48e5175944501b13 edit 213 of seed 1, of input 0
+6575cf9a4bcfc319 48e5175944501b13 edit 213 of seed 1, of input 0
+ca69fc0daa098809 48e5175944501b13 edit 213 of seed 1, of input 0
+5b861d3b63d10e30 058f682cda098bc1 edit 214 of seed 1, of fixtures/typed/records.kite
+74e753c43135ca10 058f682cda098bc1 edit 214 of seed 1, of fixtures/typed/records.kite
+81b5203df4baa6c8 058f682cda098bc1 edit 214 of seed 1, of fixtures/typed/records.kite
+f40cfbb0b89ab263 058f682cda098bc1 edit 214 of seed 1, of fixtures/typed/records.kite
+07f8abc83401b29e de0ab00746bb5894 edit 215 of seed 1, of examples/rules.kite
+3308b328e23dad3a de0ab00746bb5894 edit 215 of seed 1, of examples/rules.kite
+33909b1bd497c5cb de0ab00746bb5894 edit 215 of seed 1, of examples/rules.kite
+99137cb10de84892 de0ab00746bb5894 edit 215 of seed 1, of examples/rules.kite
+27470445b8e07183 e87ec97286ca241a edit 216 of seed 1, of examples/rules.kite
+55f424aee0accbf4 e87ec97286ca241a edit 216 of seed 1, of examples/rules.kite
+a51b1cb4bc6d963b e87ec97286ca241a edit 216 of seed 1, of examples/rules.kite
+d850927752dae795 e87ec97286ca241a edit 216 of seed 1, of examples/rules.kite
+44e21fa6f8cd7bf2 83217ba8830b17d5 edit 217 of seed 1, of fixtures/typed/folds.kite
+5a80036cbd69944a 83217ba8830b17d5 edit 217 of seed 1, of fixtures/typed/folds.kite
+7025766971a854f6 83217ba8830b17d5 edit 217 of seed 1, of fixtures/typed/folds.kite
+cb67ed6b91b37230 83217ba8830b17d5 edit 217 of seed 1, of fixtures/typed/folds.kite
+418fcf1456f5a0ca 63b234c543a6e5e9 edit 218 of seed 1, of examples/rules.kite
+987ce7e7604506ad 63b234c543a6e5e9 edit 218 of seed 1, of examples/rules.kite
+aeced0d25018c1c2 63b234c543a6e5e9 edit 218 of seed 1, of examples/rules.kite
+f3c883064ccdd86b 63b234c543a6e5e9 edit 218 of seed 1, of examples/rules.kite
+2a63a45e564ad960 b1bbd4a0bd3a691a edit 219 of seed 1, of examples/rules.kite
+34182241fa802455 b1bbd4a0bd3a691a edit 219 of seed 1, of examples/rules.kite
+77b9106ffecad507 b1bbd4a0bd3a691a edit 219 of seed 1, of examples/rules.kite
+970846cb178bda3a b1bbd4a0bd3a691a edit 219 of seed 1, of examples/rules.kite
+39900fdefb7cabb7 e97ea5080360b8ac edit 220 of seed 1, of fixtures/typed/records.kite
+7b5713a24b62af64 e97ea5080360b8ac edit 220 of seed 1, of fixtures/typed/records.kite
+a68e5652978f28aa e97ea5080360b8ac edit 220 of seed 1, of fixtures/typed/records.kite
+eb4d5ce1ff77516a e97ea5080360b8ac edit 220 of seed 1, of fixtures/typed/records.kite
+562dcaf23396843e 4ac9ac0cb1249b3c edit 221 of seed 1, of fixtures/typed/folds.kite
+6ef91f1f7a91be75 4ac9ac0cb1249b3c edit 221 of seed 1, of fixtures/typed/folds.kite
+8404bc8c55ef0434 4ac9ac0cb1249b3c edit 221 of seed 1, of fixtures/typed/folds.kite
+ade4d7e27d5c233b 4ac9ac0cb1249b3c edit 221 of seed 1, of fixtures/typed/folds.kite
+512a479f131d7b2d 97f92f77691035e4 edit 222 of seed 1, of fixtures/typed/records.kite
+6e0b13085cbe900b 97f92f77691035e4 edit 222 of seed 1, of fixtures/typed/records.kite
+8078b4b47ba58e77 97f92f77691035e4 edit 222 of seed 1, of fixtures/typed/records.kite
+a7408f169b60d392 97f92f77691035e4 edit 222 of seed 1, of fixtures/typed/records.kite
+30f5020830f9249d 3a1c9c90d3004cc8 edit 223 of seed 1, of fixtures/typed/scalars.kite
+410b1285803f2167 3a1c9c90d3004cc8 edit 223 of seed 1, of fixtures/typed/scalars.kite
+81467136e6153d19 3a1c9c90d3004cc8 edit 223 of seed 1, of fixtures/typed/scalars.kite
+f3381c956ddce155 3a1c9c90d3004cc8 edit 223 of seed 1, of fixtures/typed/scalars.kite
+619f217b7b082e7a 31513652d084131d edit 224 of seed 1, of examples/rules.kite
+d0aa61ffd2414166 31513652d084131d edit 224 of seed 1, of examples/rules.kite
+f0337112b752a4ca 31513652d084131d edit 224 of seed 1, of examples/rules.kite
+f9639bb55151a899 31513652d084131d edit 224 of seed 1, of examples/rules.kite
+13d6ed4d03ebd07a 63f4b2c20dc37676 edit 225 of seed 1, of input 0
+8e47f1d92ea88f7a 63f4b2c20dc37676 edit 225 of seed 1, of input 0
+b0969430997c5bee 63f4b2c20dc37676 edit 225 of seed 1, of input 0
+b3f9fb70f6f1035b 63f4b2c20dc37676 edit 225 of seed 1, of input 0
+2dd9fe434e5a5213 fa6efc3d70e80fc9 edit 226 of seed 1, of fixtures/typed/arithmetic.kite
+35f3d25ead173a9d fa6efc3d70e80fc9 edit 226 of seed 1, of fixtures/typed/arithmetic.kite
+54f6405cb4d4210b fa6efc3d70e80fc9 edit 226 of seed 1, of fixtures/typed/arithmetic.kite
+cd293fc2b2ae4780 fa6efc3d70e80fc9 edit 226 of seed 1, of fixtures/typed/arithmetic.kite
+8ae3a35327a8833c e29c5782e6bfb45c edit 227 of seed 1, of fixtures/typed/folds.kite
+ad22b73727b0e9b2 e29c5782e6bfb45c edit 227 of seed 1, of fixtures/typed/folds.kite
+d28b20c3081980dd e29c5782e6bfb45c edit 227 of seed 1, of fixtures/typed/folds.kite
+f6ec0418c35deddf e29c5782e6bfb45c edit 227 of seed 1, of fixtures/typed/folds.kite
+0ee5ab2a92e351a5 2dbe8e697257090d edit 228 of seed 1, of input 0
+6deb95709587e08d 2dbe8e697257090d edit 228 of seed 1, of input 0
+b039039a6aeb02d8 2dbe8e697257090d edit 228 of seed 1, of input 0
+fe6b7569cb6ad2db 2dbe8e697257090d edit 228 of seed 1, of input 0
+2cbaba7ba19490f8 094ee9d22a8478ff edit 229 of seed 1, of fixtures/typed/folds.kite
+59c951bb505eb692 094ee9d22a8478ff edit 229 of seed 1, of fixtures/typed/folds.kite
+5f5539bc1eff472b 094ee9d22a8478ff edit 229 of seed 1, of fixtures/typed/folds.kite
+629a69ce95ec74bc 094ee9d22a8478ff edit 229 of seed 1, of fixtures/typed/folds.kite
+4b6ef4c506128dd2 3b900f39ed7863b4 edit 230 of seed 1, of fixtures/typed/folds.kite
+9716ea8e9123135f 3b900f39ed7863b4 edit 230 of seed 1, of fixtures/typed/folds.kite
+9d3befb01cedc9d9 3b900f39ed7863b4 edit 230 of seed 1, of fixtures/typed/folds.kite
+e7e0cc2c6c2a23fc 3b900f39ed7863b4 edit 230 of seed 1, of fixtures/typed/folds.kite
+4786cd5ffacdea62 744aa6c4520a9c38 edit 231 of seed 1, of examples/rules.kite
+552ea8e5a7369b43 744aa6c4520a9c38 edit 231 of seed 1, of examples/rules.kite
+dcbb72f864305b58 744aa6c4520a9c38 edit 231 of seed 1, of examples/rules.kite
+e747904a5eacc4fe 744aa6c4520a9c38 edit 231 of seed 1, of examples/rules.kite
+288d1dab5d3c9fcd 83fb85d4b23d5131 edit 232 of seed 1, of input 0
+621a59a675f2fc3b 83fb85d4b23d5131 edit 232 of seed 1, of input 0
+63bc9dd51501b667 83fb85d4b23d5131 edit 232 of seed 1, of input 0
+f85d84325cccc66f 83fb85d4b23d5131 edit 232 of seed 1, of input 0
+62cda39ddc7e03e2 e8a156b076dd0a12 edit 233 of seed 1, of input 0
+70bf13b710aea57e 3c22edf365eaed1b edit 233 of seed 1, of input 0
+8dfaf41e5dddec06 6c905c986155dfc9 edit 233 of seed 1, of input 0
+e249dfc894c44317 07b74b614763ab26 edit 233 of seed 1, of input 0
+268f3f48274170d4 87e1ccd38d55ede1 edit 234 of seed 1, of examples/rules.kite
+40fdafbc5a086c45 87e1ccd38d55ede1 edit 234 of seed 1, of examples/rules.kite
+4628d7de290f4a5e 87e1ccd38d55ede1 edit 234 of seed 1, of examples/rules.kite
+c798306b84a82adf 87e1ccd38d55ede1 edit 234 of seed 1, of examples/rules.kite
+23203def471f802a 75cc18a424999b78 edit 235 of seed 1, of input 0
+6d13b773ec368536 75cc18a424999b78 edit 235 of seed 1, of input 0
+9afee90260caddc4 75cc18a424999b78 edit 235 of seed 1, of input 0
+dd4c73ad6dff8197 75cc18a424999b78 edit 235 of seed 1, of input 0
+1841c581f54db1d1 80a8b3ae77839b87 edit 236 of seed 1, of fixtures/typed/arithmetic.kite
+65e69a676b49e84e 80a8b3ae77839b87 edit 236 of seed 1, of fixtures/typed/arithmetic.kite
+9ee288c13b7f9cba 80a8b3ae77839b87 edit 236 of seed 1, of fixtures/typed/arithmetic.kite
+f96e3b2308476345 80a8b3ae77839b87 edit 236 of seed 1, of fixtures/typed/arithmetic.kite
+2816647f03d48cf9 ca7996b63c73c80f edit 237 of seed 1, of fixtures/typed/scalars.kite
+3d28f7d994124b1d ca7996b63c73c80f edit 237 of seed 1, of fixtures/typed/scalars.kite
+5064f5c536ae2307 ca7996b63c73c80f edit 237 of seed 1, of fixtures/typed/scalars.kite
+febd6e25e9e01a61 ca7996b63c73c80f edit 237 of seed 1, of fixtures/typed/scalars.kite
+6838b15ff00f2830 4292ed71c9baef87 edit 238 of seed 1, of fixtures/typed/scalars.kite
+a95833d7f0ea39e1 4292ed71c9baef87 edit 238 of seed 1, of fixtures/typed/scalars.kite
+c81fc5cd8cfea24a 4292ed71c9baef87 edit 238 of seed 1, of fixtures/typed/scalars.kite
+e3b1b2e9e75cd4bf 4292ed71c9baef87 edit 238 of seed 1, of fixtures/typed/scalars.kite
+3b05bc2d244e5419 b5458d1255b15433 edit 239 of seed 1, of fixtures/typed/records.kite
+47f858513fd6db54 b5458d1255b15433 edit 239 of seed 1, of fixtures/typed/records.kite
+8ba42a0c612027ba b5458d1255b15433 edit 239 of seed 1, of fixtures/typed/records.kite
+db33a926ecb2d850 b5458d1255b15433 edit 239 of seed 1, of fixtures/typed/records.kite
+01265536c0221ce7 e8a156b076dd0a12 edit 240 of seed 1, of input 0
+45806be125a1dbfd 07b74b614763ab26 edit 240 of seed 1, of input 0
+57f2b4c86296913b 6c905c986155dfc9 edit 240 of seed 1, of input 0
+644cb82315fcd4fb 3c22edf365eaed1b edit 240 of seed 1, of input 0
+9d2eea4f217b6797 bf0ad4b2b89bef26 edit 241 of seed 1, of fixtures/typed/scalars.kite
+c72fb01e0f89233b bf0ad4b2b89bef26 edit 241 of seed 1, of fixtures/typed/scalars.kite
+deacb5ecc3a6d720 bf0ad4b2b89bef26 edit 241 of seed 1, of fixtures/typed/scalars.kite
+e6172908784cca8c bf0ad4b2b89bef26 edit 241 of seed 1, of fixtures/typed/scalars.kite
+38429bdb0c7e4a63 b9a5fcf30291996c edit 242 of seed 1, of fixtures/typed/records.kite
+7b5097e4ca9275e1 b9a5fcf30291996c edit 242 of seed 1, of fixtures/typed/records.kite
+b6f3b065f169ded2 b9a5fcf30291996c edit 242 of seed 1, of fixtures/typed/records.kite
+c238b348d2d68ee8 b9a5fcf30291996c edit 242 of seed 1, of fixtures/typed/records.kite
+03b38717ca68c170 fabcf11e31f45770 edit 243 of seed 1, of fixtures/typed/scalars.kite
+089412d299fb9035 fabcf11e31f45770 edit 243 of seed 1, of fixtures/typed/scalars.kite
+0c2e54d264c42612 fabcf11e31f45770 edit 243 of seed 1, of fixtures/typed/scalars.kite
+e260ab1e16502668 fabcf11e31f45770 edit 243 of seed 1, of fixtures/typed/scalars.kite
+1e0a9cdc8436e777 211796749a27ab20 edit 244 of seed 1, of fixtures/typed/records.kite
+30a0c799bc6ab01b 211796749a27ab20 edit 244 of seed 1, of fixtures/typed/records.kite
+96844c0ee07530c4 211796749a27ab20 edit 244 of seed 1, of fixtures/typed/records.kite
+a52106b13510b64b 211796749a27ab20 edit 244 of seed 1, of fixtures/typed/records.kite
+0ae8db398edf22ce e75c267645e87d37 edit 245 of seed 1, of fixtures/typed/records.kite
+1c9f07ac3086e203 e75c267645e87d37 edit 245 of seed 1, of fixtures/typed/records.kite
+1d19eefe74c3033d e75c267645e87d37 edit 245 of seed 1, of fixtures/typed/records.kite
+b630f581b08e7f51 e75c267645e87d37 edit 245 of seed 1, of fixtures/typed/records.kite
+5080b11b1ec7d98b f6a37dd83d78e6ba edit 246 of seed 1, of fixtures/typed/records.kite
+6bd1a71502348666 f6a37dd83d78e6ba edit 246 of seed 1, of fixtures/typed/records.kite
+f7176ed3df66c242 f6a37dd83d78e6ba edit 246 of seed 1, of fixtures/typed/records.kite
+fee05d8328399acd f6a37dd83d78e6ba edit 246 of seed 1, of fixtures/typed/records.kite
+401302f399585138 3397c8046e4f3a8d edit 247 of seed 1, of input 0
+6c4161ac19a42f48 3397c8046e4f3a8d edit 247 of seed 1, of input 0
+770dac6c590b177d 3397c8046e4f3a8d edit 247 of seed 1, of input 0
+f50e12100c55bcc4 3397c8046e4f3a8d edit 247 of seed 1, of input 0
+8e29cf569c4636d9 c929b06f12e71483 edit 248 of seed 1, of fixtures/typed/folds.kite
+9c2c4989aff052ca c929b06f12e71483 edit 248 of seed 1, of fixtures/typed/folds.kite
+a48bd6e734f80a5c c929b06f12e71483 edit 248 of seed 1, of fixtures/typed/folds.kite
+af84959415beda31 c929b06f12e71483 edit 248 of seed 1, of fixtures/typed/folds.kite
+6c676b5d1c56c8a5 d392b097f270c1fa edit 249 of seed 1, of fixtures/typed/scalars.kite
+6ff0b68ce5c64974 d392b097f270c1fa edit 249 of seed 1, of fixtures/typed/scalars.kite
+bb7fa1accf23e425 d392b097f270c1fa edit 249 of seed 1, of fixtures/typed/scalars.kite
+eed281864076815d d392b097f270c1fa edit 249 of seed 1, of fixtures/typed/scalars.kite
+3a48b298c218cfed 048d0fcfdca87287 edit 250 of seed 1, of input 0
+969645bda487c549 048d0fcfdca87287 edit 250 of seed 1, of input 0
+d619921cfede4ccb 048d0fcfdca87287 edit 250 of seed 1, of input 0
+ec5b78cc54f2c4d9 048d0fcfdca87287 edit 250 of seed 1, of input 0
+2fad4ddfee2b9bc8 fba6c35801bd0f19 edit 251 of seed 1, of fixtures/typed/scalars.kite
+516a5a16105a102a fba6c35801bd0f19 edit 251 of seed 1, of fixtures/typed/scalars.kite
+7d34d959ea81932d fba6c35801bd0f19 edit 251 of seed 1, of fixtures/typed/scalars.kite
+a8a21ab49f98417a fba6c35801bd0f19 edit 251 of seed 1, of fixtures/typed/scalars.kite
+1c0b581ae9c4d777 afd59ef534394570 edit 252 of seed 1, of fixtures/typed/scalars.kite
+435f9cd8b26d61ca afd59ef534394570 edit 252 of seed 1, of fixtures/typed/scalars.kite
+d6f7c41f3979b693 afd59ef534394570 edit 252 of seed 1, of fixtures/typed/scalars.kite
+d73bf42b4b4a3c6e afd59ef534394570 edit 252 of seed 1, of fixtures/typed/scalars.kite
+069c967a20bd1654 afa2b601b8f1dffd edit 253 of seed 1, of examples/rules.kite
+23528d9376b0719a afa2b601b8f1dffd edit 253 of seed 1, of examples/rules.kite
+376459abf44b85c8 afa2b601b8f1dffd edit 253 of seed 1, of examples/rules.kite
+f2af8eeee93c42c2 afa2b601b8f1dffd edit 253 of seed 1, of examples/rules.kite
+4243c8ff92786662 cc91e5e6560b1a6e edit 254 of seed 1, of fixtures/typed/records.kite
+4308025e07220795 cc91e5e6560b1a6e edit 254 of seed 1, of fixtures/typed/records.kite
+85651cffff11b090 cc91e5e6560b1a6e edit 254 of seed 1, of fixtures/typed/records.kite
+bacd79e765dc4d28 cc91e5e6560b1a6e edit 254 of seed 1, of fixtures/typed/records.kite
+1cf9d1aa16a8913a 41a0eb93e8441c18 edit 255 of seed 1, of fixtures/typed/folds.kite
+25163e90b3495272 41a0eb93e8441c18 edit 255 of seed 1, of fixtures/typed/folds.kite
+4ff566ffd9375ccd 41a0eb93e8441c18 edit 255 of seed 1, of fixtures/typed/folds.kite
+a111e262b3c0be48 41a0eb93e8441c18 edit 255 of seed 1, of fixtures/typed/folds.kite
+08954683ee9cd182 dc8c4136c7f59321 edit 256 of seed 1, of fixtures/typed/folds.kite
+38900c6125e886b4 dc8c4136c7f59321 edit 256 of seed 1, of fixtures/typed/folds.kite
+a7a3e06e8319581f dc8c4136c7f59321 edit 256 of seed 1, of fixtures/typed/folds.kite
+f5197b2529bb8b8b dc8c4136c7f59321 edit 256 of seed 1, of fixtures/typed/folds.kite
+72f8452166989740 42053e6304bc1751 edit 257 of seed 1, of fixtures/typed/records.kite
+831eb05d288b22be 42053e6304bc1751 edit 257 of seed 1, of fixtures/typed/records.kite
+b486decac9aa5815 42053e6304bc1751 edit 257 of seed 1, of fixtures/typed/records.kite
+b9d19f5705e767b8 42053e6304bc1751 edit 257 of seed 1, of fixtures/typed/records.kite
+0d7bfd81705ba34f 332514b6bb0c4098 edit 258 of seed 1, of fixtures/typed/folds.kite
+9d810b674c3ca0ac 332514b6bb0c4098 edit 258 of seed 1, of fixtures/typed/folds.kite
+d397713e793cfe83 332514b6bb0c4098 edit 258 of seed 1, of fixtures/typed/folds.kite
+da113d8665a5c202 332514b6bb0c4098 edit 258 of seed 1, of fixtures/typed/folds.kite
+0a654118069cbce8 15fc80a8c08a35cc edit 259 of seed 1, of fixtures/typed/arithmetic.kite
+121b5e5ae9dca45c 15fc80a8c08a35cc edit 259 of seed 1, of fixtures/typed/arithmetic.kite
+d317cd32c08dcc8c 15fc80a8c08a35cc edit 259 of seed 1, of fixtures/typed/arithmetic.kite
+e0ab93044c671a36 15fc80a8c08a35cc edit 259 of seed 1, of fixtures/typed/arithmetic.kite
+17488744357a5f4b 736b946722339508 edit 260 of seed 1, of fixtures/typed/arithmetic.kite
+26baf36c4565d649 41bfdbef11279e41 edit 260 of seed 1, of fixtures/typed/arithmetic.kite
+559797903185f228 82671e5768b32e91 edit 260 of seed 1, of fixtures/typed/arithmetic.kite
+b52bf30bcbe87ce2 1ef8108c83e3d26e edit 260 of seed 1, of fixtures/typed/arithmetic.kite
+02e143babd6d0492 25ee8dd88a36927a edit 261 of seed 1, of examples/rules.kite
+143f1735a5173fef 490bf68cfbf1607f edit 261 of seed 1, of examples/rules.kite
+982ef647245faea4 9e0162630cf7016a edit 261 of seed 1, of examples/rules.kite
+b1d38b0b9eb7a239 c9da53cae0ec3296 edit 261 of seed 1, of examples/rules.kite
+13b69099b75fddb4 fecada55506f8ec8 edit 262 of seed 1, of examples/rules.kite
+56db774b4616dbd5 fecada55506f8ec8 edit 262 of seed 1, of examples/rules.kite
+791bd2149cc75ba6 fecada55506f8ec8 edit 262 of seed 1, of examples/rules.kite
+8a43c38217aa0d1e fecada55506f8ec8 edit 262 of seed 1, of examples/rules.kite
+43d0e1a4e2a252bf 7fdc12574b7d29f9 edit 263 of seed 1, of input 0
+905d9914d1c15f24 7fdc12574b7d29f9 edit 263 of seed 1, of input 0
+b60ba39ab33b0fec 7fdc12574b7d29f9 edit 263 of seed 1, of input 0
+b9624dfbc8e17609 7fdc12574b7d29f9 edit 263 of seed 1, of input 0
+0df247c29d15918c 09fc49a7f8438fc2 edit 264 of seed 1, of examples/rules.kite
+1fde6daf8dcf7c9e 09fc49a7f8438fc2 edit 264 of seed 1, of examples/rules.kite
+76b8c33b99e84233 09fc49a7f8438fc2 edit 264 of seed 1, of examples/rules.kite
+c7ba2d483e08ce99 09fc49a7f8438fc2 edit 264 of seed 1, of examples/rules.kite
+3a023323ddef7d6c 8882452d3cb952cc edit 265 of seed 1, of input 0
+4dd6ec373824bc40 8882452d3cb952cc edit 265 of seed 1, of input 0
+a94d1145c8574197 8882452d3cb952cc edit 265 of seed 1, of input 0
+e425387f1aada7f4 8882452d3cb952cc edit 265 of seed 1, of input 0
+2f26a4efdd1f5a42 41bfdbef11279e41 edit 266 of seed 1, of fixtures/typed/arithmetic.kite
+378328430bf5426b 736b946722339508 edit 266 of seed 1, of fixtures/typed/arithmetic.kite
+3ebc74dbbff7421e 82671e5768b32e91 edit 266 of seed 1, of fixtures/typed/arithmetic.kite
+68ca230b3c4ebae7 28e925767bf9ebc9 edit 266 of seed 1, of fixtures/typed/arithmetic.kite
+99d763e4c9e8efff 56a85d1cc58bd78c edit 267 of seed 1, of examples/rules.kite
+ae98ec72ed586abd 56a85d1cc58bd78c edit 267 of seed 1, of examples/rules.kite
+b3f14e2f2d5f8f0a 56a85d1cc58bd78c edit 267 of seed 1, of examples/rules.kite
+c471d185dba91a87 56a85d1cc58bd78c edit 267 of seed 1, of examples/rules.kite
+297d807b40d78216 d2703b08ee20236a edit 268 of seed 1, of fixtures/typed/arithmetic.kite
+6a0aeb009859627a d2703b08ee20236a edit 268 of seed 1, of fixtures/typed/arithmetic.kite
+818b72de106b6227 d2703b08ee20236a edit 268 of seed 1, of fixtures/typed/arithmetic.kite
+ffbbcff80f0ecbb5 d2703b08ee20236a edit 268 of seed 1, of fixtures/typed/arithmetic.kite
+74b5314244186247 b1502ac34ed078ed edit 269 of seed 1, of fixtures/typed/records.kite
+b3b3cd9c33b2edf0 b1502ac34ed078ed edit 269 of seed 1, of fixtures/typed/records.kite
+bbb114c6828bd838 b1502ac34ed078ed edit 269 of seed 1, of fixtures/typed/records.kite
+c90df5e5d77774d6 b1502ac34ed078ed edit 269 of seed 1, of fixtures/typed/records.kite
+007b6a6f6394ecbc f476b0e8026e8c60 edit 270 of seed 1, of examples/rules.kite
+2ce4922ff4bfc9ea f476b0e8026e8c60 edit 270 of seed 1, of examples/rules.kite
+5994c654b30c86c6 f476b0e8026e8c60 edit 270 of seed 1, of examples/rules.kite
+83e2cbd0cd9f4adf f476b0e8026e8c60 edit 270 of seed 1, of examples/rules.kite
+025c194d61480444 795bc60c5ec6e9ab edit 271 of seed 1, of fixtures/typed/records.kite
+11ffaa64b2782182 795bc60c5ec6e9ab edit 271 of seed 1, of fixtures/typed/records.kite
+3cef06817ba60e15 795bc60c5ec6e9ab edit 271 of seed 1, of fixtures/typed/records.kite
+e56ba30f8b5b45ef 795bc60c5ec6e9ab edit 271 of seed 1, of fixtures/typed/records.kite
+41a3d48e9cfda706 abeb8f5c68590a20 edit 272 of seed 1, of fixtures/typed/records.kite
+96c22057592f75a9 bc55870c5a1e6064 edit 272 of seed 1, of fixtures/typed/records.kite
+9a47331a6fb2e7d9 3b4aee5729296e71 edit 272 of seed 1, of fixtures/typed/records.kite
+d80904e697c5e9a9 fb88d5a0993d3f11 edit 272 of seed 1, of fixtures/typed/records.kite
+1f753090e2602975 546b7bcd31d10bbb edit 273 of seed 1, of input 0
+44e158804f10a497 546b7bcd31d10bbb edit 273 of seed 1, of input 0
+5e98d7d74a3e2a43 546b7bcd31d10bbb edit 273 of seed 1, of input 0
+bc1f4da2d78edd59 546b7bcd31d10bbb edit 273 of seed 1, of input 0
+203a199103182639 4da911f9b3a0ec79 edit 274 of seed 1, of examples/rules.kite
+2df8734530bc7cc8 4da911f9b3a0ec79 edit 274 of seed 1, of examples/rules.kite
+8a86cd3821690ee1 4da911f9b3a0ec79 edit 274 of seed 1, of examples/rules.kite
+be7ec8dd75af2be0 4da911f9b3a0ec79 edit 274 of seed 1, of examples/rules.kite
+096996ca437c0b0e 4b4236f1d9be8b20 edit 275 of seed 1, of examples/rules.kite
+7d2c976d8c668907 4b4236f1d9be8b20 edit 275 of seed 1, of examples/rules.kite
+fc0a805135cf44ef 4b4236f1d9be8b20 edit 275 of seed 1, of examples/rules.kite
+fc26f768aef1c2ce 4b4236f1d9be8b20 edit 275 of seed 1, of examples/rules.kite
+14f1734beaf35f50 c0585d14593ad1e2 edit 276 of seed 1, of fixtures/typed/arithmetic.kite
+7a21b76f862bf485 c0585d14593ad1e2 edit 276 of seed 1, of fixtures/typed/arithmetic.kite
+8e316281272ea329 c0585d14593ad1e2 edit 276 of seed 1, of fixtures/typed/arithmetic.kite
+a8b018bcfc0d6b46 c0585d14593ad1e2 edit 276 of seed 1, of fixtures/typed/arithmetic.kite
+101a9738662f85d8 4e7e93dd3ff7613d edit 277 of seed 1, of fixtures/typed/scalars.kite
+3fc5953df279cf7f 4e7e93dd3ff7613d edit 277 of seed 1, of fixtures/typed/scalars.kite
+65116189b2b96945 4e7e93dd3ff7613d edit 277 of seed 1, of fixtures/typed/scalars.kite
+7732e40ba7ac20ca 4e7e93dd3ff7613d edit 277 of seed 1, of fixtures/typed/scalars.kite
+39092ebbd0d0b1b7 625813ae82b32997 edit 278 of seed 1, of fixtures/typed/folds.kite
+5277ea863d746364 625813ae82b32997 edit 278 of seed 1, of fixtures/typed/folds.kite
+a6607fd4c560064e 625813ae82b32997 edit 278 of seed 1, of fixtures/typed/folds.kite
+b3e8c3dc5cb604b3 625813ae82b32997 edit 278 of seed 1, of fixtures/typed/folds.kite
+0d19db6c877067cf 4f63ad39f556fd02 edit 279 of seed 1, of input 0
+6eb5c81072f421de 4f63ad39f556fd02 edit 279 of seed 1, of input 0
+c339ffca61375e7f 4f63ad39f556fd02 edit 279 of seed 1, of input 0
+cf9d9b79e7088135 4f63ad39f556fd02 edit 279 of seed 1, of input 0
+29f797228499d4ba 23b2b62dc8295bee edit 280 of seed 1, of fixtures/typed/records.kite
+62b775df3d4c55f8 23b2b62dc8295bee edit 280 of seed 1, of fixtures/typed/records.kite
+b403daeefe86f386 23b2b62dc8295bee edit 280 of seed 1, of fixtures/typed/records.kite
+b57e9c72c0555125 23b2b62dc8295bee edit 280 of seed 1, of fixtures/typed/records.kite
+1b975ed41bb3b35e 2df3b502c0587a7d edit 281 of seed 1, of input 0
+209cde14917dbd89 2df3b502c0587a7d edit 281 of seed 1, of input 0
+9719022ebbd1ae12 2df3b502c0587a7d edit 281 of seed 1, of input 0
+fd4b8bcb363cbb09 2df3b502c0587a7d edit 281 of seed 1, of input 0
+5363d228bf0ed962 c75ade6c7d1463e0 edit 282 of seed 1, of fixtures/typed/scalars.kite
+76b5438fc63aa3a0 c75ade6c7d1463e0 edit 282 of seed 1, of fixtures/typed/scalars.kite
+8977246b75c03c61 c75ade6c7d1463e0 edit 282 of seed 1, of fixtures/typed/scalars.kite
+db7fca49c0edd0af c75ade6c7d1463e0 edit 282 of seed 1, of fixtures/typed/scalars.kite
+1331a3b49003b0c6 490bf68cfbf1607f edit 283 of seed 1, of examples/rules.kite
+260287e2f4526974 c9da53cae0ec3296 edit 283 of seed 1, of examples/rules.kite
+5bf6b6559e4b6dfc 9e0162630cf7016a edit 283 of seed 1, of examples/rules.kite
+6fe7fb85fe938c2b 25ee8dd88a36927a edit 283 of seed 1, of examples/rules.kite
+3c5a2d6a396c2c62 c41dca596602df74 edit 284 of seed 1, of fixtures/typed/arithmetic.kite
+660ab02d52ec0590 c41dca596602df74 edit 284 of seed 1, of fixtures/typed/arithmetic.kite
+d0e0d520a11ace38 c41dca596602df74 edit 284 of seed 1, of fixtures/typed/arithmetic.kite
+e925a9b1283380e1 c41dca596602df74 edit 284 of seed 1, of fixtures/typed/arithmetic.kite
+2167447ded582f00 7194b185a9ca53b9 edit 285 of seed 1, of fixtures/typed/arithmetic.kite
+38d42ef9b11dd3e7 7194b185a9ca53b9 edit 285 of seed 1, of fixtures/typed/arithmetic.kite
+39bafc2521dbd326 7194b185a9ca53b9 edit 285 of seed 1, of fixtures/typed/arithmetic.kite
+9faef6368a9573f8 7194b185a9ca53b9 edit 285 of seed 1, of fixtures/typed/arithmetic.kite
+68b96ffb2e70cf08 350fb0ad3a96ce4a edit 286 of seed 1, of fixtures/typed/records.kite
+a4a7cff55a5c8c7b 350fb0ad3a96ce4a edit 286 of seed 1, of fixtures/typed/records.kite
+a9dc3ec993a07842 350fb0ad3a96ce4a edit 286 of seed 1, of fixtures/typed/records.kite
+fda025e7945c3828 350fb0ad3a96ce4a edit 286 of seed 1, of fixtures/typed/records.kite
+41f4c9f69276fbc9 4e044d826f71a562 edit 287 of seed 1, of fixtures/typed/arithmetic.kite
+5e68fc59cfba8728 4e044d826f71a562 edit 287 of seed 1, of fixtures/typed/arithmetic.kite
+aede260d57eeb9a4 4e044d826f71a562 edit 287 of seed 1, of fixtures/typed/arithmetic.kite
+ed3983cd67cf05ec 4e044d826f71a562 edit 287 of seed 1, of fixtures/typed/arithmetic.kite
+199ac10e4999a657 0f2bfb636fc188c6 edit 288 of seed 1, of input 0
+461af3db56c8840e 0f2bfb636fc188c6 edit 288 of seed 1, of input 0
+466e83fe634df22a 0f2bfb636fc188c6 edit 288 of seed 1, of input 0
+a8f2c49d62dfda00 0f2bfb636fc188c6 edit 288 of seed 1, of input 0
+0e2749d7067b657f 29aee674ac65016c edit 289 of seed 1, of fixtures/typed/records.kite
+4be62abb60427d75 29aee674ac65016c edit 289 of seed 1, of fixtures/typed/records.kite
+8fedc850610cf0fa 29aee674ac65016c edit 289 of seed 1, of fixtures/typed/records.kite
+93ff13913e421dc3 29aee674ac65016c edit 289 of seed 1, of fixtures/typed/records.kite
+219413ccf7f01910 3c22a45c4976ca53 edit 290 of seed 1, of fixtures/typed/scalars.kite
+d7a6ff3f39295180 3c22a45c4976ca53 edit 290 of seed 1, of fixtures/typed/scalars.kite
+de3b99bf4f32a46b 3c22a45c4976ca53 edit 290 of seed 1, of fixtures/typed/scalars.kite
+e162fd5c39ee06ec 3c22a45c4976ca53 edit 290 of seed 1, of fixtures/typed/scalars.kite
+916d31034dbd3976 8f80be2f7c157ede edit 291 of seed 1, of input 0
+94bfb940fa40551a 8f80be2f7c157ede edit 291 of seed 1, of input 0
+eee6c325fb18ed7f 8f80be2f7c157ede edit 291 of seed 1, of input 0
+ffa3c7ce91378a3a 8f80be2f7c157ede edit 291 of seed 1, of input 0
+2d601c52e99572f8 4f05a78735272ae7 edit 292 of seed 1, of fixtures/typed/arithmetic.kite
+521e59029f620c15 4f05a78735272ae7 edit 292 of seed 1, of fixtures/typed/arithmetic.kite
+7287b600e5923c8d 4f05a78735272ae7 edit 292 of seed 1, of fixtures/typed/arithmetic.kite
+b47368f511522570 4f05a78735272ae7 edit 292 of seed 1, of fixtures/typed/arithmetic.kite
+272252e451b010e6 8e1b66f44038fa69 edit 293 of seed 1, of fixtures/typed/records.kite
+6eaa519944b7b9ff 8e1b66f44038fa69 edit 293 of seed 1, of fixtures/typed/records.kite
+8e87c310963034b7 8e1b66f44038fa69 edit 293 of seed 1, of fixtures/typed/records.kite
+d602bb3e2c0eeec0 8e1b66f44038fa69 edit 293 of seed 1, of fixtures/typed/records.kite
+0de4eefc055b8224 6e46759aa053550e edit 294 of seed 1, of fixtures/typed/folds.kite
+1c09896134f3684b 6e46759aa053550e edit 294 of seed 1, of fixtures/typed/folds.kite
+a843c9de133bd767 6e46759aa053550e edit 294 of seed 1, of fixtures/typed/folds.kite
+e19156c2007daedc 6e46759aa053550e edit 294 of seed 1, of fixtures/typed/folds.kite
+1153ece10790e4c9 e8afb4157f1404ce edit 295 of seed 1, of input 0
+8cc8778feb4e90c1 e8afb4157f1404ce edit 295 of seed 1, of input 0
+ae79aae14eeef20f e8afb4157f1404ce edit 295 of seed 1, of input 0
+f202b130a4dbf885 e8afb4157f1404ce edit 295 of seed 1, of input 0
+2dc3aada7c3bfd9d 2bc56ca18dbb2976 edit 296 of seed 1, of fixtures/typed/records.kite
+59a25b50b413c18f 2bc56ca18dbb2976 edit 296 of seed 1, of fixtures/typed/records.kite
+aab899d4305b60c6 2bc56ca18dbb2976 edit 296 of seed 1, of fixtures/typed/records.kite
+e07676e65228c246 2bc56ca18dbb2976 edit 296 of seed 1, of fixtures/typed/records.kite
+494f0deb0b34beb7 3c22edf365eaed1b edit 297 of seed 1, of input 0
+611c623b5c786655 07b74b614763ab26 edit 297 of seed 1, of input 0
+b549ac44650b9e43 6c905c986155dfc9 edit 297 of seed 1, of input 0
+c67adc2cb5251ff9 e8a156b076dd0a12 edit 297 of seed 1, of input 0
+579c3ad6f445ed68 af47fea0b55df7b2 edit 298 of seed 1, of fixtures/typed/records.kite
+c2794d0a5a78f684 af47fea0b55df7b2 edit 298 of seed 1, of fixtures/typed/records.kite
+f24934bf9704d85d af47fea0b55df7b2 edit 298 of seed 1, of fixtures/typed/records.kite
+f2bdf5874cc522f3 af47fea0b55df7b2 edit 298 of seed 1, of fixtures/typed/records.kite
+089b7969753a331d 2d22c31451d76383 edit 299 of seed 1, of examples/rules.kite
+26fbcf3a16ae025f 2d22c31451d76383 edit 299 of seed 1, of examples/rules.kite
+94e8f3dee8bc9f4c 2d22c31451d76383 edit 299 of seed 1, of examples/rules.kite
+c18886fd532be5cf 2d22c31451d76383 edit 299 of seed 1, of examples/rules.kite
+1659ae2482d7375b d8caea550ee93896 edit 300 of seed 1, of fixtures/typed/folds.kite
+738070e3d0030e5c d8caea550ee93896 edit 300 of seed 1, of fixtures/typed/folds.kite
+be22e13348bc1b00 d8caea550ee93896 edit 300 of seed 1, of fixtures/typed/folds.kite
+ebb760ff817c9242 d8caea550ee93896 edit 300 of seed 1, of fixtures/typed/folds.kite
+8844e7a4faca50c7 78d36ad5e4c24155 edit 301 of seed 1, of fixtures/typed/arithmetic.kite
+a8ce6e75948eca73 78d36ad5e4c24155 edit 301 of seed 1, of fixtures/typed/arithmetic.kite
+b6fd661934d14cd7 78d36ad5e4c24155 edit 301 of seed 1, of fixtures/typed/arithmetic.kite
+fc879b084a88d952 78d36ad5e4c24155 edit 301 of seed 1, of fixtures/typed/arithmetic.kite
+323bbd7ca39ade3a 1913feb30c8eae0a edit 302 of seed 1, of examples/rules.kite
+84e264dccda3d69a 1913feb30c8eae0a edit 302 of seed 1, of examples/rules.kite
+987c486e21571800 1913feb30c8eae0a edit 302 of seed 1, of examples/rules.kite
+c6f72202d74987ad 1913feb30c8eae0a edit 302 of seed 1, of examples/rules.kite
+0eb7318699cadd75 9e7945cc251c5b8e edit 303 of seed 1, of examples/rules.kite
+25d028ec37dfdcbe 9e7945cc251c5b8e edit 303 of seed 1, of examples/rules.kite
+c4e083836e9d8fc6 9e7945cc251c5b8e edit 303 of seed 1, of examples/rules.kite
+e096151ae810c03a 9e7945cc251c5b8e edit 303 of seed 1, of examples/rules.kite
+333aacf5fd7b3529 3df68fde75ba63c3 edit 304 of seed 1, of examples/rules.kite
+3d991e5ce4772fb2 3df68fde75ba63c3 edit 304 of seed 1, of examples/rules.kite
+48f45371de7f2b51 3df68fde75ba63c3 edit 304 of seed 1, of examples/rules.kite
+de372f042b1e5464 3df68fde75ba63c3 edit 304 of seed 1, of examples/rules.kite
+372421bd86356e87 dfb0f386260f6910 edit 305 of seed 1, of fixtures/typed/folds.kite
+491a6d58059997ea dfb0f386260f6910 edit 305 of seed 1, of fixtures/typed/folds.kite
+f7e2b1e373baa79e dfb0f386260f6910 edit 305 of seed 1, of fixtures/typed/folds.kite
+f8c0616eaa644c34 dfb0f386260f6910 edit 305 of seed 1, of fixtures/typed/folds.kite
+6b78f560d2f20cb7 fb88d5a0993d3f11 edit 306 of seed 1, of fixtures/typed/records.kite
+720067cf8266b8b7 bc55870c5a1e6064 edit 306 of seed 1, of fixtures/typed/records.kite
+a5123fe4c9b56e27 3b4aee5729296e71 edit 306 of seed 1, of fixtures/typed/records.kite
+f22c8e5b6b3a9a43 abeb8f5c68590a20 edit 306 of seed 1, of fixtures/typed/records.kite
+7b4588c051731298 8b5902f4282491ea edit 307 of seed 1, of fixtures/typed/folds.kite
+b530e68c56742986 8b5902f4282491ea edit 307 of seed 1, of fixtures/typed/folds.kite
+b69b8634472a7196 8b5902f4282491ea edit 307 of seed 1, of fixtures/typed/folds.kite
+f7deb204774be396 8b5902f4282491ea edit 307 of seed 1, of fixtures/typed/folds.kite
+5fd30fa378f82b23 742273a6172d017e edit 308 of seed 1, of input 0
+6eeb9ad78c070841 742273a6172d017e edit 308 of seed 1, of input 0
+c7f95c3173a0f736 742273a6172d017e edit 308 of seed 1, of input 0
+f5ffce4876b63bfd 742273a6172d017e edit 308 of seed 1, of input 0
+2d46f2a3d3f87553 3e0582ffb55902d1 edit 309 of seed 1, of fixtures/typed/arithmetic.kite
+36c231da0b11f5e4 3e0582ffb55902d1 edit 309 of seed 1, of fixtures/typed/arithmetic.kite
+4f04e15dcf09cdb9 3e0582ffb55902d1 edit 309 of seed 1, of fixtures/typed/arithmetic.kite
+a8e25d6c98b301d3 3e0582ffb55902d1 edit 309 of seed 1, of fixtures/typed/arithmetic.kite
+2b370124eda0cde8 34e7f988ced30ab4 edit 310 of seed 1, of fixtures/typed/folds.kite
+46da5fee909a56dc 34e7f988ced30ab4 edit 310 of seed 1, of fixtures/typed/folds.kite
+4bfd06fd1bffa535 34e7f988ced30ab4 edit 310 of seed 1, of fixtures/typed/folds.kite
+4dae21388119e96b 34e7f988ced30ab4 edit 310 of seed 1, of fixtures/typed/folds.kite
+40b40f940a671cd1 3e75704233ae13a8 edit 311 of seed 1, of fixtures/typed/records.kite
+4635e53105c4e84b 3e75704233ae13a8 edit 311 of seed 1, of fixtures/typed/records.kite
+a6ac914f0840703d 3e75704233ae13a8 edit 311 of seed 1, of fixtures/typed/records.kite
+acdb33264ee72a85 3e75704233ae13a8 edit 311 of seed 1, of fixtures/typed/records.kite
+2d0a301ea1f13390 ee7a8fabd440d634 edit 312 of seed 1, of fixtures/typed/arithmetic.kite
+34a0543f2800767d ee7a8fabd440d634 edit 312 of seed 1, of fixtures/typed/arithmetic.kite
+5aa8438af47fc50f ee7a8fabd440d634 edit 312 of seed 1, of fixtures/typed/arithmetic.kite
+6f430fa726eca1e1 ee7a8fabd440d634 edit 312 of seed 1, of fixtures/typed/arithmetic.kite
+283327a12189380c a1833b7d47782fbb edit 313 of seed 1, of fixtures/typed/folds.kite
+62349361f8bf7931 a1833b7d47782fbb edit 313 of seed 1, of fixtures/typed/folds.kite
+e78ba613b24d2e18 a1833b7d47782fbb edit 313 of seed 1, of fixtures/typed/folds.kite
+f61b701c06988222 a1833b7d47782fbb edit 313 of seed 1, of fixtures/typed/folds.kite
+0c64f5ad14ecd99a 9bbd03a1c8c35daf edit 314 of seed 1, of examples/rules.kite
+59a01aa0fdb3fe48 9bbd03a1c8c35daf edit 314 of seed 1, of examples/rules.kite
+9f87a5c5fcc35144 9bbd03a1c8c35daf edit 314 of seed 1, of examples/rules.kite
+bf993194dff69f6a 9bbd03a1c8c35daf edit 314 of seed 1, of examples/rules.kite
+286f057a65271655 46e6b2a4a8089e35 edit 315 of seed 1, of fixtures/typed/scalars.kite
+2f0e090aa7df6bf7 46e6b2a4a8089e35 edit 315 of seed 1, of fixtures/typed/scalars.kite
+8223faf3b2375a39 46e6b2a4a8089e35 edit 315 of seed 1, of fixtures/typed/scalars.kite
+dd8c65d3feb6d074 46e6b2a4a8089e35 edit 315 of seed 1, of fixtures/typed/scalars.kite
+03213b5171228a7e 9b3239d6ad5fc7ac edit 316 of seed 1, of fixtures/typed/arithmetic.kite
+05b8a7b6c0707094 9b3239d6ad5fc7ac edit 316 of seed 1, of fixtures/typed/arithmetic.kite
+cae71d5a3f82c5a4 9b3239d6ad5fc7ac edit 316 of seed 1, of fixtures/typed/arithmetic.kite
+f3d2670253304df1 9b3239d6ad5fc7ac edit 316 of seed 1, of fixtures/typed/arithmetic.kite
+17e69dc9e9486a8a dcdc094e2570723d edit 317 of seed 1, of fixtures/typed/records.kite
+1d422cdc8ffdcae3 dcdc094e2570723d edit 317 of seed 1, of fixtures/typed/records.kite
+24cd5602593149b0 dcdc094e2570723d edit 317 of seed 1, of fixtures/typed/records.kite
+4e240e9cce888121 dcdc094e2570723d edit 317 of seed 1, of fixtures/typed/records.kite
+19104e39ce6f6ba0 da8848ac5b56946b edit 318 of seed 1, of fixtures/typed/arithmetic.kite
+3dfa9b2c4cd956e3 da8848ac5b56946b edit 318 of seed 1, of fixtures/typed/arithmetic.kite
+3f392c0e97986875 da8848ac5b56946b edit 318 of seed 1, of fixtures/typed/arithmetic.kite
+df1f24f6f91ab7ae da8848ac5b56946b edit 318 of seed 1, of fixtures/typed/arithmetic.kite
+61659bb49fb2e07b 7cc5d9d53420e2a3 edit 319 of seed 1, of fixtures/typed/scalars.kite
+8c4d31c115801f10 7cc5d9d53420e2a3 edit 319 of seed 1, of fixtures/typed/scalars.kite
+9a5fc83c66dcefd3 7cc5d9d53420e2a3 edit 319 of seed 1, of fixtures/typed/scalars.kite
+a71fa3930c0b8e47 7cc5d9d53420e2a3 edit 319 of seed 1, of fixtures/typed/scalars.kite
+5543abc3dc149e46 bf4ceea0efe21522 edit 320 of seed 1, of fixtures/typed/scalars.kite
+7aa357f370a75f50 bf4ceea0efe21522 edit 320 of seed 1, of fixtures/typed/scalars.kite
+9e74454677e900b5 bf4ceea0efe21522 edit 320 of seed 1, of fixtures/typed/scalars.kite
+c10ac6676f6b2831 bf4ceea0efe21522 edit 320 of seed 1, of fixtures/typed/scalars.kite
+3cf22d34ecfde626 707a671aa16a8d6b edit 321 of seed 1, of examples/rules.kite
+494da7442c9eb044 5eb84128ec1dbe96 edit 321 of seed 1, of examples/rules.kite
+5cb08b41638341ff f4af185b24bc622b edit 321 of seed 1, of examples/rules.kite
+6e31811345673bf0 25ee8dd88a36927a edit 321 of seed 1, of examples/rules.kite
+3c5a763bc3fe7a98 5edaa1832c6ee83c edit 322 of seed 1, of fixtures/typed/folds.kite
+ad44aa9157c12af9 5edaa1832c6ee83c edit 322 of seed 1, of fixtures/typed/folds.kite
+b554b1a92effaff0 5edaa1832c6ee83c edit 322 of seed 1, of fixtures/typed/folds.kite
+c07a3fc17e3a232a 5edaa1832c6ee83c edit 322 of seed 1, of fixtures/typed/folds.kite
+3da1cb008bab5485 005e0c55a75b65e0 edit 323 of seed 1, of input 0
+4ef1208cbd8d7e09 005e0c55a75b65e0 edit 323 of seed 1, of input 0
+926e1d2d81d92f81 005e0c55a75b65e0 edit 323 of seed 1, of input 0
+d42b009fdff5a431 005e0c55a75b65e0 edit 323 of seed 1, of input 0
+412777c65693098d ff3beff257138e0a edit 324 of seed 1, of examples/rules.kite
+4afdaad94d44e968 ff3beff257138e0a edit 324 of seed 1, of examples/rules.kite
+4fed424f1c5aba39 ff3beff257138e0a edit 324 of seed 1, of examples/rules.kite
+deef2b52e3cd6cb7 ff3beff257138e0a edit 324 of seed 1, of examples/rules.kite
+0225b6fc8b445c02 bcadd5df3664dac2 edit 325 of seed 1, of fixtures/typed/arithmetic.kite
+2f9a9ecc62c516be bcadd5df3664dac2 edit 325 of seed 1, of fixtures/typed/arithmetic.kite
+6b3db6cc6c4a63f7 bcadd5df3664dac2 edit 325 of seed 1, of fixtures/typed/arithmetic.kite
+97a692124e54ea07 bcadd5df3664dac2 edit 325 of seed 1, of fixtures/typed/arithmetic.kite
+04a557c84b26b720 abbf6bc7cacfec70 edit 326 of seed 1, of fixtures/typed/records.kite
+13ffb9ea8d7579fa abbf6bc7cacfec70 edit 326 of seed 1, of fixtures/typed/records.kite
+6500b54da3ff02e5 abbf6bc7cacfec70 edit 326 of seed 1, of fixtures/typed/records.kite
+86b438bb790290a7 abbf6bc7cacfec70 edit 326 of seed 1, of fixtures/typed/records.kite
+705fce5b75048cb3 052d9de6e02f10c2 edit 327 of seed 1, of input 0
+9d613ca5a8c33ec9 052d9de6e02f10c2 edit 327 of seed 1, of input 0
+f532675bfe5f5f9b 052d9de6e02f10c2 edit 327 of seed 1, of input 0
+fd9ed91a8d36535f 052d9de6e02f10c2 edit 327 of seed 1, of input 0
+0143b8713bac0893 d946c583cc2f2125 edit 328 of seed 1, of fixtures/typed/records.kite
+372f6267f7248d84 d946c583cc2f2125 edit 328 of seed 1, of fixtures/typed/records.kite
+5df7fbea358b8983 d946c583cc2f2125 edit 328 of seed 1, of fixtures/typed/records.kite
+82bbb7f04d98b2c7 d946c583cc2f2125 edit 328 of seed 1, of fixtures/typed/records.kite
+356fc766a99c1c32 2d7246a4d53a7511 edit 329 of seed 1, of fixtures/typed/records.kite
+b2bab4f961e19be4 2d7246a4d53a7511 edit 329 of seed 1, of fixtures/typed/records.kite
+ca8feec16ddf2496 2d7246a4d53a7511 edit 329 of seed 1, of fixtures/typed/records.kite
+fe8ca53c6968e0e4 2d7246a4d53a7511 edit 329 of seed 1, of fixtures/typed/records.kite
+47ce26d7b4ccccff 433e9e1c8690aff4 edit 330 of seed 1, of fixtures/typed/scalars.kite
+97014294767468f1 433e9e1c8690aff4 edit 330 of seed 1, of fixtures/typed/scalars.kite
+dce88f00a783ac47 433e9e1c8690aff4 edit 330 of seed 1, of fixtures/typed/scalars.kite
+eeeb2ba902b5d05d 433e9e1c8690aff4 edit 330 of seed 1, of fixtures/typed/scalars.kite
+57d66a812d8ca8d1 a5fb6b7237453501 edit 331 of seed 1, of input 0
+6c3054a2f3a7d071 a5fb6b7237453501 edit 331 of seed 1, of input 0
+9e7c711fa26e39c7 a5fb6b7237453501 edit 331 of seed 1, of input 0
+ad8b27b7339687f2 a5fb6b7237453501 edit 331 of seed 1, of input 0
+1d4b8bc435c5939e 36d79e7f785d9a43 edit 332 of seed 1, of fixtures/typed/records.kite
+27d67061033c09d2 36d79e7f785d9a43 edit 332 of seed 1, of fixtures/typed/records.kite
+9b01bef44372e39b 36d79e7f785d9a43 edit 332 of seed 1, of fixtures/typed/records.kite
+f5fb1193ee1551d0 36d79e7f785d9a43 edit 332 of seed 1, of fixtures/typed/records.kite
+a7713564407e7d4d be5448560a84200d edit 333 of seed 1, of fixtures/typed/folds.kite
+b3c635d5be278dca be5448560a84200d edit 333 of seed 1, of fixtures/typed/folds.kite
+c7bc31ba4e796183 be5448560a84200d edit 333 of seed 1, of fixtures/typed/folds.kite
+d41956dbcc8b6b54 be5448560a84200d edit 333 of seed 1, of fixtures/typed/folds.kite
+0889d49a4b35d950 f50f3a91012ba5cc edit 334 of seed 1, of fixtures/typed/folds.kite
+a9979cb11c911606 f50f3a91012ba5cc edit 334 of seed 1, of fixtures/typed/folds.kite
+b4e92f9cc0431013 f50f3a91012ba5cc edit 334 of seed 1, of fixtures/typed/folds.kite
+fd67129fd582a69e f50f3a91012ba5cc edit 334 of seed 1, of fixtures/typed/folds.kite
+61e6f5242560444a f05171cb38ebef00 edit 335 of seed 1, of fixtures/typed/folds.kite
+7056123d63e98658 f05171cb38ebef00 edit 335 of seed 1, of fixtures/typed/folds.kite
+8fa47532e4ada56a f05171cb38ebef00 edit 335 of seed 1, of fixtures/typed/folds.kite
+fc2f73148c80a7c2 f05171cb38ebef00 edit 335 of seed 1, of fixtures/typed/folds.kite
+839f70464d3c166a 95665602ed2ca8dd edit 336 of seed 1, of fixtures/typed/scalars.kite
+b38f284a560a6afe 95665602ed2ca8dd edit 336 of seed 1, of fixtures/typed/scalars.kite
+e726a66f7773243f 95665602ed2ca8dd edit 336 of seed 1, of fixtures/typed/scalars.kite
+eeb5f468a3bbb497 95665602ed2ca8dd edit 336 of seed 1, of fixtures/typed/scalars.kite
+1d84d11ec05c1bb2 991407aabcb2f736 edit 337 of seed 1, of fixtures/typed/scalars.kite
+5180efe9cf5d7ba1 991407aabcb2f736 edit 337 of seed 1, of fixtures/typed/scalars.kite
+aef48a9e46860d1e 991407aabcb2f736 edit 337 of seed 1, of fixtures/typed/scalars.kite
+df277ddf23026db3 991407aabcb2f736 edit 337 of seed 1, of fixtures/typed/scalars.kite
+550f8e0f85589104 290ae9c8bd4ebebf edit 338 of seed 1, of fixtures/typed/scalars.kite
+8bcede637a15b0c2 290ae9c8bd4ebebf edit 338 of seed 1, of fixtures/typed/scalars.kite
+e17129453d37c490 290ae9c8bd4ebebf edit 338 of seed 1, of fixtures/typed/scalars.kite
+e8d0d13f873c271a 290ae9c8bd4ebebf edit 338 of seed 1, of fixtures/typed/scalars.kite
+064d0906041d848e 5fc8d2f66b675e89 edit 339 of seed 1, of examples/rules.kite
+86b55c9d8789cf85 5fc8d2f66b675e89 edit 339 of seed 1, of examples/rules.kite
+8ed9e1f1a3d214f9 5fc8d2f66b675e89 edit 339 of seed 1, of examples/rules.kite
+9038c04ed71a6187 5fc8d2f66b675e89 edit 339 of seed 1, of examples/rules.kite
+033fe67b7ff45b12 9db2f45a637d1b86 edit 340 of seed 1, of fixtures/typed/records.kite
+694658e5c4613ef0 9db2f45a637d1b86 edit 340 of seed 1, of fixtures/typed/records.kite
+94b4d8bbf7588708 9db2f45a637d1b86 edit 340 of seed 1, of fixtures/typed/records.kite
+bab0b3a685c5404e 9db2f45a637d1b86 edit 340 of seed 1, of fixtures/typed/records.kite
+4a43b129efa44f47 8cee13ed7a9fe5bb edit 341 of seed 1, of fixtures/typed/arithmetic.kite
+8f854d83cfd4d029 8cee13ed7a9fe5bb edit 341 of seed 1, of fixtures/typed/arithmetic.kite
+b239b093bb33eaf3 8cee13ed7a9fe5bb edit 341 of seed 1, of fixtures/typed/arithmetic.kite
+c1ba8adafb1d854a 8cee13ed7a9fe5bb edit 341 of seed 1, of fixtures/typed/arithmetic.kite
+2310c776985f2050 41bfdbef11279e41 edit 342 of seed 1, of fixtures/typed/arithmetic.kite
+6cbf740796da910b 1ef8108c83e3d26e edit 342 of seed 1, of fixtures/typed/arithmetic.kite
+9c06cdd72157ad31 82671e5768b32e91 edit 342 of seed 1, of fixtures/typed/arithmetic.kite
+b1a71cc1b55b4138 736b946722339508 edit 342 of seed 1, of fixtures/typed/arithmetic.kite
+22c62634191b4167 c8bb73bf45bf6841 edit 343 of seed 1, of fixtures/typed/arithmetic.kite
+5f7546966c911c3f c8bb73bf45bf6841 edit 343 of seed 1, of fixtures/typed/arithmetic.kite
+c87d20019eb3e8d5 c8bb73bf45bf6841 edit 343 of seed 1, of fixtures/typed/arithmetic.kite
+eb624786a5f2fc13 c8bb73bf45bf6841 edit 343 of seed 1, of fixtures/typed/arithmetic.kite
+46d6563b69335d4e 9d386853d31d5224 edit 344 of seed 1, of examples/rules.kite
+8fd73b66fcd5545b 9d386853d31d5224 edit 344 of seed 1, of examples/rules.kite
+b798a51f4bf1aa1f 9d386853d31d5224 edit 344 of seed 1, of examples/rules.kite
+d904ed699b6ea67d 9d386853d31d5224 edit 344 of seed 1, of examples/rules.kite
+04f3fa8f5689276f 5a528beaaec43d9d edit 345 of seed 1, of examples/rules.kite
+12e276e5dacc95d6 5a528beaaec43d9d edit 345 of seed 1, of examples/rules.kite
+19f5479c4ea43cf9 5a528beaaec43d9d edit 345 of seed 1, of examples/rules.kite
+83dfe7f4b96277ba 5a528beaaec43d9d edit 345 of seed 1, of examples/rules.kite
+392341be48572f96 3e12e69d15201b4e edit 346 of seed 1, of input 0
+c04891518a349f7e 3e12e69d15201b4e edit 346 of seed 1, of input 0
+de9e48f68272755e 3e12e69d15201b4e edit 346 of seed 1, of input 0
+e51d764eee4b7091 3e12e69d15201b4e edit 346 of seed 1, of input 0
+3d95633f4c1158cd 3e15b5ac2f5b3e0e edit 347 of seed 1, of fixtures/typed/scalars.kite
+4d6686737a2e50f7 3e15b5ac2f5b3e0e edit 347 of seed 1, of fixtures/typed/scalars.kite
+8c7420eb62318b3b 3e15b5ac2f5b3e0e edit 347 of seed 1, of fixtures/typed/scalars.kite
+c3b9597916bd105f 3e15b5ac2f5b3e0e edit 347 of seed 1, of fixtures/typed/scalars.kite
+122767da6829705b b3356ab07f94ac2c edit 348 of seed 1, of fixtures/typed/folds.kite
+8c1a1ba49fec23b6 b3356ab07f94ac2c edit 348 of seed 1, of fixtures/typed/folds.kite
+ed6eac1ac913a796 b3356ab07f94ac2c edit 348 of seed 1, of fixtures/typed/folds.kite
+f8a21cd997a9b16f b3356ab07f94ac2c edit 348 of seed 1, of fixtures/typed/folds.kite
+13e0497e846080a2 490bf68cfbf1607f edit 349 of seed 1, of examples/rules.kite
+3e33684829591347 9e0162630cf7016a edit 349 of seed 1, of examples/rules.kite
+9d57bb4e98675b91 c9da53cae0ec3296 edit 349 of seed 1, of examples/rules.kite
+ebe03a68a600be58 25ee8dd88a36927a edit 349 of seed 1, of examples/rules.kite
+0c4ab7a9503eec55 99276202de78351f edit 350 of seed 1, of fixtures/typed/folds.kite
+3b86b94f1b62bc43 99276202de78351f edit 350 of seed 1, of fixtures/typed/folds.kite
+d120d6fab5e1fd2f 99276202de78351f edit 350 of seed 1, of fixtures/typed/folds.kite
+ef3e5051b7975968 99276202de78351f edit 350 of seed 1, of fixtures/typed/folds.kite
+211cbb168a986130 375de6c97627e4db edit 351 of seed 1, of fixtures/typed/folds.kite
+5a367474ca321960 375de6c97627e4db edit 351 of seed 1, of fixtures/typed/folds.kite
+92bd45bec58bd05a 375de6c97627e4db edit 351 of seed 1, of fixtures/typed/folds.kite
+ec21cef9e08723fc 375de6c97627e4db edit 351 of seed 1, of fixtures/typed/folds.kite
+92ec63d7962a4db0 d4d31c21ed20e9d3 edit 352 of seed 1, of fixtures/typed/folds.kite
+959fdfaff07577ec d4d31c21ed20e9d3 edit 352 of seed 1, of fixtures/typed/folds.kite
+b4f5b1d4d8d02a54 d4d31c21ed20e9d3 edit 352 of seed 1, of fixtures/typed/folds.kite
+d32d6007d34d3539 d4d31c21ed20e9d3 edit 352 of seed 1, of fixtures/typed/folds.kite
+19d14742eef9074f 1c6740939e2a75a1 edit 353 of seed 1, of fixtures/typed/records.kite
+3f2bab0fb7641a17 1c6740939e2a75a1 edit 353 of seed 1, of fixtures/typed/records.kite
+d5288d24bf500f6b 1c6740939e2a75a1 edit 353 of seed 1, of fixtures/typed/records.kite
+f57bfff9c08d7b48 1c6740939e2a75a1 edit 353 of seed 1, of fixtures/typed/records.kite
+960bf8a3e2910a4b 212b64168d2cc358 edit 354 of seed 1, of examples/rules.kite
+d62662a149b65928 212b64168d2cc358 edit 354 of seed 1, of examples/rules.kite
+eb69556634cd3df2 212b64168d2cc358 edit 354 of seed 1, of examples/rules.kite
+fd28db543a08a1fa 212b64168d2cc358 edit 354 of seed 1, of examples/rules.kite
+061aa00069057ee1 a55f52dd9adfdfed edit 355 of seed 1, of fixtures/typed/arithmetic.kite
+2b093a52659dc70a a55f52dd9adfdfed edit 355 of seed 1, of fixtures/typed/arithmetic.kite
+6764dc8853ca2a24 a55f52dd9adfdfed edit 355 of seed 1, of fixtures/typed/arithmetic.kite
+b6215083a7a72059 a55f52dd9adfdfed edit 355 of seed 1, of fixtures/typed/arithmetic.kite
+0c5b8ae333645a51 695f9df9406fbfa8 edit 356 of seed 1, of input 0
+2988f9ad11efc32a 695f9df9406fbfa8 edit 356 of seed 1, of input 0
+2994105d6f7d4d64 695f9df9406fbfa8 edit 356 of seed 1, of input 0
+4ca09c820395e9c1 695f9df9406fbfa8 edit 356 of seed 1, of input 0
+0ff76c098924885a 791cdc46a7d58fb5 edit 357 of seed 1, of examples/rules.kite
+23a14dcdfbd7fa92 791cdc46a7d58fb5 edit 357 of seed 1, of examples/rules.kite
+b31a1d505afe91e8 791cdc46a7d58fb5 edit 357 of seed 1, of examples/rules.kite
+cefa8e78382a0adb 791cdc46a7d58fb5 edit 357 of seed 1, of examples/rules.kite
+0e95238cb2d53d82 b251bdc9dc5fd1c4 edit 358 of seed 1, of fixtures/typed/scalars.kite
+80e99dfceb2fe8b6 b251bdc9dc5fd1c4 edit 358 of seed 1, of fixtures/typed/scalars.kite
+85f8b72606955a78 b251bdc9dc5fd1c4 edit 358 of seed 1, of fixtures/typed/scalars.kite
+f45b72f47e8dafc4 b251bdc9dc5fd1c4 edit 358 of seed 1, of fixtures/typed/scalars.kite
+0f670a009a24de3a 5933f6d9b2902430 edit 359 of seed 1, of input 0
+722372e108eecdfe 5933f6d9b2902430 edit 359 of seed 1, of input 0
+bb2b5fca55ec896d 5933f6d9b2902430 edit 359 of seed 1, of input 0
+e0f2262a12995f34 5933f6d9b2902430 edit 359 of seed 1, of input 0
+02214f7a2f7e137a b0033e31600641be edit 360 of seed 1, of examples/rules.kite
+7eaedc91afd7c45c b0033e31600641be edit 360 of seed 1, of examples/rules.kite
+f298f342691cfde5 b0033e31600641be edit 360 of seed 1, of examples/rules.kite
+f424b132d02f889a b0033e31600641be edit 360 of seed 1, of examples/rules.kite
+906c0a863a484afe c50a1312287b0de6 edit 361 of seed 1, of fixtures/typed/records.kite
+b99bbab9803f2fac c50a1312287b0de6 edit 361 of seed 1, of fixtures/typed/records.kite
+cfcc4ac12f534563 c50a1312287b0de6 edit 361 of seed 1, of fixtures/typed/records.kite
+f9010d8921395f6b c50a1312287b0de6 edit 361 of seed 1, of fixtures/typed/records.kite
+3c3727b7006b2f13 e8a90b2bd90393db edit 362 of seed 1, of examples/rules.kite
+5e3f4e65e8aead0a e8a90b2bd90393db edit 362 of seed 1, of examples/rules.kite
+695cace3a276615d e8a90b2bd90393db edit 362 of seed 1, of examples/rules.kite
+dbba9acabeb5ca23 e8a90b2bd90393db edit 362 of seed 1, of examples/rules.kite
+29fd8852a0fbc817 73d732f11bc0136c edit 363 of seed 1, of fixtures/typed/arithmetic.kite
+2c32316e6b85d5e6 73d732f11bc0136c edit 363 of seed 1, of fixtures/typed/arithmetic.kite
+7a4c9dd6c8299fe2 73d732f11bc0136c edit 363 of seed 1, of fixtures/typed/arithmetic.kite
+839c695a0ff214dc 73d732f11bc0136c edit 363 of seed 1, of fixtures/typed/arithmetic.kite
+3d2b3df6c8e8455b a17b306de009bbcf edit 364 of seed 1, of fixtures/typed/records.kite
+72e643de885cf938 a17b306de009bbcf edit 364 of seed 1, of fixtures/typed/records.kite
+9c09ac8cff483b85 a17b306de009bbcf edit 364 of seed 1, of fixtures/typed/records.kite
+fa6339e0fc09f854 a17b306de009bbcf edit 364 of seed 1, of fixtures/typed/records.kite
+0235e19c4fe76e28 e95c4edb6c2a305f edit 365 of seed 1, of input 0
+038a3c71ceaa57a9 e95c4edb6c2a305f edit 365 of seed 1, of input 0
+17c9f06b55914953 e95c4edb6c2a305f edit 365 of seed 1, of input 0
+5d0af24d43dbdfe4 e95c4edb6c2a305f edit 365 of seed 1, of input 0
+0eedc1aefefe7d28 7439d2842590c336 edit 366 of seed 1, of fixtures/typed/scalars.kite
+1aecd2dd2b6e1104 7439d2842590c336 edit 366 of seed 1, of fixtures/typed/scalars.kite
+a94ad2cf48b918dc 7439d2842590c336 edit 366 of seed 1, of fixtures/typed/scalars.kite
+e06f3a02c9545954 7439d2842590c336 edit 366 of seed 1, of fixtures/typed/scalars.kite
+32c5bbea4ff26115 a245914cec4c21e6 edit 367 of seed 1, of fixtures/typed/folds.kite
+a39a130553e53a1e a245914cec4c21e6 edit 367 of seed 1, of fixtures/typed/folds.kite
+b97f1433105f2930 a245914cec4c21e6 edit 367 of seed 1, of fixtures/typed/folds.kite
+c667d8d5728025ec a245914cec4c21e6 edit 367 of seed 1, of fixtures/typed/folds.kite
+5d6e06c494866b15 f6fec81483a1a9db edit 368 of seed 1, of fixtures/typed/scalars.kite
+79a5606bc5768e1f f6fec81483a1a9db edit 368 of seed 1, of fixtures/typed/scalars.kite
+8527e80a101c77ec f6fec81483a1a9db edit 368 of seed 1, of fixtures/typed/scalars.kite
+c757d333658520c1 f6fec81483a1a9db edit 368 of seed 1, of fixtures/typed/scalars.kite
+246097a4e5e34164 5b508cfbe77cac98 edit 369 of seed 1, of fixtures/typed/arithmetic.kite
+85b30b476cb9c744 5b508cfbe77cac98 edit 369 of seed 1, of fixtures/typed/arithmetic.kite
+a47be7bc5c2af6b1 5b508cfbe77cac98 edit 369 of seed 1, of fixtures/typed/arithmetic.kite
+c6c48a76be63cabc 5b508cfbe77cac98 edit 369 of seed 1, of fixtures/typed/arithmetic.kite
+22b1082d8ef7a479 4492aeb9beb25d2c edit 370 of seed 1, of examples/rules.kite
+273e6a3b023beb54 4492aeb9beb25d2c edit 370 of seed 1, of examples/rules.kite
+5e1e3835a44f45f5 4492aeb9beb25d2c edit 370 of seed 1, of examples/rules.kite
+7f0fd1be710b2831 4492aeb9beb25d2c edit 370 of seed 1, of examples/rules.kite
+3609095f34ed1c67 2dc4c4456dbf3102 edit 371 of seed 1, of input 0
+8aa1d4d9aed2bdfb 2dc4c4456dbf3102 edit 371 of seed 1, of input 0
+99f0a6678819a0c0 2dc4c4456dbf3102 edit 371 of seed 1, of input 0
+ea3de562bf2219cd 2dc4c4456dbf3102 edit 371 of seed 1, of input 0
+0d05e5cb7affbe61 44f44b8a49ce16c9 edit 372 of seed 1, of input 0
+372711c042e64fda 44f44b8a49ce16c9 edit 372 of seed 1, of input 0
+c4c6252c0eb76436 44f44b8a49ce16c9 edit 372 of seed 1, of input 0
+e9dea7f4db25a276 44f44b8a49ce16c9 edit 372 of seed 1, of input 0
+6d3fab1249c71156 f7dcb5dc2cec2480 edit 373 of seed 1, of examples/rules.kite
+a6a3d79f91766d72 f7dcb5dc2cec2480 edit 373 of seed 1, of examples/rules.kite
+cd52e3c64acf15e4 f7dcb5dc2cec2480 edit 373 of seed 1, of examples/rules.kite
+e2bd6ab110de4a6e f7dcb5dc2cec2480 edit 373 of seed 1, of examples/rules.kite
+0d3cc1a0eddac49f 0161ecf8d3fec902 edit 374 of seed 1, of fixtures/typed/records.kite
+83b74090befbd35e 0161ecf8d3fec902 edit 374 of seed 1, of fixtures/typed/records.kite
+9fd48070aa02dc81 0161ecf8d3fec902 edit 374 of seed 1, of fixtures/typed/records.kite
+e2586953ea46621a 0161ecf8d3fec902 edit 374 of seed 1, of fixtures/typed/records.kite
+3a1574dcf851e4c1 30c5b18b0b0d8cfa edit 375 of seed 1, of fixtures/typed/scalars.kite
+6993aeaee3d39b22 30c5b18b0b0d8cfa edit 375 of seed 1, of fixtures/typed/scalars.kite
+9319c6679657d680 30c5b18b0b0d8cfa edit 375 of seed 1, of fixtures/typed/scalars.kite
+ce738453f3bbcf65 30c5b18b0b0d8cfa edit 375 of seed 1, of fixtures/typed/scalars.kite
+046fce0635ef8d78 2af0037ab7cf36f8 edit 376 of seed 1, of fixtures/typed/records.kite
+b64693b9d306d12c 2af0037ab7cf36f8 edit 376 of seed 1, of fixtures/typed/records.kite
+c69259d5de322432 2af0037ab7cf36f8 edit 376 of seed 1, of fixtures/typed/records.kite
+f43fee6d5bc8b849 2af0037ab7cf36f8 edit 376 of seed 1, of fixtures/typed/records.kite
+0a350b9eb16a4318 e955cc6b3ece39ff edit 377 of seed 1, of fixtures/typed/scalars.kite
+7e8d5fc964f4b365 e955cc6b3ece39ff edit 377 of seed 1, of fixtures/typed/scalars.kite
+be2655908be5ffd1 e955cc6b3ece39ff edit 377 of seed 1, of fixtures/typed/scalars.kite
+e1a3012b27e47ade e955cc6b3ece39ff edit 377 of seed 1, of fixtures/typed/scalars.kite
+0bce768c4826f9dc 0cf6029a393787da edit 378 of seed 1, of examples/rules.kite
+3c4368d011ec326c 0cf6029a393787da edit 378 of seed 1, of examples/rules.kite
+83e9082bf904a946 0cf6029a393787da edit 378 of seed 1, of examples/rules.kite
+a9d108fe748890a2 0cf6029a393787da edit 378 of seed 1, of examples/rules.kite
+768770dbeb8497cb 219212ac62ae4531 edit 379 of seed 1, of fixtures/typed/folds.kite
+7d460b60769a8408 219212ac62ae4531 edit 379 of seed 1, of fixtures/typed/folds.kite
+aa110b20338f1e1b 219212ac62ae4531 edit 379 of seed 1, of fixtures/typed/folds.kite
+c228b887fd754f3d 219212ac62ae4531 edit 379 of seed 1, of fixtures/typed/folds.kite
+04fa0ed3f2509847 1bd91f726c6b1f83 edit 380 of seed 1, of fixtures/typed/records.kite
+12e384b820a94764 1bd91f726c6b1f83 edit 380 of seed 1, of fixtures/typed/records.kite
+478e92f6dc28909c 1bd91f726c6b1f83 edit 380 of seed 1, of fixtures/typed/records.kite
+4800d1fe67118f35 1bd91f726c6b1f83 edit 380 of seed 1, of fixtures/typed/records.kite
+1d8f4a9d71044db4 37c687bf7c6b5f88 edit 381 of seed 1, of fixtures/typed/folds.kite
+257773ed22876e24 37c687bf7c6b5f88 edit 381 of seed 1, of fixtures/typed/folds.kite
+749b3cd4b8772060 37c687bf7c6b5f88 edit 381 of seed 1, of fixtures/typed/folds.kite
+f619ffd1764de2ad 37c687bf7c6b5f88 edit 381 of seed 1, of fixtures/typed/folds.kite
+07983f1ae26298e4 7933ef7032dad32a edit 382 of seed 1, of fixtures/typed/records.kite
+879adadef1feac49 7933ef7032dad32a edit 382 of seed 1, of fixtures/typed/records.kite
+be65a15b9829d9e6 7933ef7032dad32a edit 382 of seed 1, of fixtures/typed/records.kite
+e5d6e4d53d6c6357 7933ef7032dad32a edit 382 of seed 1, of fixtures/typed/records.kite
+18a7b7ef38d2cf6c 8fec974e226956c8 edit 383 of seed 1, of input 0
+2343498c306b7260 8fec974e226956c8 edit 383 of seed 1, of input 0
+9727f0653d9de199 8fec974e226956c8 edit 383 of seed 1, of input 0
+b163780984d25787 8fec974e226956c8 edit 383 of seed 1, of input 0
+34258cafce8f5342 a671e40b4fd3ea61 edit 384 of seed 1, of examples/rules.kite
+a21c46ede278754b a671e40b4fd3ea61 edit 384 of seed 1, of examples/rules.kite
+d16505fbb0d6ca90 a671e40b4fd3ea61 edit 384 of seed 1, of examples/rules.kite
+f5a2746656fc69e5 a671e40b4fd3ea61 edit 384 of seed 1, of examples/rules.kite
+2756b663906ed290 9a7db6f667321c5c edit 385 of seed 1, of fixtures/typed/folds.kite
+4433f3e0fc3ea87b 9a7db6f667321c5c edit 385 of seed 1, of fixtures/typed/folds.kite
+4cf947f252eb349a 9a7db6f667321c5c edit 385 of seed 1, of fixtures/typed/folds.kite
+69ab463086d19092 9a7db6f667321c5c edit 385 of seed 1, of fixtures/typed/folds.kite
+3b089030b3a4f0ae af9fc4b62bf93fc7 edit 386 of seed 1, of input 0
+59876bb0f1343b3f af9fc4b62bf93fc7 edit 386 of seed 1, of input 0
+f4d83db836713c33 af9fc4b62bf93fc7 edit 386 of seed 1, of input 0
+f7926d1b7b8217f5 af9fc4b62bf93fc7 edit 386 of seed 1, of input 0
+1188bee165f33032 40a07fc08caaac3c edit 387 of seed 1, of fixtures/typed/scalars.kite
+271d1f278dc7d509 015269f0b4ca3263 edit 387 of seed 1, of fixtures/typed/scalars.kite
+a3c0d476fb24e05b 984f1afa4a24655a edit 387 of seed 1, of fixtures/typed/scalars.kite
+d5bcdc2995960b9a da48ed31decf405a edit 387 of seed 1, of fixtures/typed/scalars.kite
+1c2bc574cb3ac381 9bc893fc99af5f15 edit 388 of seed 1, of examples/rules.kite
+b5e943f5eabb33fc 9bc893fc99af5f15 edit 388 of seed 1, of examples/rules.kite
+cd4d984f8684b2d1 9bc893fc99af5f15 edit 388 of seed 1, of examples/rules.kite
+dd6a60b2ffe5cbd4 9bc893fc99af5f15 edit 388 of seed 1, of examples/rules.kite
+06e1657ee9409287 649cc1cbdb13bae7 edit 389 of seed 1, of examples/rules.kite
+4cb6f965fd56d32a 649cc1cbdb13bae7 edit 389 of seed 1, of examples/rules.kite
+b11f3841d2846a7d 649cc1cbdb13bae7 edit 389 of seed 1, of examples/rules.kite
+e24f69184cc08d0f 649cc1cbdb13bae7 edit 389 of seed 1, of examples/rules.kite
+658850cc1bfad0e5 6ef0a619344033fe edit 390 of seed 1, of fixtures/typed/arithmetic.kite
+6d78cd78cbe3c961 6ef0a619344033fe edit 390 of seed 1, of fixtures/typed/arithmetic.kite
+b3667e0c03190165 6ef0a619344033fe edit 390 of seed 1, of fixtures/typed/arithmetic.kite
+d6e3a2bf6ad11095 6ef0a619344033fe edit 390 of seed 1, of fixtures/typed/arithmetic.kite
+0861fe9267465e77 3f87ecc194cf3a76 edit 391 of seed 1, of fixtures/typed/records.kite
+284cf013f91e3939 3f87ecc194cf3a76 edit 391 of seed 1, of fixtures/typed/records.kite
+7de2489d3a888781 3f87ecc194cf3a76 edit 391 of seed 1, of fixtures/typed/records.kite
+92877f4e671014eb 3f87ecc194cf3a76 edit 391 of seed 1, of fixtures/typed/records.kite
+3e544fd88ce0a646 f98440c1c7960ac3 edit 392 of seed 1, of input 0
+41c0cd5285af85cb f98440c1c7960ac3 edit 392 of seed 1, of input 0
+55c50d5eb8f661ee f98440c1c7960ac3 edit 392 of seed 1, of input 0
+8b684862b01af90e f98440c1c7960ac3 edit 392 of seed 1, of input 0
+07f3770daf387bc6 181932481e20b795 edit 393 of seed 1, of input 0
+32bf6d43a6e0ea93 181932481e20b795 edit 393 of seed 1, of input 0
+a7c34d0aa8bb7e97 181932481e20b795 edit 393 of seed 1, of input 0
+e09dc1ae3a947862 181932481e20b795 edit 393 of seed 1, of input 0
+c4c351f7b120f370 22367b61fa5e0124 edit 394 of seed 1, of input 0
+dc18aef087f4c96a 22367b61fa5e0124 edit 394 of seed 1, of input 0
+e6fa98ddbaf9e6a9 22367b61fa5e0124 edit 394 of seed 1, of input 0
+fa8c3d79a26db3c9 22367b61fa5e0124 edit 394 of seed 1, of input 0
+17c0f6acf6c48344 c1a3bb325b964e6f edit 395 of seed 1, of input 0
+2906bfc662f4d5b5 c1a3bb325b964e6f edit 395 of seed 1, of input 0
+413dbb63ec6eab5b c1a3bb325b964e6f edit 395 of seed 1, of input 0
+d5b2620c90bb9c38 c1a3bb325b964e6f edit 395 of seed 1, of input 0
+85e4ac99be43ca1a 4530e85e3b1d251a edit 396 of seed 1, of examples/rules.kite
+bde2cabe6ebbff79 4530e85e3b1d251a edit 396 of seed 1, of examples/rules.kite
+c5310f688e96e248 4530e85e3b1d251a edit 396 of seed 1, of examples/rules.kite
+cedeea1cd7263a8a 4530e85e3b1d251a edit 396 of seed 1, of examples/rules.kite
+2810541f287e4020 fdec5148259e750a edit 397 of seed 1, of fixtures/typed/records.kite
+661962063d8be1f4 fdec5148259e750a edit 397 of seed 1, of fixtures/typed/records.kite
+7d9dd5f716eaa6bf fdec5148259e750a edit 397 of seed 1, of fixtures/typed/records.kite
+8959249f15dfba84 fdec5148259e750a edit 397 of seed 1, of fixtures/typed/records.kite
+166b02c70380dfaa eaa49025d39f4fc4 edit 398 of seed 1, of fixtures/typed/arithmetic.kite
+2d8405b899c6d2c5 eaa49025d39f4fc4 edit 398 of seed 1, of fixtures/typed/arithmetic.kite
+527bdcb808e0cce6 eaa49025d39f4fc4 edit 398 of seed 1, of fixtures/typed/arithmetic.kite
+8a44ba10e32f9f14 eaa49025d39f4fc4 edit 398 of seed 1, of fixtures/typed/arithmetic.kite
+5cd65c955869980d 43a64a4ec0ea84f7 edit 399 of seed 1, of fixtures/typed/records.kite
+8a0325f941e904ad 43a64a4ec0ea84f7 edit 399 of seed 1, of fixtures/typed/records.kite
+dfdfb953a01821e2 43a64a4ec0ea84f7 edit 399 of seed 1, of fixtures/typed/records.kite
+fd3d0fd2cd866d14 43a64a4ec0ea84f7 edit 399 of seed 1, of fixtures/typed/records.kite
+35ab31d5b8e0dcfe e76b4f0b9372db46 edit 400 of seed 1, of fixtures/typed/arithmetic.kite
+389243da24e7f3d9 e76b4f0b9372db46 edit 400 of seed 1, of fixtures/typed/arithmetic.kite
+a36b26106fa8d528 e76b4f0b9372db46 edit 400 of seed 1, of fixtures/typed/arithmetic.kite
+f57b1013dc176ec4 e76b4f0b9372db46 edit 400 of seed 1, of fixtures/typed/arithmetic.kite
+2ef7e9ef6e2ec799 0009aebf80b7264f edit 401 of seed 1, of fixtures/typed/records.kite
+7bfba5c4471a7998 0009aebf80b7264f edit 401 of seed 1, of fixtures/typed/records.kite
+8b6b17b75370a149 0009aebf80b7264f edit 401 of seed 1, of fixtures/typed/records.kite
+e73288ad81d8ebb0 0009aebf80b7264f edit 401 of seed 1, of fixtures/typed/records.kite
+00db47be9fa7e154 a41a30beaeaecc2b edit 402 of seed 1, of fixtures/typed/scalars.kite
+79e00a28e41fec78 a41a30beaeaecc2b edit 402 of seed 1, of fixtures/typed/scalars.kite
+972ad79c9acb2c94 a41a30beaeaecc2b edit 402 of seed 1, of fixtures/typed/scalars.kite
+c89e2ee8098080ae a41a30beaeaecc2b edit 402 of seed 1, of fixtures/typed/scalars.kite
+3f69b3277944c51a 95c93532e5996842 edit 403 of seed 1, of fixtures/typed/arithmetic.kite
+43855b71052cf8a0 95c93532e5996842 edit 403 of seed 1, of fixtures/typed/arithmetic.kite
+4eed2a94c4dad72e 95c93532e5996842 edit 403 of seed 1, of fixtures/typed/arithmetic.kite
+b2e5b5e4e21fc555 95c93532e5996842 edit 403 of seed 1, of fixtures/typed/arithmetic.kite
+158f03fb3d5d3568 da48ed31decf405a edit 404 of seed 1, of fixtures/typed/scalars.kite
+398eaa930b9dffa6 015269f0b4ca3263 edit 404 of seed 1, of fixtures/typed/scalars.kite
+7caac3de6a85dc4e 40a07fc08caaac3c edit 404 of seed 1, of fixtures/typed/scalars.kite
+cddc4142e3f2ceb0 984f1afa4a24655a edit 404 of seed 1, of fixtures/typed/scalars.kite
+0bb6e58927d74b3c b07125cd7e3bc9bd edit 405 of seed 1, of fixtures/typed/scalars.kite
+6e762cbfe7822314 b07125cd7e3bc9bd edit 405 of seed 1, of fixtures/typed/scalars.kite
+e81a0f7a89397f07 b07125cd7e3bc9bd edit 405 of seed 1, of fixtures/typed/scalars.kite
+fa09be1a41071200 b07125cd7e3bc9bd edit 405 of seed 1, of fixtures/typed/scalars.kite
+265e1ae91a22c25c cbda3e2ca1a3dd2b edit 406 of seed 1, of input 0
+7a6ad74c8e5ccac8 cbda3e2ca1a3dd2b edit 406 of seed 1, of input 0
+a305af6767425087 cbda3e2ca1a3dd2b edit 406 of seed 1, of input 0
+bb379f0b6638ee52 cbda3e2ca1a3dd2b edit 406 of seed 1, of input 0
+2e9e2d841ab94e50 3da3275886d32253 edit 407 of seed 1, of examples/rules.kite
+40867f4c4f862c93 3da3275886d32253 edit 407 of seed 1, of examples/rules.kite
+c27e237b7f1e05d5 3da3275886d32253 edit 407 of seed 1, of examples/rules.kite
+ef26b30e794a336b 3da3275886d32253 edit 407 of seed 1, of examples/rules.kite
+0ceb8e249d30c81e a80e2ba1c816200c edit 408 of seed 1, of examples/rules.kite
+29b6c53ef2e2dcc5 a80e2ba1c816200c edit 408 of seed 1, of examples/rules.kite
+729ea1b98c2c5ea3 a80e2ba1c816200c edit 408 of seed 1, of examples/rules.kite
+c49f4d04169f3557 a80e2ba1c816200c edit 408 of seed 1, of examples/rules.kite
+438c16e959274933 d00297e3671323ec edit 409 of seed 1, of fixtures/typed/records.kite
+6835817eef11fcc0 d00297e3671323ec edit 409 of seed 1, of fixtures/typed/records.kite
+bb77e1553272f9c0 d00297e3671323ec edit 409 of seed 1, of fixtures/typed/records.kite
+e6b2f5dd3856c118 d00297e3671323ec edit 409 of seed 1, of fixtures/typed/records.kite
+1ac3802305893268 827a7b24a753000f edit 410 of seed 1, of fixtures/typed/scalars.kite
+3bc22ad0c6ff8801 827a7b24a753000f edit 410 of seed 1, of fixtures/typed/scalars.kite
+62b1ab922d084c9b 827a7b24a753000f edit 410 of seed 1, of fixtures/typed/scalars.kite
+d9d387f4e5feb1a6 827a7b24a753000f edit 410 of seed 1, of fixtures/typed/scalars.kite
+574952ff1fa7c32b 6b7276e1ab77a3c7 edit 411 of seed 1, of fixtures/typed/scalars.kite
+c371c2b1888920a0 6b7276e1ab77a3c7 edit 411 of seed 1, of fixtures/typed/scalars.kite
+c86c07b9bb72eda1 6b7276e1ab77a3c7 edit 411 of seed 1, of fixtures/typed/scalars.kite
+e6c90b3ad762638e 6b7276e1ab77a3c7 edit 411 of seed 1, of fixtures/typed/scalars.kite
+794f83b93a09a753 e6edce5cdcd48822 edit 412 of seed 1, of fixtures/typed/folds.kite
+8ea0e29a576c7125 e6edce5cdcd48822 edit 412 of seed 1, of fixtures/typed/folds.kite
+b37ef456702ca81f e6edce5cdcd48822 edit 412 of seed 1, of fixtures/typed/folds.kite
+baa81bb3b7d2c721 e6edce5cdcd48822 edit 412 of seed 1, of fixtures/typed/folds.kite
+1cea5baa590b3ae2 652864f34e9bd35f edit 413 of seed 1, of fixtures/typed/scalars.kite
+57583db8d0dd9ea3 652864f34e9bd35f edit 413 of seed 1, of fixtures/typed/scalars.kite
+5c79b35224491079 652864f34e9bd35f edit 413 of seed 1, of fixtures/typed/scalars.kite
+b1e5361f81cfbd4a 652864f34e9bd35f edit 413 of seed 1, of fixtures/typed/scalars.kite
+08190483cf27915d 7d523027dcdb3b84 edit 414 of seed 1, of fixtures/typed/scalars.kite
+6ba3d958e71a23e5 7d523027dcdb3b84 edit 414 of seed 1, of fixtures/typed/scalars.kite
+7069ea969c31fefc 7d523027dcdb3b84 edit 414 of seed 1, of fixtures/typed/scalars.kite
+e8859ae5aa0f7ef9 7d523027dcdb3b84 edit 414 of seed 1, of fixtures/typed/scalars.kite
+1b594b8d1badacab 1e1511e5c85ca6c9 edit 415 of seed 1, of fixtures/typed/arithmetic.kite
+a836affbdea95d35 1e1511e5c85ca6c9 edit 415 of seed 1, of fixtures/typed/arithmetic.kite
+d4a76e82a82ff3f8 1e1511e5c85ca6c9 edit 415 of seed 1, of fixtures/typed/arithmetic.kite
+ea998b9c8343cfe1 1e1511e5c85ca6c9 edit 415 of seed 1, of fixtures/typed/arithmetic.kite
+3684177aacda75e7 716c6c9529517168 edit 416 of seed 1, of fixtures/typed/arithmetic.kite
+4f03dce9635b0f04 716c6c9529517168 edit 416 of seed 1, of fixtures/typed/arithmetic.kite
+82104af02509c7a8 716c6c9529517168 edit 416 of seed 1, of fixtures/typed/arithmetic.kite
+ac12e3866c04e3e2 716c6c9529517168 edit 416 of seed 1, of fixtures/typed/arithmetic.kite
+114c2f2dcb576596 ed5da04d8f731e55 edit 417 of seed 1, of fixtures/typed/records.kite
+2641bfdf3c836464 ed5da04d8f731e55 edit 417 of seed 1, of fixtures/typed/records.kite
+397ae0f710f69af7 ed5da04d8f731e55 edit 417 of seed 1, of fixtures/typed/records.kite
+e3ace71e6ae214bf ed5da04d8f731e55 edit 417 of seed 1, of fixtures/typed/records.kite
+0aea866f08c0c794 fb88d5a0993d3f11 edit 418 of seed 1, of fixtures/typed/records.kite
+8ae6e8528dfd6dd7 abeb8f5c68590a20 edit 418 of seed 1, of fixtures/typed/records.kite
+923fb23ab8e3c4a7 bc55870c5a1e6064 edit 418 of seed 1, of fixtures/typed/records.kite
+ee27ae431b5b6c05 3b4aee5729296e71 edit 418 of seed 1, of fixtures/typed/records.kite
+2c591a8bbce79e2e 1600466cea9f017d edit 419 of seed 1, of fixtures/typed/records.kite
+37bba47dd3c3b87f 1600466cea9f017d edit 419 of seed 1, of fixtures/typed/records.kite
+792ca7a2b83362f5 1600466cea9f017d edit 419 of seed 1, of fixtures/typed/records.kite
+d44c6b5a298e485d 1600466cea9f017d edit 419 of seed 1, of fixtures/typed/records.kite
+0c89bc0cb9d09d56 736b946722339508 edit 420 of seed 1, of fixtures/typed/arithmetic.kite
+18f5e89569dbfc33 82671e5768b32e91 edit 420 of seed 1, of fixtures/typed/arithmetic.kite
+3b4c9c40b8b455cc 1ef8108c83e3d26e edit 420 of seed 1, of fixtures/typed/arithmetic.kite
+6960c1e24ffc4a9c 41bfdbef11279e41 edit 420 of seed 1, of fixtures/typed/arithmetic.kite
+259efac6c0b36a75 97516f00d35d4684 edit 421 of seed 1, of fixtures/typed/scalars.kite
+a4010769451cb2b6 97516f00d35d4684 edit 421 of seed 1, of fixtures/typed/scalars.kite
+e06094fd0bd1a306 97516f00d35d4684 edit 421 of seed 1, of fixtures/typed/scalars.kite
+f293f955d0441055 97516f00d35d4684 edit 421 of seed 1, of fixtures/typed/scalars.kite
+53ee2795595c1b27 bc55870c5a1e6064 edit 422 of seed 1, of fixtures/typed/records.kite
+b97a4c54adf5403e fb88d5a0993d3f11 edit 422 of seed 1, of fixtures/typed/records.kite
+dfcd373a9d003b45 3b4aee5729296e71 edit 422 of seed 1, of fixtures/typed/records.kite
+f3a438936daec4c0 abeb8f5c68590a20 edit 422 of seed 1, of fixtures/typed/records.kite
+3d322a963415b582 f25c2bcdab21bcdf edit 423 of seed 1, of fixtures/typed/folds.kite
+9c1587d56475000a f25c2bcdab21bcdf edit 423 of seed 1, of fixtures/typed/folds.kite
+abe9e4dc04fadddf f25c2bcdab21bcdf edit 423 of seed 1, of fixtures/typed/folds.kite
+b423f1aea86a5d9f f25c2bcdab21bcdf edit 423 of seed 1, of fixtures/typed/folds.kite
+1025a03dd880aa2b 5f0680d6c3809c09 edit 424 of seed 1, of input 0
+11df1f3729ac4f2f 5f0680d6c3809c09 edit 424 of seed 1, of input 0
+555950408ce596cd 5f0680d6c3809c09 edit 424 of seed 1, of input 0
+85f0d18c3d808ac8 5f0680d6c3809c09 edit 424 of seed 1, of input 0
+632e8b88d7e79143 386b98affd84140d edit 425 of seed 1, of fixtures/typed/folds.kite
+a8eecc7a666ab3fb 386b98affd84140d edit 425 of seed 1, of fixtures/typed/folds.kite
+c635cd17dd23ea74 386b98affd84140d edit 425 of seed 1, of fixtures/typed/folds.kite
+d175994d6cd4426e 386b98affd84140d edit 425 of seed 1, of fixtures/typed/folds.kite
+5bf63c1a6de60dea c55cf348c375d5be edit 426 of seed 1, of examples/rules.kite
+6502d6729a32fb78 c55cf348c375d5be edit 426 of seed 1, of examples/rules.kite
+8cd4757ffc5e18f4 c55cf348c375d5be edit 426 of seed 1, of examples/rules.kite
+e6cd579330f82816 c55cf348c375d5be edit 426 of seed 1, of examples/rules.kite
+4f3b88b5927d9eca 23cb1bc0d59bb1cc edit 427 of seed 1, of examples/rules.kite
+60919d846ba40a48 23cb1bc0d59bb1cc edit 427 of seed 1, of examples/rules.kite
+b7b2f8e38866ff06 23cb1bc0d59bb1cc edit 427 of seed 1, of examples/rules.kite
+bef47399c0a5b8f7 23cb1bc0d59bb1cc edit 427 of seed 1, of examples/rules.kite
+164cfdef45ffb1ba d64270385ba0af45 edit 428 of seed 1, of fixtures/typed/arithmetic.kite
+862f56df344202de d64270385ba0af45 edit 428 of seed 1, of fixtures/typed/arithmetic.kite
+9de830ccec27d62d d64270385ba0af45 edit 428 of seed 1, of fixtures/typed/arithmetic.kite
+d3832da254612fed d64270385ba0af45 edit 428 of seed 1, of fixtures/typed/arithmetic.kite
+7b3a1c85dbf94665 07295b12a624ecfc edit 429 of seed 1, of fixtures/typed/arithmetic.kite
+91659d6f67846c1f 07295b12a624ecfc edit 429 of seed 1, of fixtures/typed/arithmetic.kite
+9fa9d9f13e6022c3 07295b12a624ecfc edit 429 of seed 1, of fixtures/typed/arithmetic.kite
+b005a010203527ad 07295b12a624ecfc edit 429 of seed 1, of fixtures/typed/arithmetic.kite
+34ed9fdca0352fb3 4b8ff6ed9bbd9871 edit 430 of seed 1, of fixtures/typed/records.kite
+57bf007a09d53758 4b8ff6ed9bbd9871 edit 430 of seed 1, of fixtures/typed/records.kite
+683b59489a5bca26 4b8ff6ed9bbd9871 edit 430 of seed 1, of fixtures/typed/records.kite
+e14bd1b0f649eba8 4b8ff6ed9bbd9871 edit 430 of seed 1, of fixtures/typed/records.kite
+23199bac93a36094 b2b0d0e26ff96cc7 edit 431 of seed 1, of fixtures/typed/folds.kite
+48bd1d509c6fd673 b2b0d0e26ff96cc7 edit 431 of seed 1, of fixtures/typed/folds.kite
+6746040a7dcafd27 b2b0d0e26ff96cc7 edit 431 of seed 1, of fixtures/typed/folds.kite
+cbcc92f81af355fa b2b0d0e26ff96cc7 edit 431 of seed 1, of fixtures/typed/folds.kite
+0a68ab845d63ef00 aca09349b0cae9b2 edit 432 of seed 1, of fixtures/typed/scalars.kite
+65e68b068852b608 aca09349b0cae9b2 edit 432 of seed 1, of fixtures/typed/scalars.kite
+663ceec7ee94df64 aca09349b0cae9b2 edit 432 of seed 1, of fixtures/typed/scalars.kite
+d2cf1473b25eab4f aca09349b0cae9b2 edit 432 of seed 1, of fixtures/typed/scalars.kite
+0c39dc1c350e5a3c 57f5571540bc2c89 edit 434 of seed 1, of input 0
+8d7f87b4ae42bdc3 57f5571540bc2c89 edit 434 of seed 1, of input 0
+c1c22dedcab6543d 57f5571540bc2c89 edit 434 of seed 1, of input 0
+ee180327cc5221fe 57f5571540bc2c89 edit 434 of seed 1, of input 0
+745f8ea0266950d9 f3877e8415d39af9 edit 435 of seed 1, of fixtures/typed/folds.kite
+d1579edae699f796 f3877e8415d39af9 edit 435 of seed 1, of fixtures/typed/folds.kite
+d9aeb04ff645445a f3877e8415d39af9 edit 435 of seed 1, of fixtures/typed/folds.kite
+da915cc15b0a9fca f3877e8415d39af9 edit 435 of seed 1, of fixtures/typed/folds.kite
+1c299c7fbadd703a edc7c8a4566cd6f4 edit 436 of seed 1, of fixtures/typed/folds.kite
+427b695d065a0496 edc7c8a4566cd6f4 edit 436 of seed 1, of fixtures/typed/folds.kite
+521349e0bb71d582 edc7c8a4566cd6f4 edit 436 of seed 1, of fixtures/typed/folds.kite
+f411cb603068396d edc7c8a4566cd6f4 edit 436 of seed 1, of fixtures/typed/folds.kite
+1a77523e0ce04575 b1331e63cd54b9ee edit 437 of seed 1, of fixtures/typed/scalars.kite
+374de0cc093f6e5b b1331e63cd54b9ee edit 437 of seed 1, of fixtures/typed/scalars.kite
+5821f5c999c632ab b1331e63cd54b9ee edit 437 of seed 1, of fixtures/typed/scalars.kite
+ff8ba204b74af78d b1331e63cd54b9ee edit 437 of seed 1, of fixtures/typed/scalars.kite
+22fcc4a724f335d5 ac7c4a6313cf6e1e edit 438 of seed 1, of fixtures/typed/folds.kite
+8064a318da7f6e45 ac7c4a6313cf6e1e edit 438 of seed 1, of fixtures/typed/folds.kite
+fc037882c152dfd5 ac7c4a6313cf6e1e edit 438 of seed 1, of fixtures/typed/folds.kite
+feda251817c6d997 ac7c4a6313cf6e1e edit 438 of seed 1, of fixtures/typed/folds.kite
+1a9b9c3e2ef945fd 40a07fc08caaac3c edit 439 of seed 1, of fixtures/typed/scalars.kite
+727a139c9567a04c 984f1afa4a24655a edit 439 of seed 1, of fixtures/typed/scalars.kite
+8669400a0b654d2a da48ed31decf405a edit 439 of seed 1, of fixtures/typed/scalars.kite
+ed70f034fc5b178b 015269f0b4ca3263 edit 439 of seed 1, of fixtures/typed/scalars.kite
+0179d26192df3fd0 19c19c00a21c2bd6 edit 440 of seed 1, of fixtures/typed/arithmetic.kite
+025aa122032c2467 19c19c00a21c2bd6 edit 440 of seed 1, of fixtures/typed/arithmetic.kite
+03ce7745ed9e4f9b 19c19c00a21c2bd6 edit 440 of seed 1, of fixtures/typed/arithmetic.kite
+55c81e8e90f366b4 19c19c00a21c2bd6 edit 440 of seed 1, of fixtures/typed/arithmetic.kite
+01f3d1587eb1cb27 adffe71cf9951c65 edit 441 of seed 1, of examples/rules.kite
+0ee870b5b081a5e6 adffe71cf9951c65 edit 441 of seed 1, of examples/rules.kite
+497c8b5e260c58bf adffe71cf9951c65 edit 441 of seed 1, of examples/rules.kite
+d50a80c47bcec5fc adffe71cf9951c65 edit 441 of seed 1, of examples/rules.kite
+5d4b80c9642bd682 1ef8108c83e3d26e edit 442 of seed 1, of fixtures/typed/arithmetic.kite
+8e92ce9b5e20d9c8 736b946722339508 edit 442 of seed 1, of fixtures/typed/arithmetic.kite
+b54644d01323a37d 82671e5768b32e91 edit 442 of seed 1, of fixtures/typed/arithmetic.kite
+e0a8fa15d4f39034 41bfdbef11279e41 edit 442 of seed 1, of fixtures/typed/arithmetic.kite
+62cde2f9102cdde0 58deca8639b0af8f edit 443 of seed 1, of input 0
+7273ac2c2b767234 58deca8639b0af8f edit 443 of seed 1, of input 0
+9b22b2c518232707 58deca8639b0af8f edit 443 of seed 1, of input 0
+df8aa4f93600a3c4 58deca8639b0af8f edit 443 of seed 1, of input 0
+12acd5b18d303459 ea1328d0344b1d20 edit 444 of seed 1, of fixtures/typed/arithmetic.kite
+2bcfdead00d22eef ea1328d0344b1d20 edit 444 of seed 1, of fixtures/typed/arithmetic.kite
+a6a0f66c983b8c73 ea1328d0344b1d20 edit 444 of seed 1, of fixtures/typed/arithmetic.kite
+ade88eed53600931 ea1328d0344b1d20 edit 444 of seed 1, of fixtures/typed/arithmetic.kite
+20b5bc5231f6b961 f67e4d8473daec2b edit 445 of seed 1, of fixtures/typed/scalars.kite
+8124696fdaf51d84 f67e4d8473daec2b edit 445 of seed 1, of fixtures/typed/scalars.kite
+b08a3d65f1e4ffab f67e4d8473daec2b edit 445 of seed 1, of fixtures/typed/scalars.kite
+bdc0e47f656f47db f67e4d8473daec2b edit 445 of seed 1, of fixtures/typed/scalars.kite
+7d1fef712301f8ae e8a156b076dd0a12 edit 446 of seed 1, of input 0
+97a78705fa290f06 b5ac1dded7a627a2 edit 446 of seed 1, of input 0
+c59ab1d3edaf7862 77b5360bc41a663f edit 446 of seed 1, of input 0
+cd4d1d987a902602 e79e2623d7509c85 edit 446 of seed 1, of input 0
+94afb29a70faa6af 7884fd66d85f5387 edit 447 of seed 1, of fixtures/typed/folds.kite
+a51d45bc4ce95db5 7884fd66d85f5387 edit 447 of seed 1, of fixtures/typed/folds.kite
+e32964d10b7406c6 7884fd66d85f5387 edit 447 of seed 1, of fixtures/typed/folds.kite
+eb939ca5830eeea3 7884fd66d85f5387 edit 447 of seed 1, of fixtures/typed/folds.kite
+3b6c9b95d5e2550a c9da53cae0ec3296 edit 448 of seed 1, of examples/rules.kite
+55fa8d6900a3b814 490bf68cfbf1607f edit 448 of seed 1, of examples/rules.kite
+8bcb92b6412b958f 9e0162630cf7016a edit 448 of seed 1, of examples/rules.kite
+df3d00884802ac70 25ee8dd88a36927a edit 448 of seed 1, of examples/rules.kite
+a89a2d5e4ae9b5f1 fe2007cd3e872b96 edit 449 of seed 1, of examples/rules.kite
+e51fde8e5c1bdb05 fe2007cd3e872b96 edit 449 of seed 1, of examples/rules.kite
+e9653bbb66f1ed07 fe2007cd3e872b96 edit 449 of seed 1, of examples/rules.kite
+f389d879c4d3aa21 fe2007cd3e872b96 edit 449 of seed 1, of examples/rules.kite
+09035242f3e0c5b5 4902c9542be2b20b edit 450 of seed 1, of input 0
+47eb7d96fb130f3d 4902c9542be2b20b edit 450 of seed 1, of input 0
+637c4befdc1afe10 4902c9542be2b20b edit 450 of seed 1, of input 0
+da61cd566cde1428 4902c9542be2b20b edit 450 of seed 1, of input 0
+6f5651a724ac70ab 34c0907fb10d0dfa edit 451 of seed 1, of fixtures/typed/arithmetic.kite
+8af0d97d8597aa60 34c0907fb10d0dfa edit 451 of seed 1, of fixtures/typed/arithmetic.kite
+cb8d39e90e762798 34c0907fb10d0dfa edit 451 of seed 1, of fixtures/typed/arithmetic.kite
+ed592fab522df46e 34c0907fb10d0dfa edit 451 of seed 1, of fixtures/typed/arithmetic.kite
+0b64921495a9c8f5 ffed0fbe212569c9 edit 452 of seed 1, of fixtures/typed/arithmetic.kite
+820b85110c16280e ffed0fbe212569c9 edit 452 of seed 1, of fixtures/typed/arithmetic.kite
+ddbc03b797f397f3 ffed0fbe212569c9 edit 452 of seed 1, of fixtures/typed/arithmetic.kite
+f90c4635405d7d4b ffed0fbe212569c9 edit 452 of seed 1, of fixtures/typed/arithmetic.kite
+5c9bc4ae5d3dc313 1beda7e52185dbc9 edit 453 of seed 1, of examples/rules.kite
+63a850ffe86d0e1a 1beda7e52185dbc9 edit 453 of seed 1, of examples/rules.kite
+71eed0d6bd4da114 1beda7e52185dbc9 edit 453 of seed 1, of examples/rules.kite
+9a3ad1eb2855a162 1beda7e52185dbc9 edit 453 of seed 1, of examples/rules.kite
+28c97b7d7a756694 2c52926e96b6b91d edit 454 of seed 1, of fixtures/typed/arithmetic.kite
+6760f610b46c5783 2c52926e96b6b91d edit 454 of seed 1, of fixtures/typed/arithmetic.kite
+b0b693a03b139a32 2c52926e96b6b91d edit 454 of seed 1, of fixtures/typed/arithmetic.kite
+d64169fb95ab7a1a 2c52926e96b6b91d edit 454 of seed 1, of fixtures/typed/arithmetic.kite
+32edc0ae278de33c 932b11dd0cdc0f1d edit 455 of seed 1, of fixtures/typed/folds.kite
+510c5aaa724a866d 932b11dd0cdc0f1d edit 455 of seed 1, of fixtures/typed/folds.kite
+7a7ad7a47dd942c5 932b11dd0cdc0f1d edit 455 of seed 1, of fixtures/typed/folds.kite
+bfb4ce3d6538fb04 932b11dd0cdc0f1d edit 455 of seed 1, of fixtures/typed/folds.kite
+042569da5eff495b d7294e4cf47b0fcd edit 456 of seed 1, of fixtures/typed/folds.kite
+1a7c40badad06990 03fe73b451d88f98 edit 456 of seed 1, of fixtures/typed/folds.kite
+5c79c5d14c95901b 065f396d970d51c9 edit 456 of seed 1, of fixtures/typed/folds.kite
+cd36b00f3d361288 cdc4acb35035ab12 edit 456 of seed 1, of fixtures/typed/folds.kite
+22a8aac281fce190 73fc122b27b752a3 edit 457 of seed 1, of fixtures/typed/scalars.kite
+31c7c9ca0bab35bf 73fc122b27b752a3 edit 457 of seed 1, of fixtures/typed/scalars.kite
+682b6f8f199569e9 73fc122b27b752a3 edit 457 of seed 1, of fixtures/typed/scalars.kite
+a996d96e713d3eb5 73fc122b27b752a3 edit 457 of seed 1, of fixtures/typed/scalars.kite
+159c4a53957cd447 6c905c986155dfc9 edit 458 of seed 1, of input 0
+1d27685daa683643 e8a156b076dd0a12 edit 458 of seed 1, of input 0
+6c51dad2e250e831 3c22edf365eaed1b edit 458 of seed 1, of input 0
+c22b4d375e5555bd 07b74b614763ab26 edit 458 of seed 1, of input 0
+5f7998d7efc0fcca f5949a1ee8787930 edit 459 of seed 1, of fixtures/typed/folds.kite
+b33b890341dec74c f5949a1ee8787930 edit 459 of seed 1, of fixtures/typed/folds.kite
+d3c117edcdcb36f6 f5949a1ee8787930 edit 459 of seed 1, of fixtures/typed/folds.kite
+f1753e0d27e3bcdd f5949a1ee8787930 edit 459 of seed 1, of fixtures/typed/folds.kite
+05f92e3766b4d84d f75c165d3f39193c edit 460 of seed 1, of fixtures/typed/scalars.kite
+3990fbb069816a1b f75c165d3f39193c edit 460 of seed 1, of fixtures/typed/scalars.kite
+92c6f340721f2596 f75c165d3f39193c edit 460 of seed 1, of fixtures/typed/scalars.kite
+f356d4b078f91025 f75c165d3f39193c edit 460 of seed 1, of fixtures/typed/scalars.kite
+15a08fd26be52e37 1840b9692411dd0a edit 461 of seed 1, of fixtures/typed/scalars.kite
+5bcbeff40a70fe0a 1840b9692411dd0a edit 461 of seed 1, of fixtures/typed/scalars.kite
+759b6ad6349f9497 1840b9692411dd0a edit 461 of seed 1, of fixtures/typed/scalars.kite
+92c0f773b6c687c0 1840b9692411dd0a edit 461 of seed 1, of fixtures/typed/scalars.kite
+3b7e6f45bf06c021 25ee8dd88a36927a edit 462 of seed 1, of examples/rules.kite
+4c6950e6abf26313 490bf68cfbf1607f edit 462 of seed 1, of examples/rules.kite
+51ed7cb91b7bcd02 c9da53cae0ec3296 edit 462 of seed 1, of examples/rules.kite
+898e33a7c947684c 9e0162630cf7016a edit 462 of seed 1, of examples/rules.kite
+1aa47769b2dfb21e 7080a6dbb6a1ccc8 edit 463 of seed 1, of input 0
+a09fb267c972a5a0 7080a6dbb6a1ccc8 edit 463 of seed 1, of input 0
+ad1719177945e52a 7080a6dbb6a1ccc8 edit 463 of seed 1, of input 0
+f63d326b89b092bb 7080a6dbb6a1ccc8 edit 463 of seed 1, of input 0
+113fc4a8e4e8f332 a702f1a164a3f080 edit 464 of seed 1, of input 0
+542a3b389c9f3461 a702f1a164a3f080 edit 464 of seed 1, of input 0
+56d88cff8cc15ef7 a702f1a164a3f080 edit 464 of seed 1, of input 0
+691ffc5cca388881 a702f1a164a3f080 edit 464 of seed 1, of input 0
+2fcd1ea1cf60ab5a 5cc885046cc87104 edit 465 of seed 1, of examples/rules.kite
+611c262a5b739943 5cc885046cc87104 edit 465 of seed 1, of examples/rules.kite
+c23f41768dc263f4 5cc885046cc87104 edit 465 of seed 1, of examples/rules.kite
+f0a833bb5db382c4 5cc885046cc87104 edit 465 of seed 1, of examples/rules.kite
+3a5ffa815f66ac06 61e37ec350ee3bdd edit 466 of seed 1, of input 0
+66321adef04f54f2 61e37ec350ee3bdd edit 466 of seed 1, of input 0
+88bdaa5c1a7d25bd 61e37ec350ee3bdd edit 466 of seed 1, of input 0
+d777e965970701b8 61e37ec350ee3bdd edit 466 of seed 1, of input 0
+646fda0c5321f215 dfd9f7cc6dfa2a03 edit 467 of seed 1, of fixtures/typed/folds.kite
+9bde21ca5ce70ba2 dfd9f7cc6dfa2a03 edit 467 of seed 1, of fixtures/typed/folds.kite
+d7084d1516d46d7d dfd9f7cc6dfa2a03 edit 467 of seed 1, of fixtures/typed/folds.kite
+f9feec45b297fc76 dfd9f7cc6dfa2a03 edit 467 of seed 1, of fixtures/typed/folds.kite
+0df64720f61a7865 cdc4acb35035ab12 edit 468 of seed 1, of fixtures/typed/folds.kite
+940dd442d14c6713 03fe73b451d88f98 edit 468 of seed 1, of fixtures/typed/folds.kite
+ad9da6eccbcc72a6 065f396d970d51c9 edit 468 of seed 1, of fixtures/typed/folds.kite
+af087b3c8bef4c7c d7294e4cf47b0fcd edit 468 of seed 1, of fixtures/typed/folds.kite
+3151ab59d6458303 bc92ae7f4487c171 edit 469 of seed 1, of examples/rules.kite
+5e82267cca790ef6 bc92ae7f4487c171 edit 469 of seed 1, of examples/rules.kite
+9d30443d44e5d65e bc92ae7f4487c171 edit 469 of seed 1, of examples/rules.kite
+e0419308928db90f bc92ae7f4487c171 edit 469 of seed 1, of examples/rules.kite
+62722a0b0fc72bdc b3d3033a5f6b5383 edit 470 of seed 1, of input 0
+8b132da332d7393a b3d3033a5f6b5383 edit 470 of seed 1, of input 0
+bc0ccb675b939284 b3d3033a5f6b5383 edit 470 of seed 1, of input 0
+e1c6e265f75ecbca b3d3033a5f6b5383 edit 470 of seed 1, of input 0
+30102e5e9516b59a 5a71c8198fe604e7 edit 471 of seed 1, of fixtures/typed/scalars.kite
+426693108b8a599a 5a71c8198fe604e7 edit 471 of seed 1, of fixtures/typed/scalars.kite
+6940c2599f675ffe 5a71c8198fe604e7 edit 471 of seed 1, of fixtures/typed/scalars.kite
+bf79aaa36a9db70f 5a71c8198fe604e7 edit 471 of seed 1, of fixtures/typed/scalars.kite
+038fa431e171dc75 f70a132d3a585535 edit 472 of seed 1, of fixtures/typed/arithmetic.kite
+1697cfe9a966fcc7 f70a132d3a585535 edit 472 of seed 1, of fixtures/typed/arithmetic.kite
+74c09f91fd2feb53 f70a132d3a585535 edit 472 of seed 1, of fixtures/typed/arithmetic.kite
+e57d16bb79bb3fb9 f70a132d3a585535 edit 472 of seed 1, of fixtures/typed/arithmetic.kite
+02136af2b9cd32cd 296056df5ac671cf edit 473 of seed 1, of fixtures/typed/folds.kite
+20d79db40ce95efc 296056df5ac671cf edit 473 of seed 1, of fixtures/typed/folds.kite
+333aeba51539aea0 296056df5ac671cf edit 473 of seed 1, of fixtures/typed/folds.kite
+9432bdc0421d34ef 296056df5ac671cf edit 473 of seed 1, of fixtures/typed/folds.kite
+6234dcd38e878265 648e4213549462d5 edit 474 of seed 1, of fixtures/typed/scalars.kite
+89ddcb36f17b47a7 648e4213549462d5 edit 474 of seed 1, of fixtures/typed/scalars.kite
+af1fbd62e76464c1 648e4213549462d5 edit 474 of seed 1, of fixtures/typed/scalars.kite
+efba2c63da76b45d 648e4213549462d5 edit 474 of seed 1, of fixtures/typed/scalars.kite
+161f650240cf2caa 70f2f76443f498aa edit 475 of seed 1, of fixtures/typed/scalars.kite
+26ddcfe52fb025d9 70f2f76443f498aa edit 475 of seed 1, of fixtures/typed/scalars.kite
+a714cf8aa87307ba 70f2f76443f498aa edit 475 of seed 1, of fixtures/typed/scalars.kite
+cab1e4777f5a8e2e 70f2f76443f498aa edit 475 of seed 1, of fixtures/typed/scalars.kite
+0c8bf75437f7f8ed f22bffd1d2cfa9ab edit 476 of seed 1, of fixtures/typed/folds.kite
+31d915f023fd5752 f22bffd1d2cfa9ab edit 476 of seed 1, of fixtures/typed/folds.kite
+e01b38cd1f43933a f22bffd1d2cfa9ab edit 476 of seed 1, of fixtures/typed/folds.kite
+e069d2cf4cd0202e f22bffd1d2cfa9ab edit 476 of seed 1, of fixtures/typed/folds.kite
+107116058e6b7f56 36f38c0cfccac778 edit 477 of seed 1, of fixtures/typed/records.kite
+6f516a056403de1f 36f38c0cfccac778 edit 477 of seed 1, of fixtures/typed/records.kite
+e8d6e36ed9513deb 36f38c0cfccac778 edit 477 of seed 1, of fixtures/typed/records.kite
+fedc677b4f0279b6 36f38c0cfccac778 edit 477 of seed 1, of fixtures/typed/records.kite
+0f495c121621a358 1472049b12c4cc67 edit 478 of seed 1, of examples/rules.kite
+71b0fd03b5b8b71e 1472049b12c4cc67 edit 478 of seed 1, of examples/rules.kite
+aaee28e3f27a0380 1472049b12c4cc67 edit 478 of seed 1, of examples/rules.kite
+d001d01a34546b32 1472049b12c4cc67 edit 478 of seed 1, of examples/rules.kite
+462618a2dcfbafe8 5963ba9f438409b9 edit 479 of seed 1, of examples/rules.kite
+5d5fc7ee75609e9e 5963ba9f438409b9 edit 479 of seed 1, of examples/rules.kite
+8fe14fd8c8c76709 5963ba9f438409b9 edit 479 of seed 1, of examples/rules.kite
+bf94e5cfca01ed05 5963ba9f438409b9 edit 479 of seed 1, of examples/rules.kite
+d1a574e782849a72 d5e0dbe5a20321bb edit 480 of seed 1, of fixtures/typed/folds.kite
+d2eea65d06a6eaa2 d5e0dbe5a20321bb edit 480 of seed 1, of fixtures/typed/folds.kite
+de76fb2730dce456 d5e0dbe5a20321bb edit 480 of seed 1, of fixtures/typed/folds.kite
+e464f65d8712bec0 d5e0dbe5a20321bb edit 480 of seed 1, of fixtures/typed/folds.kite
+0116b9fd5a1d531b cef1b159b7888583 edit 481 of seed 1, of fixtures/typed/folds.kite
+0f6ece49c8fcb3da cef1b159b7888583 edit 481 of seed 1, of fixtures/typed/folds.kite
+208b816282eb4de6 cef1b159b7888583 edit 481 of seed 1, of fixtures/typed/folds.kite
+cc11f4c68b59e97c cef1b159b7888583 edit 481 of seed 1, of fixtures/typed/folds.kite
+3ff47fac42d7c5ec 02b1d7075612a14b edit 482 of seed 1, of fixtures/typed/records.kite
+5566eb109a266525 02b1d7075612a14b edit 482 of seed 1, of fixtures/typed/records.kite
+62c73f02f45c7486 02b1d7075612a14b edit 482 of seed 1, of fixtures/typed/records.kite
+a5fa69a6696e06d6 02b1d7075612a14b edit 482 of seed 1, of fixtures/typed/records.kite
+364664af173e0728 575c851d6ed38da0 edit 483 of seed 1, of fixtures/typed/records.kite
+39e0f08303203caa 575c851d6ed38da0 edit 483 of seed 1, of fixtures/typed/records.kite
+3e20b404fdfaed28 575c851d6ed38da0 edit 483 of seed 1, of fixtures/typed/records.kite
+9d9e9f49ada2d5b2 575c851d6ed38da0 edit 483 of seed 1, of fixtures/typed/records.kite
+493221c414594d7c ed03c83c89fbca59 edit 484 of seed 1, of fixtures/typed/scalars.kite
+61646894cc76dd06 ed03c83c89fbca59 edit 484 of seed 1, of fixtures/typed/scalars.kite
+662017c5a63d01d8 ed03c83c89fbca59 edit 484 of seed 1, of fixtures/typed/scalars.kite
+ff69b38af1b1d997 ed03c83c89fbca59 edit 484 of seed 1, of fixtures/typed/scalars.kite
+0d56de6dce382ef7 44dad8b1ed4ec751 edit 485 of seed 1, of fixtures/typed/records.kite
+57b2bf33f5c97c65 44dad8b1ed4ec751 edit 485 of seed 1, of fixtures/typed/records.kite
+da393e2dabcd0142 44dad8b1ed4ec751 edit 485 of seed 1, of fixtures/typed/records.kite
+f06ec8048beaf607 44dad8b1ed4ec751 edit 485 of seed 1, of fixtures/typed/records.kite
+100e476fdfff9976 24d460479599de75 edit 486 of seed 1, of fixtures/typed/arithmetic.kite
+97a51c9e0af20552 24d460479599de75 edit 486 of seed 1, of fixtures/typed/arithmetic.kite
+ab6955682c63644f 24d460479599de75 edit 486 of seed 1, of fixtures/typed/arithmetic.kite
+aca9d26ed0ef1e21 24d460479599de75 edit 486 of seed 1, of fixtures/typed/arithmetic.kite
+004bdb197dd9272a a6fdbcccf6ff6857 edit 487 of seed 1, of fixtures/typed/folds.kite
+8a87f38ae8cca530 a6fdbcccf6ff6857 edit 487 of seed 1, of fixtures/typed/folds.kite
+ad07a76513f4c9df a6fdbcccf6ff6857 edit 487 of seed 1, of fixtures/typed/folds.kite
+b2cfaca54ad91db3 a6fdbcccf6ff6857 edit 487 of seed 1, of fixtures/typed/folds.kite
+0e4066f020cd500c 1e4ef63a86afcd6d edit 488 of seed 1, of input 0
+2048e815e6c8626a 1e4ef63a86afcd6d edit 488 of seed 1, of input 0
+9d4d3c8acd272353 1e4ef63a86afcd6d edit 488 of seed 1, of input 0
+e71031fbea092a0c 1e4ef63a86afcd6d edit 488 of seed 1, of input 0
+57165a20d8961f9a fb9c10887071bac6 edit 489 of seed 1, of fixtures/typed/arithmetic.kite
+9328336a2f41a46d fb9c10887071bac6 edit 489 of seed 1, of fixtures/typed/arithmetic.kite
+9c2237744fafecb2 fb9c10887071bac6 edit 489 of seed 1, of fixtures/typed/arithmetic.kite
+b86a737505a6e3ee fb9c10887071bac6 edit 489 of seed 1, of fixtures/typed/arithmetic.kite
+83dc3cf3f6d23657 0e8d17164cd15259 edit 490 of seed 1, of fixtures/typed/arithmetic.kite
+98673f7a3c053ecb 0e8d17164cd15259 edit 490 of seed 1, of fixtures/typed/arithmetic.kite
+9ad77bcfd969bdef 0e8d17164cd15259 edit 490 of seed 1, of fixtures/typed/arithmetic.kite
+cced211a72121f80 0e8d17164cd15259 edit 490 of seed 1, of fixtures/typed/arithmetic.kite
+1732bb7c79831045 80e9cb7a9fc5edc3 edit 491 of seed 1, of fixtures/typed/scalars.kite
+37ced9fb94994c42 80e9cb7a9fc5edc3 edit 491 of seed 1, of fixtures/typed/scalars.kite
+c7f0823875471f58 80e9cb7a9fc5edc3 edit 491 of seed 1, of fixtures/typed/scalars.kite
+f34cf665d0f3d76a 80e9cb7a9fc5edc3 edit 491 of seed 1, of fixtures/typed/scalars.kite
+75ea48ca89011b57 6c905c986155dfc9 edit 492 of seed 1, of input 0
+76e7e005a212514d 07b74b614763ab26 edit 492 of seed 1, of input 0
+9b0b6744c040ece0 e8a156b076dd0a12 edit 492 of seed 1, of input 0
+f426078eb295594e 3c22edf365eaed1b edit 492 of seed 1, of input 0
+2643f2c1be56fcdd dbbcf5b65eb40bde edit 493 of seed 1, of fixtures/typed/arithmetic.kite
+442a83c23586cd2c dbbcf5b65eb40bde edit 493 of seed 1, of fixtures/typed/arithmetic.kite
+c68515018573f37e dbbcf5b65eb40bde edit 493 of seed 1, of fixtures/typed/arithmetic.kite
+dfde53e832ec40fa dbbcf5b65eb40bde edit 493 of seed 1, of fixtures/typed/arithmetic.kite
+2136c953967bae5a 6ed8bc73835b5062 edit 494 of seed 1, of fixtures/typed/arithmetic.kite
+483f0b07747f1564 6ed8bc73835b5062 edit 494 of seed 1, of fixtures/typed/arithmetic.kite
+5c057abcd8464fea 6ed8bc73835b5062 edit 494 of seed 1, of fixtures/typed/arithmetic.kite
+fa9ba2a7a5bb6d55 6ed8bc73835b5062 edit 494 of seed 1, of fixtures/typed/arithmetic.kite
+0bd22c3cc379f281 e0a5be4e3ff0d6b8 edit 495 of seed 1, of examples/rules.kite
+38029c738b644d98 e0a5be4e3ff0d6b8 edit 495 of seed 1, of examples/rules.kite
+53260f748c17c210 e0a5be4e3ff0d6b8 edit 495 of seed 1, of examples/rules.kite
+d5adbb030ade4507 e0a5be4e3ff0d6b8 edit 495 of seed 1, of examples/rules.kite
+728419240a6f4d6a 40a07fc08caaac3c edit 496 of seed 1, of fixtures/typed/scalars.kite
+c21ecf2cbf09cf9a da48ed31decf405a edit 496 of seed 1, of fixtures/typed/scalars.kite
+eb7a9124e4a2ea61 984f1afa4a24655a edit 496 of seed 1, of fixtures/typed/scalars.kite
+ed8a0ec7998def38 015269f0b4ca3263 edit 496 of seed 1, of fixtures/typed/scalars.kite
+097ab809df08c5b3 67278aab700e73a6 edit 497 of seed 1, of fixtures/typed/records.kite
+3171134153049df2 67278aab700e73a6 edit 497 of seed 1, of fixtures/typed/records.kite
+761a0f16dfdddcef 67278aab700e73a6 edit 497 of seed 1, of fixtures/typed/records.kite
+ac8c49fd9ad6b6c0 67278aab700e73a6 edit 497 of seed 1, of fixtures/typed/records.kite
+29936aeec111e945 e1884123a730ea70 edit 498 of seed 1, of input 0
+96e5d6e3bb5ba8f7 e1884123a730ea70 edit 498 of seed 1, of input 0
+c86a5e6a5e44a2da e1884123a730ea70 edit 498 of seed 1, of input 0
+fd5b2c7433488742 e1884123a730ea70 edit 498 of seed 1, of input 0
+7a034adbb2a6399a 7b78dde28d928d94 edit 499 of seed 1, of fixtures/typed/arithmetic.kite
+9765ef2abdb88bd5 7b78dde28d928d94 edit 499 of seed 1, of fixtures/typed/arithmetic.kite
+c1149705de7ea509 7b78dde28d928d94 edit 499 of seed 1, of fixtures/typed/arithmetic.kite
+f305f0fcfd8b1505 7b78dde28d928d94 edit 499 of seed 1, of fixtures/typed/arithmetic.kite

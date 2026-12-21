@@ -95,15 +95,17 @@ jobs:
       - run: ./check.sh ${{ matrix.parts }}
 
   # Builds kite from the committed C where there is no Swift. Nothing here may install Swift, and nothing but
-  # the last steps may use mise. They call what the typed compiler prints from Node, after both seed checks.
+  # the last steps may use mise. They call what the typed compiler prints from Node, after both seed checks, and
+  # compare two parts of the compiler in Kite with their pins alone. Git comes first, so that the checkout is a
+  # repository whose files the tools can list.
   linux-seed:
     name: Linux seed, no Swift
     runs-on: ubuntu-latest
     container: debian:13
     timeout-minutes: 20
     steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git ca-certificates gcc clang libclang-rt-dev libc6-dev python3
       - uses: actions/checkout@v4
-      - run: apt-get update && apt-get install -y --no-install-recommends gcc clang libc6-dev python3
       - run: gcc --version
       - run: ./seed-check.sh --no-swift
         env:
@@ -120,6 +122,7 @@ jobs:
       - run: ./build.sh build/kite && KITE=build/kite ./typed-check.sh --no-swift
         env:
           CC: clang
+      - run: KITE_REFERENCE= ./bootstrap-check.sh lexer typed
 
   # The release archives, built twice, compared and run where they can run. It has jobs of its own, because the ten
   # builds take three minutes. release.yml runs the same check on the other kinds of machine.

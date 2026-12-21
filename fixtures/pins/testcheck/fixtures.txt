@@ -1,0 +1,16 @@
+# The pins of testcheck.py fixtures: the key of each input, the digest of its output and a label.
+# KITE_PINS=record ./bootstrap-check.sh writes this file. See tools/pins.py.
+0683df68444e9b51 0870f24c7c7f5e26 a budget --max-steps 20 --max-items 2
+f02af1d0630e409f 98084d0065c8f445 examples/algorithms.kite
+072e65fbba54ae42 37bbdfe49f3d4de6 examples/effects.kite
+d87990e26fc1f5a5 4bc2073b0ddc62e4 examples/language.kite
+e2a30636aa05c672 4ed32f9ff4cf198e examples/todos.kite
+bb10a29d2386e11e 41b553f632719a5d fixtures/app-failures.kite
+6e9415cbf4b24f24 a088f411b8b16c0c fixtures/app-limits.kite
+bee31e605439f9b9 87d82638494d52c1 fixtures/apps.kite
+2f144c609c65a165 c3a25c87867b6e0c fixtures/cycles.kite
+35fc05d494264cd3 fbc501c62b339e8a fixtures/failures.kite --json
+462d950c30e4bb4f 3553559ab5569233 fixtures/interpreter.kite
+e103f945568a4d39 3c7e0f79bdb086bd fixtures/programs.kite
+ef3671be397db249 537df9a32e2210a2 fixtures/rollback.kite
+474c91153b076509 0468b5dc62502f9c trials/closure-leak.kite

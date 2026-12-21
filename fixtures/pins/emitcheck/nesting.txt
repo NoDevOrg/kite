@@ -1,0 +1,37 @@
+# The pins of emitcheck.py nesting: the key of each input, the digest of its output and a label.
+# KITE_PINS=record ./bootstrap-check.sh writes this file. See tools/pins.py.
+1909d5839f268559 02734eb0b909aaca a chain of &&
+bccfbede0978403c 27d331e71622925e a chain of a list
+3a78c8a148c07dbd 73a2a7431e119129 a chain of assignment
+6aa77c1e8de02521 a4823004cebf68f2 a chain of calls
+54c58e0ac518d031 c34bf18fd02b7e43 a chain of fields
+b04051a366d01e06 dfe2d7f11c1bfbe5 a chain of index after index
+c344eaa58903c8de ca9859b80ec1e544 a chain of methods
+052294205e67dd41 f729331339af1050 a chain of minus signs
+a4ad36908cd0d65d 94c137c3714b43e9 a chain of not
+5290a7af603b725d 099278c7f02d205e a chain of operators
+a005f9c50fcf2d2c 29d923e8eee2ea87 a chain of question marks
+af4741c46ddbdc8b 1f6278dc18c50f57 a chain of signs in statements
+5d957b13e70cfac3 77a6cc32bd4c06ac a chain of statements
+6324baaa61c74d43 e8945074a1924219 many arms
+fdf84f6196609128 abaadfe38e908d39 many functions
+ebfceb057e93cd59 e8354ff64b6430f7 many lambdas
+1b8fbba71ecbb5fb 053149709fa0aadb many names that lambdas read
+714abd20dcda9d5f 7eb4203bc99675aa many strings
+ea49e97b2e79b6a1 360ce83eff074b6f nested arguments
+c217f7d66ce6beff c8c7ec141646b90f nested blocks
+92b3a1f686b087c6 5437fdbc022efd47 nested case patterns
+57c9fb207d5c9526 ac74ae0b11aff422 nested else if
+5e122c44799679e5 83d30e2f9db97194 nested for
+da6b80bed34fea38 e0ec17eddf06db0c nested if
+3294d85aa804d3d3 fac6bd4074231744 nested if let
+3ee4cab3ff068fc0 79cce05eac41b6b5 nested indexes
+0c513ee03bf66109 3af89950603411c9 nested lambdas
+19d3230c897a1b8a 225b6a8a9f28caa0 nested lists
+b96de8d20e35bdbb 279265f77168ee69 nested match
+9732091474d511ff c8c7ec141646b90f nested parentheses
+1387ad3f10d1620b e78d4b0237e84a41 nested records
+5a1fbdd304599fe5 449cea901dccd92b nested tuple patterns
+7013495e6e3d9b47 76d5a6bbb51554c3 nested tuples
+5c899ad732954b00 8e6e245c46c5ce72 nested while
+39f1e0a338d88728 bf734b2a647e10aa nested ||

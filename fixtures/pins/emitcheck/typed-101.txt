@@ -1,0 +1,12 @@
+# The pins of emitcheck.py typed-101: the key of each input, the digest of its output and a label.
+# KITE_PINS=record ./bootstrap-check.sh writes this file. See tools/pins.py.
+569af001b4f2fa0a 5cd8dbd0c774f55c program 101
+4b5b0caa68be3d5a 5abc3469bc390442 program 102
+e59108952676b000 893bce483a79202c program 103
+7e9536b195ae3fbc 555ec03a8b027f40 program 104
+0916021647107df3 0af6beea53214175 program 105
+747c65977b239984 7107914e84b0f9dc program 106
+f4755aa5be285141 6e251001345eeeb3 program 107
+4d1310d7abed73cc 5cf28ff7ae281b11 program 108
+d05c90c5f56884ad 771d726d4836c738 program 109
+19e83e2aac400de7 fc5efda17bf04a49 program 110

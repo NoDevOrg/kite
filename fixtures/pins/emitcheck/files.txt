@@ -1,0 +1,33 @@
+# The pins of emitcheck.py files: the key of each input, the digest of its output and a label.
+# KITE_PINS=record ./bootstrap-check.sh writes this file. See tools/pins.py.
+f517e1c370732a3b 298f286cecb43ae8 examples/algorithms.kite
+f367b45d462598c7 1015ebb5348c2716 examples/effects.kite
+ab6ee17b724fbbcc a9767a5806761a92 examples/language.kite
+b361851a9c8adfc6 8e951b5377f1e664 examples/rules.kite
+3a6594ffc8dc68e1 b5eac025dbebaa17 examples/todos.kite
+d610ceb190ee37c1 0e6a2f7df2eb80ac fixtures/app-failures.kite
+10d3857976942ca2 d3ba614d59e4f919 fixtures/app-limits.kite
+8bab30550687ef2c 02def73eeda16b4b fixtures/apps.kite
+aad00f0f64511c2d dfe99b7adc6a81f0 fixtures/calls.kite
+4cccbff2ebc1f72a 204770f2513ce190 fixtures/cycles.kite
+f4891967a17405f3 8d871161fadf9e58 fixtures/failures.kite
+e29d1e230daa3fe3 d4b319be8ccf5519 fixtures/interpreter.kite
+ff4502fa8b060788 119c6fa0228259a8 fixtures/limits.kite
+71cf62bdcd6c1a10 40da44942f15d21b fixtures/programs.kite
+e92c6ccf430036a5 a93ec2b2b4c93ce7 fixtures/rollback.kite
+a71260d0489b8410 234a82a08c383df6 fixtures/typed/arithmetic.kite
+dfb825c8f37c4deb 4600cfa544de31c4 fixtures/typed/folds.kite
+ccc0d4dc9ab0ae5a f00c3792a5025ef6 fixtures/typed/records.kite
+6d5cfbf503fe1e83 f2c01353158d5630 fixtures/typed/scalars.kite
+60d5cdfc78fb2c4e 4920984de737c791 trials/2026-10-18-fresh-agent/solutions.kite
+e6aa486e7beb4559 fac2eeda2f40c594 trials/2026-12-08-fresh-agent/algorithms/solutions.kite
+1f3132e029fe5f54 fd1420bbdf3d8151 trials/2026-12-08-fresh-agent/append-cliff.kite
+3cbc0a4485a55cca 37b95b8662542967 trials/2026-12-08-fresh-agent/cores-after-docs/cart.kite
+d914f9a019d38d4d ab7869cf82c02e38 trials/2026-12-08-fresh-agent/cores-after-docs/search.kite
+33ae6f2d780c52c5 c581694e75d1aa3e trials/2026-12-08-fresh-agent/cores/cart.kite
+7c1758a3c89630f7 7003fa945bdaa554 trials/2026-12-08-fresh-agent/cores/hidden/cart_hidden.kite
+da2047c2523b7404 1babbb0f1bd68ee3 trials/2026-12-08-fresh-agent/cores/hidden/cart_ref.kite
+3f32a8c7adfb5cc8 e23739da3999fe78 trials/2026-12-08-fresh-agent/cores/hidden/search_hidden.kite
+2bb2658dfcdad428 6753de5201d41712 trials/2026-12-08-fresh-agent/cores/hidden/search_ref.kite
+8465d5c5fbe8eb53 a752555c05142ec8 trials/2026-12-08-fresh-agent/cores/search.kite
+4b4facc1d43265af 0cdd8679353eb140 trials/closure-leak.kite

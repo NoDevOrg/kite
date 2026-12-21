@@ -23,7 +23,9 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 import parsecheck
-from lexcheck import KITE, MAX_ITEMS, ROOT, calls_in_interpreter, expect_count, first_difference, is_utf8
+import census
+import pins
+from lexcheck import KITE, MAX_ITEMS, REFERENCE, ROOT, calls_in_interpreter, expect_count, first_difference, is_utf8
 from lexcheck import over_the_limit, read, run, tracked
 
 COMMANDS = ("emit-c", "emit-header", "emit-swift", "emit-ts")
@@ -32,9 +34,11 @@ COMMANDS = ("emit-c", "emit-header", "emit-swift", "emit-ts")
 class Comparison:
     """Runs the four commands of both builds on many inputs side by side."""
 
-    def __init__(self, driver):
+    def __init__(self, driver, group=None, pinned=lambda name: not pins.is_compiler(name)):
         self.driver = driver
         self.scratch = tempfile.TemporaryDirectory()
+        self.pins = pins.of(group) if group else None
+        self.pinned = pinned
 
     def write(self, i, data):
         path = os.path.join(self.scratch.name, f"{i}.kite")
@@ -42,11 +46,15 @@ class Comparison:
             file.write(data)
         return path
 
-    def one(self, path):
-        """The error without its path, or None, and the sizes of the four outputs. Then what differs, or None."""
+    def one(self, path, name=None):
+        """The error without its path, or None, and the sizes of the four outputs. Then what differs, or None.
+        Without a reference, the driver's result stands for it, and each is checked against its pin."""
         error, sizes, problems = None, [], []
         for command in COMMANDS:
-            swift, kite = run(KITE, command, path), run(self.driver, command, path)
+            kite = run(self.driver, command, path)
+            swift = run(REFERENCE, command, path) if REFERENCE else kite
+            if self.pins and name is not None:
+                self.pins.check(name, [command, path], swift, pinned=self.pinned(name))
             out, err, status = swift
             start = f"{path}:".encode()
             good = out.endswith(b"\n") and not err if status == 0 else (
@@ -65,7 +73,7 @@ class Comparison:
     def paths(self, named):
         """Compares both on (name, path) pairs. Returns the error and the sizes for each."""
         with ThreadPoolExecutor(os.cpu_count()) as pool:
-            results = list(pool.map(self.one, [path for _, path in named]))
+            results = list(pool.map(lambda pair: self.one(pair[1], pair[0]), named))
         different = 0
         for (name, path), (_, problem) in zip(named, results):
             if problem:
@@ -424,15 +432,20 @@ def errors(driver):
     if wrong or not all(ERRORS.values()):
         sys.exit(f"typedcheck.py should have a source or a reason for each place that throws, and has not for {sorted(wrong)}")
     cases = pinned()
-    for (source, place, message), (error, _) in zip(cases, Comparison(driver).data([(repr(source), source) for source, _, _ in cases])):
+    kite_places = census.calls("typed", ["check_report", "typed_fail", "ty_need"], 1) + census.calls("typed", ["ty_fail", "err"], 0)
+    missing, _ = census.missing(kite_places, [message for _, _, message in cases])
+    if missing:
+        sys.exit(f"no case in ERRORS has the message of {missing} in compiler/typed.kite")
+    for (source, place, message), (error, _) in zip(cases, Comparison(driver, "errors").data([(repr(source), source) for source, _, _ in cases])):
         if error != f"{place}: error: {message}".encode():
             sys.exit(f"{source.decode(errors='replace')}\nshould have the error {place}: {message}\nbut has {error}")
-    missing = Comparison(driver).paths([("a file that isn't there", "/nowhere/a.kite"), ("a directory", ROOT)])
+    missing = Comparison(driver, "errors").paths([("a file that isn't there", "/nowhere/a.kite"), ("a directory", ROOT)])
     if missing[0][0] != b"1:1: error: can't read /nowhere/a.kite":
         sys.exit("the commands should say that they can't read a missing file")
     return (
         f"{len(cases)} sources give the pinned errors, from {len(ERRORS)} of the {len(places)} places that throw, and the other "
-        f"{len(UNREACHABLE)} can't be reached. 2 paths that can't be read give the same error")
+        f"{len(UNREACHABLE)} can't be reached. 2 paths that can't be read give the same error. They have the messages of "
+        f"{census.summary(kite_places, 'typed')}")
 
 
 def script_sources():
@@ -449,7 +462,7 @@ def script_sources():
 
 def scripts(driver):
     good, bad = script_sources()
-    results = Comparison(driver).data(good + bad)
+    results = Comparison(driver, "scripts").data(good + bad)
     for (name, source), (error, _) in zip(good + bad, results):
         if bool(error) != ((name, source) in bad):
             sys.exit(f"{name}: {source.decode()[:300]} gives {error}")
@@ -471,13 +484,13 @@ RUNS = 20
 
 def runs(driver):
     """Swift's sets and dictionaries have another order in every process, so output that depends on one varies."""
-    comparison = Comparison(driver)
+    comparison = Comparison(driver, "runs")
     sources = ORDER + [read("examples/rules.kite")] + [Programs(random.Random(seed)).program().encode() for seed in range(4)]
     comparison.data([(f"input {i}", source) for i, source in enumerate(sources)])
     jobs = [(command, comparison.write(i, source)) for i, source in enumerate(sources) for command in COMMANDS]
     with ThreadPoolExecutor(os.cpu_count()) as pool:
         for command, path in jobs:
-            if len(set(pool.map(lambda _: run(KITE, command, path), range(RUNS)))) != 1:
+            if len(set(pool.map(lambda _: run(REFERENCE or driver, command, path), range(RUNS)))) != 1:
                 sys.exit(f"{RUNS} runs of kite {command} on one source gave different results")
     return f"{len(sources)} inputs give the same, also in {RUNS} runs of kite with each of the {len(COMMANDS)} commands"
 
@@ -513,7 +526,7 @@ def files(driver, wanted, joined):
     names = tracked()
     expect_count(names, wanted)
     paths = [(name, os.path.join(ROOT, name)) for name in names] + [("the joined compiler", joined)]
-    comparison = Comparison(driver)
+    comparison = Comparison(driver, "files")
     compiled = [name for (name, _), (error, _) in zip(paths, comparison.paths(paths)) if not error]
     good = [name for name in names if name.startswith("fixtures/typed/") or name == "examples/rules.kite"]
     if compiled != sorted(good):
@@ -525,7 +538,7 @@ def files(driver, wanted, joined):
             with open(path, "rb") as file:
                 source = file.read()
             cases += [(f"{function} of {name}", text) for function, text in functions(source, path)]
-    good, seen = tally(driver, cases)
+    good, seen = tally(driver, cases, "files")
     bodies = good + sum(count for kind, count in seen.items() if kind and kind not in BEFORE_BODIES)
     if good < 20 or bodies < 100 or seen[None]:
         sys.exit(f"of {len(cases)} functions {good} compile, {bodies} get to the bodies and {seen[None]} don't pass the checker")
@@ -534,9 +547,9 @@ def files(driver, wanted, joined):
         f"each by itself. {good} of those compile, {bodies - good} have an error in a body, and {len(cases) - bodies} in a signature or a type")
 
 
-def tally(driver, cases):
+def tally(driver, cases, group=None):
     """Compares the cases. Returns how many compile and the number of errors of each kind."""
-    results = Comparison(driver).data(cases)
+    results = Comparison(driver, group).data(cases)
     return sum(not error for error, _ in results), collections.Counter(kind_of(error) for error, _ in results if error)
 
 
@@ -578,7 +591,7 @@ def nesting(driver):
         ("a deep annotation", b"fn f(x: " + b"Option<" * DEPTH + b"Int" + b">" * DEPTH + b") -> Int { 1 }"),
         ("a deep annotation of another type", b"fn f(x: A) -> " + b"Dict<A, " * DEPTH + b"Int" + b">" * DEPTH + b" { 1 }\nenum A { b }"),
     ]
-    results = Comparison(driver).data(cases)
+    results = Comparison(driver, "nesting").data(cases)
     wanted = len(NESTED) + 4 + 4
     good = sum(not error for error, _ in results)
     unknown = sum(bool(error) and b"unknown field" in error for error, _ in results)
@@ -595,8 +608,9 @@ HUGE = ("type A { " + " ".join(f"x{i}: Int" for i in range(100)) + " }\nfn f(" +
 
 
 def limits(driver):
-    """An error in a later function comes before the size of the output."""
-    comparison = Comparison(driver)
+    """An error in a later function comes before the size of the output. Only the C of the large function is over
+    the limit: the driver traps on it, and Swift compiles it."""
+    comparison = Comparison(driver, "limits")
     results = comparison.data([("a wrong type", HUGE + b"fn g() -> Int { false }"), ("a call that comes back", HUGE + b"fn g() -> Int { g() }")])
     wanted = [b"3:1: error: expected Int result, found Bool", b"3:1: error: recursive call to g"]
     if [error for error, _ in results] != wanted:
@@ -604,16 +618,24 @@ def limits(driver):
     path = comparison.write(0, HUGE)
     sizes = []
     for command in COMMANDS:
-        swift, kite = run(KITE, command, path), run(driver, command, path)
-        if swift[2] != 0:
-            sys.exit(f"kite {command} should compile the large function")
-        sizes.append(len(swift[0]))
-        problem = over_the_limit(command, kite, "this String") if sizes[-1] > MAX_ITEMS else None if swift == kite else f"{command} differs on the large function"
+        kite = run(driver, command, path)
+        if command == COMMANDS[0]:
+            swift = run(REFERENCE, command, path) if pins.SWIFT_REFERENCE else None
+            if swift and (swift[2] != 0 or len(swift[0]) <= MAX_ITEMS):
+                sys.exit(f"Swift should compile the large function to C over the limit, not {len(swift[0])} bytes")
+            problem = over_the_limit(command, kite, "this String")
+            sizes.append(len(swift[0]) if swift else None)
+        else:
+            base = run(REFERENCE, command, path) if REFERENCE else kite
+            problem = None if kite[2] == 0 and base == kite else f"{command} differs on the large function"
+            comparison.pins.check(f"the large function, {command}", [command, path], kite)
+            sizes.append(len(kite[0]))
         if problem:
             sys.exit(problem)
-    if not sizes[0] > MAX_ITEMS > max(sizes[1:]):
+    if not MAX_ITEMS > max(sizes[1:]):
         sys.exit(f"only the C of the large function should be over the limit, but the sizes are {sizes}")
-    return f"an error after a function with {sizes[0]} bytes of C is the same. That C traps with a message and exits with 3, and the other three outputs, up to {max(sizes[1:])} bytes, are the same"
+    c = f"{sizes[0]} bytes of C" if sizes[0] else f"more than {MAX_ITEMS} bytes of C"
+    return f"an error after a function with {c} is the same. That C traps with a message and exits with 3, and the other three outputs, up to {max(sizes[1:])} bytes, are the same"
 
 
 # Names that another language would stumble over.
@@ -843,7 +865,7 @@ def programs(driver, count, seed):
         source = Programs(random.Random(s))
         cases.append((f"program {s}", source.program().encode()))
         used += source.used
-    results = Comparison(driver).data(cases)
+    results = Comparison(driver, f"programs-{seed}").data(cases)
     for (name, source), (error, _) in zip(cases, results):
         if error:
             sys.exit(f"{name} should compile, but has the error {error}\n{source.decode()}")
@@ -891,7 +913,7 @@ def mutations(driver, count, seed):
         else:
             source = Programs(rng, rng.choice((1, 2, 3, 5, 8, 13, 21, 34))).program()
         cases.append((f"mutation {s}", source.encode()))
-    good, seen = tally(driver, cases)
+    good, seen = tally(driver, cases, f"mutations-{seed}")
     typed = sum(number for kind, number in seen.items() if kind)
     if typed * 3 < count or count >= 1000 and len(seen) - 1 < len(KINDS) - 12:
         sys.exit(f"seed {seed}: only {typed} of {count} mutations get an error of the typed compiler, and without {sorted(set(KINDS) - set(seen))}")
@@ -916,7 +938,7 @@ def tokens(driver, count, seed):
         changed = parsecheck.edited(found[at], found, rng)
         if changed != parsecheck.joined(found[at]):
             cases.append((f"edit {len(cases)} of seed {seed}, of {name}", b"\n".join(changed if i == at else parsecheck.joined(d) for i, d in enumerate(found))))
-    good, seen = tally(driver, cases)
+    good, seen = tally(driver, cases, f"tokens-{seed}")
     typed = sum(number for kind, number in seen.items() if kind)
     if good * 50 < count or typed * 100 < count:
         sys.exit(f"seed {seed}: only {good} of {count} edits compile and {typed} have an error of the typed compiler")
@@ -953,7 +975,8 @@ GROUPS = {
 def main():
     if len(sys.argv) < 3 or sys.argv[2] not in GROUPS:
         sys.exit(__doc__)
-    print(GROUPS[sys.argv[2]](os.path.abspath(sys.argv[1]), *sys.argv[3:]))
+    line = GROUPS[sys.argv[2]](os.path.abspath(sys.argv[1]), *sys.argv[3:])
+    print(line + pins.finish())
 
 
 if __name__ == "__main__":

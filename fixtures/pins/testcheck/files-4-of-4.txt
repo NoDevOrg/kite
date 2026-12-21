@@ -1,0 +1,95 @@
+# The pins of testcheck.py files-4-of-4: the key of each input, the digest of its output and a label.
+# KITE_PINS=record ./bootstrap-check.sh writes this file. See tools/pins.py.
+050c7c1051feaccc 98084d0065c8f445 examples/algorithms.kite --max-failures 0
+8ef865341ff45a95 19617f6d68b6f531 examples/algorithms.kite --max-steps 1000 --json
+b9a9a8f1bef10b97 98084d0065c8f445 examples/algorithms.kite --max-update-steps 30
+5fb42e8e9f5501ed 37bbdfe49f3d4de6 examples/effects.kite --max-failures 0
+892481867ee6a984 2434f770527b965b examples/effects.kite --max-steps 1000 --json
+b2579e4e03d2929f 37bbdfe49f3d4de6 examples/effects.kite --max-update-steps 30
+8ef9afb2eefed8b4 4bc2073b0ddc62e4 examples/language.kite --max-failures 0
+9512d381ec3f7c03 5377e62c73f26beb examples/language.kite --max-steps 1000 --json
+1ff149be5cab92ef 4bc2073b0ddc62e4 examples/language.kite --max-update-steps 30
+0ba8f3eef4a2cf95 78c508ea12d14783 examples/rules.kite --max-failures 0
+0ed84638dbadc68f 65638e20357e35ba examples/rules.kite --max-steps 1000 --json
+b3fea14a148f11e1 78c508ea12d14783 examples/rules.kite --max-update-steps 30
+d69376aa93d8344d 4ed32f9ff4cf198e examples/todos.kite --max-failures 0
+5fc60e97a8945a09 aa531f7654080d5f examples/todos.kite --max-steps 1000 --json
+6f93286bea34b848 4ed32f9ff4cf198e examples/todos.kite --max-update-steps 30
+b2a9242528b6a467 ef139874cf1848bc fixtures/app-failures.kite --max-failures 0
+1bdea793ee2a14c4 1b676bfefd4a4d2b fixtures/app-failures.kite --max-steps 1000 --json
+069e2148e4a35ace 41b553f632719a5d fixtures/app-failures.kite --max-update-steps 30
+734291b01440c7b5 b51ebaa8d8493b21 fixtures/app-limits.kite --max-failures 0
+05417fdb1c97e752 7f91d55dd413a4ff fixtures/app-limits.kite --max-steps 1000 --json
+138f00552319dc64 d8af43653951ca06 fixtures/app-limits.kite --max-update-steps 30
+df97337a33356f62 87d82638494d52c1 fixtures/apps.kite --max-failures 0
+839b61f581dfdbfa c77a3d73fdd6e8d4 fixtures/apps.kite --max-steps 1000 --json
+d03fb331b9f91e0a 787e67ebc99c802c fixtures/apps.kite --max-update-steps 30
+b36f4b1d30667a68 178f5efec110b0dc fixtures/calls.kite --max-failures 0
+4e8f10ddb70a3663 f3607a11f96f6c1e fixtures/calls.kite --max-steps 1000 --json
+9f6e815c3a062cc0 178f5efec110b0dc fixtures/calls.kite --max-update-steps 30
+7fd9fe564a3ce9ec c3a25c87867b6e0c fixtures/cycles.kite --max-failures 0
+5e5bbc7d217bc1b7 9923ac153fb8910d fixtures/cycles.kite --max-steps 1000 --json
+9fcce64d5c455423 c3a25c87867b6e0c fixtures/cycles.kite --max-update-steps 30
+9efb8c8d04db458c 3e1e2e096a9f129c fixtures/failures.kite --max-failures 0
+19f5e6d2024794d9 795daed7dc68893a fixtures/failures.kite --max-steps 1000 --json
+bd80295f658fcb1b 50d58e8e847b3c8f fixtures/failures.kite --max-update-steps 30
+1e34208afad6def0 93d1f0c4d6c9b11d fixtures/interpreter.kite --max-failures 0
+c37be5d9980e2a4d 62d7f32b729313fa fixtures/interpreter.kite --max-steps 1000 --json
+846374e779b78d9e 3553559ab5569233 fixtures/interpreter.kite --max-update-steps 30
+3843b1a91865f20d 33ca3a7907484d10 fixtures/limits.kite --max-failures 0
+7c4eebd4475f26fd 1839af758bab5ca3 fixtures/limits.kite --max-steps 1000 --json
+eb310001adf3bf5f 06096cd0f8dd7bbf fixtures/limits.kite --max-update-steps 30
+7412eb8cdd2da9ff 3c7e0f79bdb086bd fixtures/programs.kite --max-failures 0
+33aef8b734dc8d2a fe5a5b32ed61ef25 fixtures/programs.kite --max-steps 1000 --json
+479529f4beba5efb 3c7e0f79bdb086bd fixtures/programs.kite --max-update-steps 30
+d2cd0949ca08d265 537df9a32e2210a2 fixtures/rollback.kite --max-failures 0
+3343e92a7d39a976 356419581823f0f3 fixtures/rollback.kite --max-steps 1000 --json
+b3bd4d285001951e 3226a3038e6b6dbd fixtures/rollback.kite --max-update-steps 30
+8aa6f0b30c3915ee fe44d73271be0fa9 fixtures/typed/arithmetic.kite --max-failures 0
+6fb051582cc8ce4d 4b034742339ed13b fixtures/typed/arithmetic.kite --max-steps 1000 --json
+c92cbea82c6faef9 fe44d73271be0fa9 fixtures/typed/arithmetic.kite --max-update-steps 30
+888e2a2d0cf608ed fe44d73271be0fa9 fixtures/typed/folds.kite --max-failures 0
+ccb019b638f7a766 f8bb50310bc219a4 fixtures/typed/folds.kite --max-steps 1000 --json
+12ca198e565104e2 fe44d73271be0fa9 fixtures/typed/folds.kite --max-update-steps 30
+f093865e6de88e13 fe44d73271be0fa9 fixtures/typed/records.kite --max-failures 0
+d2dd4a5fadc15c85 de027f2a5cb3b601 fixtures/typed/records.kite --max-steps 1000 --json
+302d9118ceb61d67 fe44d73271be0fa9 fixtures/typed/records.kite --max-update-steps 30
+4a852b0cc6f1db0d fe44d73271be0fa9 fixtures/typed/scalars.kite --max-failures 0
+ea40441952ac0507 bc5828ccfa72c573 fixtures/typed/scalars.kite --max-steps 1000 --json
+2a5efcbdcca93f30 fe44d73271be0fa9 fixtures/typed/scalars.kite --max-update-steps 30
+a4ca5d734ce17a50 7239943a51d74469 trials/2026-10-18-fresh-agent/solutions.kite --max-failures 0
+8f346d89a109e887 8d420218e83d0b75 trials/2026-10-18-fresh-agent/solutions.kite --max-steps 1000 --json
+6ddca2a587940ad0 7239943a51d74469 trials/2026-10-18-fresh-agent/solutions.kite --max-update-steps 30
+caf7054c3bf46366 13b9b12d150b1a09 trials/2026-12-08-fresh-agent/algorithms/solutions.kite --max-failures 0
+325b5d397bde03db ce3dcbe224a5e896 trials/2026-12-08-fresh-agent/algorithms/solutions.kite --max-steps 1...
+335f8c6bbe60ab0c 13b9b12d150b1a09 trials/2026-12-08-fresh-agent/algorithms/solutions.kite --max-update-...
+4a7465f0cfbe6581 b9b42cd1da896b03 trials/2026-12-08-fresh-agent/append-cliff.kite --max-failures 0
+763c9b38286c893a d4c1ad15aba58c77 trials/2026-12-08-fresh-agent/append-cliff.kite --max-steps 1000 --json
+0bd5a8b4c0ea62ef b9b42cd1da896b03 trials/2026-12-08-fresh-agent/append-cliff.kite --max-update-steps 30
+2a2812c1d1735b2c b7f61fb3e04a1d5e trials/2026-12-08-fresh-agent/cores-after-docs/cart.kite --max-failur...
+a33af751eef8043f 6a0826e5167d10c0 trials/2026-12-08-fresh-agent/cores-after-docs/cart.kite --max-steps ...
+df584f3f8ca5d1d1 80e2895bcafd8cc9 trials/2026-12-08-fresh-agent/cores-after-docs/cart.kite --max-update...
+fefbf8d403c54d63 fe993448a5e3bef5 trials/2026-12-08-fresh-agent/cores-after-docs/search.kite --max-fail...
+bf16cd2483210515 7f139c35468522b6 trials/2026-12-08-fresh-agent/cores-after-docs/search.kite --max-step...
+a61f1fc51f724a0f 279a47567282fa04 trials/2026-12-08-fresh-agent/cores-after-docs/search.kite --max-upda...
+03edcd23b32c25f9 2ca33071c95ca5ab trials/2026-12-08-fresh-agent/cores/cart.kite --max-failures 0
+8885e82e015403a4 10b309e7fb13b2d0 trials/2026-12-08-fresh-agent/cores/cart.kite --max-steps 1000 --json
+11338b4ebeb443b2 8611fb2d4fd6b6ea trials/2026-12-08-fresh-agent/cores/cart.kite --max-update-steps 30
+3e4ad75cde84d5f3 d98d4c2badf566a3 trials/2026-12-08-fresh-agent/cores/hidden/cart_hidden.kite --max-fai...
+c452e965f4adf36b 1267684c96cb1931 trials/2026-12-08-fresh-agent/cores/hidden/cart_hidden.kite --max-ste...
+fd06d373d4eb29ca d98d4c2badf566a3 trials/2026-12-08-fresh-agent/cores/hidden/cart_hidden.kite --max-upd...
+c3bb04007b1a4b8c fe44d73271be0fa9 trials/2026-12-08-fresh-agent/cores/hidden/cart_ref.kite --max-failur...
+f6f8f12803f84220 9cc4953ff7339fc8 trials/2026-12-08-fresh-agent/cores/hidden/cart_ref.kite --max-steps ...
+b42e3380846360a0 fe44d73271be0fa9 trials/2026-12-08-fresh-agent/cores/hidden/cart_ref.kite --max-update...
+23dada642b1e4e04 0eda8656f1d4b044 trials/2026-12-08-fresh-agent/cores/hidden/search_hidden.kite --max-f...
+90ceafb1e0f37991 a210bb24a39d8eb1 trials/2026-12-08-fresh-agent/cores/hidden/search_hidden.kite --max-s...
+68ce6c206c34baf8 0eda8656f1d4b044 trials/2026-12-08-fresh-agent/cores/hidden/search_hidden.kite --max-u...
+97ef93572d722a32 fe44d73271be0fa9 trials/2026-12-08-fresh-agent/cores/hidden/search_ref.kite --max-fail...
+09470fc80d66c0fd 6bf84f68d99eff1f trials/2026-12-08-fresh-agent/cores/hidden/search_ref.kite --max-step...
+3fab82b60d0f7bc5 fe44d73271be0fa9 trials/2026-12-08-fresh-agent/cores/hidden/search_ref.kite --max-upda...
+2955b1bb75d0321a 7cf8748d4b2d3f90 trials/2026-12-08-fresh-agent/cores/search.kite --max-failures 0
+c510962a7aa0970e 41c268aa40012535 trials/2026-12-08-fresh-agent/cores/search.kite --max-steps 1000 --json
+92814b9ff4dfe2fb 2de5c3b50a7daf81 trials/2026-12-08-fresh-agent/cores/search.kite --max-update-steps 30
+0de8e27ea0552bb1 0468b5dc62502f9c trials/closure-leak.kite --max-failures 0
+6a1f15048ea2fbb2 29f0479e626a8726 trials/closure-leak.kite --max-steps 1000 --json
+552b2b1b327705c3 0468b5dc62502f9c trials/closure-leak.kite --max-update-steps 30

@@ -1,0 +1,22 @@
+# The pins of testcheck.py random-101: the key of each input, the digest of its output and a label.
+# KITE_PINS=record ./bootstrap-check.sh writes this file. See tools/pins.py.
+d6b7c7046b6b6b2d 81bc966dcd045e7b seed 101 --json
+c88b81785c6c40a9 615eaebd1b27bf90 seed 101 --max-items 8
+f59b7aedc2ea4f26 c5f38f64bd10d331 seed 101 --max-steps 18 --json
+7a091e423811b038 9724b9958599cbe8 seed 101 --max-steps 24 --json
+58f21d478a15b3e1 fde2a5ba0a0def90 seed 101 --max-steps 276 --json
+4446e66468e6c7ee 81bc966dcd045e7b seed 101 --max-steps 946 --json
+d33718b3323696f0 1e4be96a9fe8a121 seed 101 --max-update-steps 14 --json
+b06fdfccdc706796 9f428dbcc6d3bee0 seed 101 --max-update-steps 19 --json
+5f28302e6ae13140 d6a16e86430730f8 seed 101 --max-update-steps 73 --json
+c133fd4774ddd076 d9beda03b7c0ade4 seed 101 --record
+b77d369ebb3b9532 18b85de531ee6009 seed 102 --json
+577b3b69e0df1b75 d49e1972c96b97ea seed 102 --max-items 3
+6aecb7389c82a55a 5902b874261bd26c seed 102 --max-steps 11 --json
+c529f90a62ce5335 99390133afe66c7b seed 102 --max-steps 24 --json
+9c4105d070bd1d56 b4dfa57c77a46fcb seed 102 --max-steps 59 --json
+a58411cf189a4b58 5ff0734286ed854d seed 102 --max-steps 679 --json
+ab196b6138933724 e66897ca8d427523 seed 102 --max-update-steps 15 --json
+23489ff187f2ee11 e299b02760377a80 seed 102 --max-update-steps 44 --json
+73c254647d9d1f6d 18b85de531ee6009 seed 102 --max-update-steps 200 --json
+bf51f08676b6a221 45ee9d8ed64b8dc3 seed 102 --record

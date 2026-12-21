@@ -26,7 +26,10 @@ import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 
-from lexcheck import KITE, ROOT, calls_in_interpreter, expect_count, first_difference, read, run, tracked
+import census
+import pins
+from pins import KITE, REFERENCE, SWIFT_REFERENCE
+from lexcheck import ROOT, calls_in_interpreter, expect_count, first_difference, read, run, tracked
 from randomcheck import Generator
 from testcases import (
     CORE, ERRORS, ESCAPE, ESCAPED, GROWTH, HEAVY, HOST, ITEMS, LIGHT, MEMORY, RECORDED, RECURSION, ROLLBACKS, SETTLED, SPELLINGS, STEPS,
@@ -59,12 +62,15 @@ def side_by_side(function, jobs):
 
 
 class Tests:
-    """Runs `kite test` from both builds side by side."""
+    """Runs `kite test` of the driver on many inputs side by side, and compares each result with the reference's,
+    when there is a reference, and with its pin. `group` names the pins, and None means none."""
 
-    def __init__(self, driver):
+    def __init__(self, driver, group=None, pinned=lambda name: not pins.is_compiler(name)):
         self.driver = driver
         self.scratch = tempfile.TemporaryDirectory()
         self.written = 0
+        self.pins = pins.of(group) if group else None
+        self.pinned = pinned
 
     def write(self, source):
         self.written += 1
@@ -78,20 +84,24 @@ class Tests:
         return run(self.driver, "test", self.write(source), *flags)
 
     def one(self, job):
+        """The reference's result and the driver's. Without a reference both are the driver's."""
         name, path, flags = job
         results = []
-        for program in (KITE, self.driver):
+        for program in [REFERENCE, self.driver] if REFERENCE else [self.driver]:
             out, err, status = run(program, "test", path, *flags)
             results.append((untimed(out, name), err, status))
-        return results
+        if self.pins:
+            # The driver's result: the memory group lets the builds differ in where a test runs out.
+            self.pins.check(" ".join([name, *flags]), ["test", path, *flags], results[-1], pinned=self.pinned(name))
+        return results if len(results) == 2 else results * 2
 
     def paths(self, jobs):
-        """Compares both on (name, path, flags). Returns what Swift printed and its status."""
+        """Compares both on (name, path, flags). Returns what the reference printed and its status."""
         results = side_by_side(self.one, jobs)
         different = 0
         for (name, path, flags), (swift, kite) in zip(jobs, results):
             if swift[1] or swift[2] not in (0, 1):
-                sys.exit(f"kite test {name} exited with {swift[2]}\n{swift[1].decode(errors='replace')[:2000]}")
+                sys.exit(f"test {name} exited with {swift[2]}\n{swift[1].decode(errors='replace')[:2000]}")
             if swift == kite:
                 continue
             different += 1
@@ -128,7 +138,7 @@ def files(driver, wanted, joined, share, shares):
     names = tracked()
     expect_count(names, wanted)
     paths = [(name, os.path.join(ROOT, name)) for name in names] + [("the joined compiler", os.path.abspath(joined))]
-    Tests(driver).paths([(name, path, flags) for name, path in paths for flags in flag_sets])
+    Tests(driver, f"files-{share}-of-{shares}").paths([(name, path, flags) for name, path in paths for flags in flag_sets])
     return (
         f"{len(names)} files and the joined compiler give the same reports with {len(flag_sets)} of the {len(FLAGS)} sets of flags, "
         f"share {share} of {shares}")
@@ -152,25 +162,25 @@ def messages():
     return patterns
 
 
-def pin(driver, cases):
+def pin(driver, cases, group):
     """Runs (source, its failures) cases in both builds. Returns how many failures they have."""
-    for (source, wanted), (out, _) in zip(cases, Tests(driver).sources([(source, source, ()) for source, _ in cases])):
+    for (source, wanted), (out, _) in zip(cases, Tests(driver, group).sources([(source, source, ()) for source, _ in cases])):
         if failures(out) != wanted:
             sys.exit(f"{source}\nfails with {failures(out)}\nand should with {wanted}")
     return sum(len(wanted) for _, wanted in cases)
 
 
 def errors(driver):
-    count = pin(driver, ERRORS + HOST)
+    count = pin(driver, ERRORS + HOST, "errors")
     # Swift finds an accented letter in its other spelling. Here text is compared byte by byte.
     found = []
     tests = Tests(driver)
     path = tests.write(SPELLINGS)
-    for program in (KITE, driver):
+    for program in [REFERENCE, driver] if SWIFT_REFERENCE else [driver]:
         out, err, status = run(program, "test", path)
         found.append((failures(out.decode()), err, status))
     wanted = '2:64 the next failed update doesn\'t mention "e\u0301"\n+ actual   update("\u00e9") failed and was rolled back: division by zero'
-    if found != [([], b"", 0), ([wanted], b"", 1)]:
+    if found != [([], b"", 0), ([wanted], b"", 1)][-len(found):]:
         sys.exit(f"{SPELLINGS}\nfails with {found}")
     return f"{len(ERRORS + HOST)} programs fail with {count} pinned messages at their places, and two spellings of a letter differ only here"
 
@@ -194,19 +204,19 @@ def rollback_cases():
 
 def rollback(driver):
     cases = rollback_cases()
-    count = pin(driver, cases)
+    count = pin(driver, cases, "rollback")
     jobs = [(source, source, flags) for source, _ in cases for flags in (
         ("--max-update-steps", "20"), ("--max-update-steps", "120", "--json"), ("--max-steps", "150"), ("--max-update-steps", "0"),
         ("--max-steps", "90", "--max-update-steps", "20", "--json"), ("--max-update-steps", str(2**63 - 1), "--max-steps", str(2**63 - 1)))
         if "2000000" not in source or flags[-1] != str(2**63 - 1)]
-    Tests(driver).sources(jobs)
+    Tests(driver, "rollback").sources(jobs)
     return (
         f"{len(cases)} programs whose updates fail in {len(TRAPS)} ways leave what they should, with {count} pinned messages, and give the "
         f"same reports in {len(jobs)} runs with small and large budgets")
 
 
 def updates(driver):
-    tests = Tests(driver)
+    tests = Tests(driver, "updates")
     jobs, wanted, both = [], [], []
     for body, update, test in UPDATES:
         source = CORE + TWO + body + " }\n"
@@ -233,23 +243,27 @@ def updates(driver):
 
 
 class Recording:
-    """Runs `--record` from both builds on a copy with the same path, and compares what it leaves."""
+    """Runs `--record` from both builds on a copy with the same path, and compares what it leaves. Its pins have the
+    bytes of the file before the run in their key."""
 
-    def __init__(self, driver):
-        self.tests = Tests(driver)
+    def __init__(self, driver, group=None):
+        self.tests = Tests(driver, group)
 
     def one(self, job):
         name, source, flags = job
         path = self.tests.write(source)
         results = []
-        for program in (KITE, self.tests.driver):
+        for program in [REFERENCE, self.tests.driver] if REFERENCE else [self.tests.driver]:
             with open(path, "wb") as file:
                 file.write(source)
             out, err, status = run(program, "test", path, "--record", *flags)
             with open(path, "rb") as file:
                 results.append((file.read(), untimed(out, name).decode(), err.decode(), status))
+        if self.tests.pins:
+            args = ["test", path, "--record", *flags]
+            self.tests.pins.check(" ".join([name, "--record", *flags]), args, results[-1], pinned=self.tests.pinned(name), contents=(path, source))
         os.remove(path)
-        return results
+        return results if len(results) == 2 else results * 2
 
     def all(self, jobs):
         """Returns (the file, the report, stderr, the status) for each (name, source, flags)."""
@@ -258,7 +272,7 @@ class Recording:
             if swift != kite or swift[2]:
                 for what, a, b in zip(("file", "report", "errors", "status"), swift, kite):
                     if a != b:
-                        print(f"{name} {flags}, the {what}:\n  Swift: {a!r:.2000}\n  Kite:  {b!r:.2000}")
+                        print(f"{name} {flags}, the {what}:\n  reference: {a!r:.2000}\n  driver:    {b!r:.2000}")
                 sys.exit(f"--record differs on {name}")
         return [swift for swift, _ in results]
 
@@ -269,7 +283,7 @@ LONG = ["fixtures/limits.kite", "trials/closure-leak.kite", "trials/2026-12-08-f
 
 def record(driver, share=1, shares=1, without=None):
     """Records every file of one share. The shares have all of them between them, but the one to go without."""
-    recording = Recording(driver)
+    recording = Recording(driver, "record" if (share, shares) == (1, 1) else f"record-{share}-of-{shares}")
     given = {name: source.encode() for name, source, _, _, _ in RECORDED}
     given.update({f"wrapped {i}": source.encode() for i, source in enumerate(WRAPPED)})
     given.update({name: read(name) for name in tracked() if not name.endswith("app-limits.kite")})
@@ -390,9 +404,15 @@ def coverage(driver):
             missing.append(text)
     if missing or len(named) != len(UNREACHABLE):
         sys.exit(f"no case in testcases.py has {missing}\nand Interpreter.swift doesn't have {set(UNREACHABLE) - named}")
+    # The helpers make messages that run_fail passes on.
+    helpers = ["run_app_errors", "run_effect_error", "run_failure_error", "run_index_error", "run_count_error", "run_change_error", "run_entry_error"]
+    kite_places = census.calls("interpreter", ["run_fail"], 0) + census.made("interpreter", helpers)
+    missing, _ = census.missing(kite_places, pinned)
+    if missing:
+        sys.exit(f"no case in testcases.py has the message of {missing} in compiler/interpreter.kite")
     return (
         f"{len(messages())} messages in Interpreter.swift and Runner.swift are in a pinned case, except {len(UNREACHABLE)} that the checker "
-        "reports first")
+        f"reports first. So are the messages of {census.summary(kite_places, 'interpreter')}")
 
 
 def steps(driver):
@@ -401,7 +421,7 @@ def steps(driver):
         for limit in {count, max(count - 1, 0), count + 1}:
             jobs.append((source, source, ("--max-steps", str(limit))))
     counts = dict(STEPS)
-    for (source, _, flags), (out, status) in zip(jobs, Tests(driver).sources(jobs)):
+    for (source, _, flags), (out, status) in zip(jobs, Tests(driver, "steps").sources(jobs)):
         fits = int(flags[1]) >= counts[source]
         message = f'test "a" ran out of steps: it took more than {flags[1]} (--max-steps)'
         if fits != (status == 0) or (not fits and message not in out):
@@ -410,7 +430,7 @@ def steps(driver):
 
 
 def limits(driver):
-    tests = Tests(driver)
+    tests = Tests(driver, "limits")
     jobs = [(source, source, ("--max-items", str(count - less))) for source, count, _ in ITEMS for less in (0, 1)]
     # What the two builds say about the default limit, and with the largest numbers that a flag can have.
     most = str(2**63 - 1)
@@ -456,13 +476,13 @@ TYPES = "type P { x: Int, y: Int }\ntype T { v: Int, kids: List<T> }\n"
 
 
 def memory(driver):
-    tests = Tests(driver)
+    tests = Tests(driver, "memory")
     flags = ("--max-memory", "32", "--max-steps", "100000000")
     jobs = []
     for name, body in {**HEAVY, **LIGHT}.items():
         jobs.append((name, tests.write(f'{TYPES}test "{name}" {{\n  {body}\n}}\ntest "next" {{ expect 1 + 1 == 2 }}\n'), flags))
     for (name, _, _), results in zip(jobs, side_by_side(tests.one, jobs)):
-        for build, (out, err, status) in zip(("Swift", "Kite"), results):
+        for build, (out, err, status) in zip(("the reference", "the driver"), results):
             found = [message.split(" ", 1)[1] for message in failures(out.decode())]
             wanted = [f'test "{name}" needed more than 32 MB of memory (--max-memory)'] if name in HEAVY else []
             if err or status != len(wanted) or found != wanted or b"ok    next\n" not in out:
@@ -477,7 +497,7 @@ def memory(driver):
         'expect a.state.count == 100001 }\ntest "b" { let a = start([]) for i in range(0, 100) { a.send(keep) if a.state.count < 100000 * (i + 1) { a.expect_failure("update(keep) needed more than 32 MB") } }\n'
         '  expect a.state.count > 0 && a.state.count < 10000000 }\n')
     path = tests.write(source)
-    for program in (KITE, driver):
+    for program in [REFERENCE, driver] if REFERENCE else [driver]:
         out, err, status = run(program, "test", path, *flags)
         if err or status or b"2 passed" not in out:
             sys.exit(f"{source}\nexits with {status} from {program}\n{out.decode()[:2000]}{err.decode()[:2000]}")
@@ -523,13 +543,13 @@ def names(driver):
             '"a".then(http.get("/"))', '"a"', "\"http.get(\\\"/\\\")\"", '"<app>"', '"<http>"']
     for a in keys:
         same += [f'test "a" {{ let a = {a} let b = {b}\n  expect (a == b, dict().set(a, 1).set(b, 2).count, [a].contains(b)) }}\n' for b in keys]
-    Tests(driver).sources([(source, source, flags) for source in same for flags in ((), ("--json",))])
+    Tests(driver, "names").sources([(source, source, flags) for source in same for flags in ((), ("--json",))])
     return f"{len(same)} sources that use start, http and their values as any other, or have errors, give the same output"
 
 
 def fixtures(driver):
     """One run each, which is enough for the sanitizers: it has every failure, and leaks show when the run ends."""
-    tests = Tests(driver)
+    tests = Tests(driver, "fixtures")
     jobs = [(name, os.path.join(ROOT, name), ()) for name in (
         "fixtures/interpreter.kite", "fixtures/programs.kite", "fixtures/cycles.kite", "fixtures/apps.kite", "fixtures/rollback.kite",
         "fixtures/app-failures.kite", "fixtures/app-limits.kite", "examples/algorithms.kite", "examples/effects.kite", "examples/todos.kite",
@@ -573,7 +593,7 @@ def growth(driver):
 
 def random_programs(driver, programs, functions, seed):
     """Random functions and app cores: both interpreters and the compiled program give the same report."""
-    tests = Tests(driver)
+    tests = Tests(driver, f"random-{seed}")
     first, count = int(seed), int(programs)
     jobs, total = [], 0
     for i in range(first, first + count):
@@ -591,7 +611,7 @@ def random_programs(driver, programs, functions, seed):
     for name, path, _ in jobs:
         with open(path, "rb") as file:
             given.append((name, file.read(), ()))
-    recorded = sum(after != source for (_, source, _), (after, _, _, _) in zip(given, Recording(driver).all(given)))
+    recorded = sum(after != source for (_, source, _), (after, _, _, _) in zip(given, Recording(driver, f"random-{seed}").all(given)))
     if recorded != count:
         sys.exit(f"--record changed {recorded} of {count} random programs")
 
@@ -662,7 +682,8 @@ GROUPS = {
 def main():
     if len(sys.argv) < 3 or sys.argv[2] not in GROUPS:
         sys.exit(__doc__)
-    print(GROUPS[sys.argv[2]](os.path.abspath(sys.argv[1]), *sys.argv[3:]))
+    line = GROUPS[sys.argv[2]](os.path.abspath(sys.argv[1]), *sys.argv[3:])
+    print(line + pins.finish())
 
 
 if __name__ == "__main__":

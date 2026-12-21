@@ -1,0 +1,22 @@
+# The pins of diagcheck.py ties: the key of each input, the digest of its output and a label.
+# KITE_PINS=record ./bootstrap-check.sh writes this file. See tools/pins.py.
+56f541bc1ce1106f bbcfc639987cf82c a built-in
+64d00a1662f71195 e24bb4666b5df7ba a built-in
+64fc057d17a1cd9d 475f6ec1d711223f a case for an arm
+fe40efc532736a74 d3ac02e315c364a9 a case for an arm
+93193006ff81828a 585cd49073d6f2bc a case in a pattern
+c1001cc6245c75b1 2cc0586324b2a334 a case in a pattern
+7bb6cab53e46745d 927fb7c6be4ba821 a closer global
+94ef999eff50eb73 c9a30c5d12c53763 a closer global
+bec5828546c08404 a0777692f57efc61 a field, in declared order
+f96f55498b066acf cb4227dda1e1434a a field, in declared order
+51f63c881d83534d d332ce8776369265 a global
+b177be60cd6ae0b8 e22e917dd0989f16 a global
+525b184a0e97abf4 a74db6298acb8c82 a name in scope
+6bd7cddcf99ed05e 2bc1ce850f36fce3 a name in scope
+8e8880c00ac7f81f de4db859c52a1e6d a name in scope before a global
+deaf5d7a1e9d03e7 aa745e48175791fe a name in scope before a global
+63a29d0494b265e8 c885728da8a3a933 a type
+c82a6c2dfe2df142 511395751f2bcb2c a type
+a38e3182b1cfe9aa 7e44e007fcafb207 a var to assign
+a607250c6f805bfd bf606fe7b0c65d65 a var to assign

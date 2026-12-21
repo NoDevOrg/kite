@@ -21,8 +21,10 @@ import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 
+import pins
+from pins import KITE, REFERENCE
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-KITE = f"{ROOT}/.build/release/kite"
 LETTERS = b"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_"
 DIGITS = b"0123456789"
 SYMBOLS = b"{}()[],:.+-*/%<>!=?"
@@ -55,27 +57,41 @@ def run(*command):
     return done.stdout, done.stderr, done.returncode
 
 
-def reference(path, command="dump-tokens"):
-    out, err, status = run(KITE, command, path)
+def reference(path, command="dump-tokens", program=None):
+    """What a kite prints for a file, which has to exit with 0 or 1 and print nothing on stderr. The kite is KITE,
+    which is the reference or the driver."""
+    out, err, status = run(program or KITE, command, path)
     if err or status not in (0, 1):
         sys.exit(f"kite {command} {path} exited with {status}\n{err.decode(errors='replace')[:2000]}")
     return out, err, status
 
 
+def check_exit(result, command, path):
+    """The result, if it exits with 0 or 1 and prints nothing on stderr."""
+    out, err, status = result
+    if err or status not in (0, 1):
+        sys.exit(f"kite {command} {path} exited with {status}\n{err.decode(errors='replace')[:2000]}")
+    return result
+
+
 def first_difference(a, b):
     for x, y in itertools.zip_longest(a.split(b"\n"), b.split(b"\n")):
         if x != y:
-            return f"  Swift: {x!r:.300}\n  Kite:  {y!r:.300}"
+            return f"  reference: {x!r:.300}\n  driver:    {y!r:.300}"
     return "  the output is the same"
 
 
 class Comparison:
-    """Runs a command of `kite` and of the driver on many inputs side by side."""
+    """Runs a command of the driver on many inputs side by side, and compares each result with the reference's,
+    when there is a reference, and with its pin. `group` names the pins, and None means none. `pinned` says
+    which inputs, by their names, have a pin."""
 
-    def __init__(self, driver, command="dump-tokens"):
+    def __init__(self, driver, command="dump-tokens", group=None, pinned=lambda name: not pins.is_compiler(name)):
         self.driver = driver
         self.command = command
         self.scratch = tempfile.TemporaryDirectory()
+        self.pins = pins.of(group) if group else None
+        self.pinned = pinned
 
     def write(self, i, data):
         path = os.path.join(self.scratch.name, f"{i}.kite")
@@ -84,12 +100,18 @@ class Comparison:
         return path
 
     def one(self, path):
-        return reference(path, self.command), run(self.driver, self.command, path)
+        """The reference's result and the driver's. Without a reference both are the driver's, which then has to
+        exit as the reference would."""
+        kite = run(self.driver, self.command, path)
+        return reference(path, self.command, REFERENCE) if REFERENCE else check_exit(kite, self.command, path), kite
 
     def paths(self, named):
         """Compares both on (name, path) pairs. Returns the reference results."""
         with ThreadPoolExecutor(os.cpu_count()) as pool:
             results = list(pool.map(self.one, [path for _, path in named]))
+        if self.pins:
+            for (name, path), (swift, _) in zip(named, results):
+                self.pins.check(name, [self.command, path], swift, pinned=self.pinned(name))
         different = 0
         for (name, path), (swift, kite) in zip(named, results):
             if swift == kite:
@@ -115,7 +137,7 @@ def files(driver, wanted):
     names = tracked()
     expect_count(names, wanted)
     tokens = 0
-    for name, (out, _, status) in zip(names, Comparison(driver).paths([(n, os.path.join(ROOT, n)) for n in names])):
+    for name, (out, _, status) in zip(names, Comparison(driver, group="files").paths([(n, os.path.join(ROOT, n)) for n in names])):
         kinds = [line.split(b" ")[2] for line in out.splitlines()]
         if status != 0 or kinds.count(b"eof") != 1 or kinds[-1] != b"eof":
             sys.exit(f"kite dump-tokens {name} should end in one eof token and exit with 0")
@@ -152,7 +174,7 @@ def error_cases():
 
 def errors(driver):
     cases = error_cases()
-    comparison = Comparison(driver)
+    comparison = Comparison(driver, group="errors")
     results = comparison.data([(repr(source), source) for source, _, _ in cases])
     for i, ((source, place, message), (out, _, status)) in enumerate(zip(cases, results)):
         path = os.path.join(comparison.scratch.name, f"{i}.kite")
@@ -221,7 +243,7 @@ def edge_cases():
 
 
 def edges(driver):
-    comparison = Comparison(driver)
+    comparison = Comparison(driver, group="edges")
     cases = edge_cases()
     results = comparison.data(cases)
     if results[0][0] != SAMPLE_DUMP:
@@ -237,9 +259,9 @@ def edges(driver):
 
 
 def limits(driver):
-    """Values around the driver's limit. Swift lexes all of these."""
+    """Values around the driver's limit. Swift lexes all of these, and the driver traps on those over it."""
     at_limit = ("a source at the limit", b"a" + b" " * (MAX_ITEMS - 1))
-    Comparison(driver).data([at_limit])
+    Comparison(driver, group="limits").data([at_limit])
     over = [
         ("a source over the limit", b" " * (MAX_ITEMS + 1), "this list", MAX_ITEMS + 1),
         ("a string that repairs grow over the limit", b'"' + b"\xff" * (MAX_ITEMS // 3 + 1) + b'"', "this String", MAX_ITEMS + 1),
@@ -250,9 +272,10 @@ def limits(driver):
     def one(i):
         name, source, what, size = over[i]
         path = comparison.write(i, source)
-        dump, _, accepted = reference(path)
-        if accepted != 0 or not dump.endswith(b" eof end of file\n"):
-            return f"kite dump-tokens should lex {name}"
+        if pins.SWIFT_REFERENCE:
+            dump, _, accepted = reference(path, program=REFERENCE)
+            if accepted != 0 or not dump.endswith(b" eof end of file\n"):
+                return f"Swift should lex {name}"
         return over_the_limit(name, run(driver, "dump-tokens", path), what, size)
 
     with ThreadPoolExecutor(len(over)) as pool:
@@ -399,7 +422,8 @@ GROUPS = {
 def main():
     if len(sys.argv) < 3 or sys.argv[2] not in GROUPS:
         sys.exit(__doc__)
-    print(GROUPS[sys.argv[2]](os.path.abspath(sys.argv[1]), *sys.argv[3:]))
+    line = GROUPS[sys.argv[2]](os.path.abspath(sys.argv[1]), *sys.argv[3:])
+    print(line + pins.finish())
 
 
 if __name__ == "__main__":
