@@ -97,7 +97,7 @@ mise install
 ./check.sh
 ```
 
-`./check.sh lexer parser checker` checks only those parts of the compiler in Kite, `./check.sh emitter` only the emitter, `./check.sh interpreter interpreter-files-{1,2,3,4}` only `kite test`, and `./check.sh host` its app cores, `--record` and `watch`. Add `-sanitized` to the name of a part to run it with the sanitizers. `./seed-check.sh` checks the build from the seed, and `./check.sh programs` everything else. CI runs them as separate jobs.
+`./check.sh lexer parser checker` checks only those parts of the compiler in Kite, `./check.sh emitter` only the emitter, `./check.sh interpreter interpreter-files-{1,2,3,4}` only `kite test`, and `./check.sh host` its app cores, `--record` and `watch`. Add `-sanitized` to the name of a part to run it with the sanitizers. `./seed-check.sh` checks the build from the seed, `./cross-check.sh` the builds for other systems, and `./check.sh programs` everything else. CI runs them as separate jobs. `./bench.sh` times `kite test` and compiled programs on five workloads.
 
 `check.sh` tests each example on a temporary copy and fails if a run changed the copy. Only `kite test --record` writes to a source file. Update the counts in [check.sh](check.sh) when you add tests to an example.
 

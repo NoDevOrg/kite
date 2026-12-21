@@ -401,13 +401,23 @@ def calls_in_interpreter(parts, cases, budgets=()):
         sys.exit(f"{report['failed']} of {len(cases)} sources differ in the interpreter")
 
 
+# For compiler/interpreter.kite, which is too long to lex under the default budgets. More memory also makes it faster, because
+# `slice` counts the whole list as built, and the interpreter then counts what a test holds.
+LARGE_BUDGET = ("--max-steps", "100000000", "--max-memory", "2000", "--max-items", "20000000")
+
+
 def interpreter(source, wanted):
-    """The text of each file and of each error case that is valid UTF-8, under the default budgets."""
+    """The text of each file and of each error case that is valid UTF-8, under the default budgets. Only
+    interpreter.kite gets more."""
     names = tracked()
     expect_count(names, wanted)
-    sources = [read(name) for name in names] + [case[0] for case in error_cases() if is_utf8(case[0])]
+    largest = "compiler/interpreter.kite"
+    sources = [read(name) for name in names if name != largest] + [case[0] for case in error_cases() if is_utf8(case[0])]
     in_interpreter([source], "dump-tokens", sources)
-    return f"in the interpreter, {len(names)} files and {len(sources) - len(names)} errors give the same result under its default budgets"
+    in_interpreter([source], "dump-tokens", [read(largest)], LARGE_BUDGET)
+    return (
+        f"in the interpreter, {len(names)} files and {len(sources) - len(names) + 1} errors give the same result under its "
+        f"default budgets, and interpreter.kite with {' '.join(LARGE_BUDGET)}")
 
 
 GROUPS = {

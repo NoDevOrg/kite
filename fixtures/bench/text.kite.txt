@@ -1,0 +1,42 @@
+// Strings: words from characters, joined and split again, and lookups by text.
+enum Token { word(String), number(Int), mark(String) }
+
+fn tokens(source: String) -> List<Token> {
+  let chars = source.chars()
+  var found = []
+  var i = 0
+  while i < chars.count, max chars.count {
+    let start = i
+    if chars[i] == " " { i = i + 1 } else {
+      while i < chars.count && chars[i].is_alnum(), max chars.count { i = i + 1 }
+      if i == start {
+        found = found.append(mark(chars[i]))
+        i = i + 1
+      } else {
+        let text = chars.slice(start, i).join("")
+        found = found.append(match text.to_int() { some(n) -> number(n), none -> word(text) })
+      }
+    }
+  }
+  found
+}
+
+fn show(token: Token) -> String {
+  match token {
+    word(text) -> text.lower()
+    number(n) -> n.to_string()
+    mark(text) -> text
+  }
+}
+
+test "words of a long text" {
+  let line = "Let total = Price * 12 + tax ( Region , 7 ) ; "
+  let source = range(0, 1200).map(_ -> line).join("")
+  let found = tokens(source)
+  expect found.count == 16800
+  let text = found.map(show).join(" ")
+  expect text.slice(0, 40) == "let total = price * 12 + tax ( region , "
+  var words = dict()
+  for token in found { words = words.set(show(token), true) }
+  expect words.count == 14
+}

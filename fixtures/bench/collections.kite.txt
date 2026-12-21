@@ -1,0 +1,41 @@
+// Lists and dictionaries: a sieve, a table of counts, sorting, and the methods that call a function.
+fn sieve(n: Int) -> List<Int> {
+  var open = range(0, n).map(_ -> true)
+  var found = []
+  for i in range(2, n) {
+    if open[i] {
+      found = found.append(i)
+      var k = i * i
+      while k < n, max n {
+        open[k] = false
+        k = k + i
+      }
+    }
+  }
+  found
+}
+
+fn counts(items: List<Int>) -> Dict<Int, Int> {
+  var seen = dict()
+  for item in items { seen = seen.set(item, seen.get(item).or(0) + 1) }
+  seen
+}
+
+test "a sieve" {
+  let primes = sieve(100000)
+  expect primes.count == 9592
+  expect primes[9591] == 99991
+}
+
+test "a table of counts" {
+  let table = counts(range(0, 60000).map(i -> i * i % 1009))
+  expect table.count == 505
+  expect table.values().sum() == 60000
+}
+
+test "methods that call a function" {
+  let items = range(0, 60000).map(i -> (i * 7919 % 60013, i))
+  let sorted = items.sort_by((item) -> item.0)
+  expect sorted[0] == (0, 0)
+  expect items.filter((item) -> item.0 % 2 == 0).fold(0, (sum, item) -> sum + item.1) == 900035910
+}

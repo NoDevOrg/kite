@@ -439,3 +439,92 @@ RECORDED = [
 # carriage return and a newline in it, which count as one character.
 WRAPPED = ['test "a" {{ let s = [97, {}].decode_utf8() + "{}"\n  expect [s]\n}}\n'.format(start, "x" * n) for start in ("98", "13, 10", "10, 13", "13") for n in range(48, 62)]
 WRAPPED += ['test "a" {{ let s = "{}"\n  expect some([s]) == 1\n}}\n'.format("x" * n) for n in range(44, 56)]
+
+# What the interpreter could get wrong because it compiles each function once, and counts several steps at a time: the
+# source, the flags and the failures. They aren't pinned, so each has all of its failures here.
+STEPS_OUT = 'test "a" ran out of steps: it took more than {} (--max-steps)'
+MEMORY_OUT = 'needed more than 1 MB of memory (--max-memory)'
+SMALL = ("--max-memory", "1")
+LOOKING = 'test "a" {\n  var i = 0\n  while i < 10000, max 10000 { if [i, i, i, i, i, i, i, i, i, i, i, i].count > 3 { i = i + 1 } }\n}\n'
+KEEPING = (
+    'test "a" {{\n  var keep = [range(0, 12000)]\n  for i in range(0, {}) {{\n    var a = [1, 2, 3, 4]\n    let f = _ -> a\n    a = [1]\n    keep = keep.append([i, i, i, i, i, i, i, i, i])\n  }}\n}}\n')
+OPERATIONS = [
+    # An operand is a variable that is read when the operator runs, unless something after it can assign it.
+    ('test "a" {\n  var x = 1\n  expect x + { x = 2 x } == 3\n  expect [x, { x = 3 x }, x] == [2, 3, 3]\n  expect (x, { x = 4 x }) == (3, 4)\n'
+     '  expect x - { x = 5 x } - { x = 6 1 } == -2\n  expect x == { x = 7 6 }\n  expect x != { x = 8 8 }\n}\n', (), []),
+    ('fn sub(a: Int, b: Int) -> Int { a - b }\ntype P { a: Int, b: Int }\nenum E { two(Int, Int) }\ntest "a" {\n  var x = 1\n  expect sub(x, { x = 2 x }) == -1\n'
+     '  expect P { b: { x = 3 x }, a: x } == P { a: 2, b: 3 }\n  expect two(x, { x = 4 x }) == two(3, 4)\n  var xs = [1, 2]\n  expect xs[{ xs = [3, 4] 0 }] == 1\n'
+     '  xs = xs.append({ xs = [2] 3 })\n  expect xs == [2, 3]\n  var f = n -> n + 1\n  expect f({ f = n -> n + 2 1 }) == 2\n  expect f(1) == 3\n'
+     '  expect xs.fold({ xs = [] x }, (a, b) -> a + b) == 9\n  expect { x = 1 let ones = [x] ones }.map({ let k = x n -> n + k }) == [2]\n}\n', (), []),
+    ('test "a" {\n  var x = 1\n  if x < { x = 5 3 } { x = x + 1 }\n  expect x == 6\n  while x < { x = x + 1 9 }, max 3 {}\n  expect x == 10\n  match x { n -> { x = n + 1 n } }\n  expect x == 11\n}\n', (), []),
+    # `x = ...` means the innermost variable, declared or not, and reading skips one that isn't declared yet.
+    ('test "a" {\n  var x = 1\n  {\n    let f = y -> x\n    expect f(0) == 1\n    x = x + 1\n    expect f(0) == 2\n    let x = 3\n    expect f(0) == 3\n  }\n  expect x == 1\n}\n', (), []),
+    # A function doesn't see what the lambda that calls it captured.
+    ('fn x() -> Int { 1 }\nfn g() -> Int {\n  let f = _ -> x\n  let first = f(0)\n  let x = 5\n  first() + x\n}\n'
+     'test "a" {\n  let k = _ -> (x, g())\n  let x = 7\n  expect k(0) == (7, 6)\n}\n', (), []),
+    ('fn f(n: Int) -> Int { n }\ntest "a" {\n  let g = f -> f(1) + f(2)\n  expect g(n -> n * 10) == 30\n  let f = n -> n + 1\n  expect [1].map(n -> f(n)) == [2]\n}\n', (), []),
+    # Loops: the condition runs again at the end of a round, and `break` and `continue` leave what is inside.
+    ('test "a" {\n  var i = 0\n  while [i].any(x -> x < 1), max 1 {\n    i = i + 1\n    let i = 0\n    continue\n  }\n}\n', ("--max-steps", "22"), []),
+    ('test "a" {\n  var i = 0\n  while [i].any(x -> x < 1), max 1 {\n    i = i + 1\n    let i = 0\n    continue\n  }\n}\n', ("--max-steps", "21"), ["3:16 " + STEPS_OUT.format(21)]),
+    ('test "a" {\n  var out = []\n  for i in [1, 2, 3, 4] {\n    let twice = 2 * i\n    if i == 2 { continue }\n    for j in [1, 2, 3] {\n      if j == 2 { out = out.append([i, j, { if i == 3 { break } twice }]) }\n    }\n'
+     '    if i == 4 { break }\n    out = out.append([i])\n  }\n  expect out == [[1, 2, 2], [1], [3], [4, 2, 8]]\n}\n', (), []),
+    ('test "a" {\n  var n = 0\n  while true, max 9 {\n    n = n + 1\n    let m = n\n    while { if m == 4 { break } n < 0 }, max 1 {}\n    if m == 4 { 1 / 0 }\n    expect m < 4\n    1 + { if m == 3 { continue } m }\n  }\n  expect n == 4\n}\n', (), []),
+    ('test "a" {\n  for i in [1, 2] {\n    for _ in [1] {\n      while { break true }, max 1 { 1 / 0 }\n      1 / 0\n    }\n    expect i == 1\n  }\n}\n', (), ["7:5 expect i failed\n- expected\n+ actual\n- 1\n+ 2"]),
+    ('test "a" {\n  var i = 0\n  while i < 3, max 2 { i = i + 1 }\n}\ntest "b" {\n  var i = 0\n  while i < [3][i], max 2 { i = i + 1 }\n}\ntest "c" {\n  var i = 0\n  while i < 3 && i != 2, max 2 { i = i + 1 }\n  while !(i < 3) || i == 2, max 1 { i = 0 }\n  while i < 1, max 0 { i = 1 }\n}\n', (),
+     ["3:3 while loop at 3:3 hit its cap of 2 iterations", "7:16 index 1 is out of range for a list of 1 item(s)", "13:3 while loop at 13:3 hit its cap of 0 iterations"]),
+    ('test "a" {\n  var i = "x"\n  while i < "y", max 2 { i = 1 }\n}\ntest "b" {\n  var i = false\n  while !i, max 2 { i = 1 }\n}\ntest "c" { while 1, max 1 {} }\n', (),
+     ["3:11 can't apply '<' to 1 and \"y\"", "7:9 '!' needs a Bool", "9:12 while needs a Bool condition"]),
+    # Steps that are counted together still run out at the right one, and at the right place.
+    ('test "a" { var x = 1\n x = abs(1) }\n', ("--max-steps", "1"), ["2:2 " + STEPS_OUT.format(1)]),
+    ('test "a" { var x = 1\n x = abs(1) }\n', ("--max-steps", "2"), ["2:9 " + STEPS_OUT.format(2)]),
+    ('test "a" { var x = 1\n x = abs(1) }\n', ("--max-steps", "3"), ["2:9 " + STEPS_OUT.format(3)]),
+    ('test "a" { var x = 1\n x = abs(1) }\n', ("--max-steps", "4"), []),
+    ('test "a" { let xs = [1]\n xs.slice(0, xs.count)\n xs.nope(1) }\n', ("--max-steps", "8"), ["2:10 " + STEPS_OUT.format(8)]),
+    ('test "a" { let xs = [1]\n xs.slice(0, 1)\n xs.nope(1) }\n', ("--max-steps", "6"), ["2:10 " + STEPS_OUT.format(6)]),
+    ('test "a" { let xs = [1]\n xs.slice(0, 1)\n xs.nope(1) }\n', ("--max-steps", "10"), ["3:4 [1] has no field 'nope'"]),
+    ('test "a" { range(0,65535) }\ntest "b" { [1] + []\n 0 }\n', ("--max-steps", "4"), ["2:16 " + STEPS_OUT.format(4).replace('"a"', '"b"')]),
+    ('test "a" { range(0,65534) }\ntest "b" { [1] + []\n 0 }\n', ("--max-steps", "4"), ["1:17 " + STEPS_OUT.format(4).replace('"a"', '"b"')]),
+    # An update whose budget ran out inside another one, which has no step left to take.
+    ('fn update(s: Int, a: Int) -> Int { match a { 0 -> s.send(1), _ -> 7 } }\ntest "a" {\n  let b = start(9)\n  let a = start(b)\n  a.send(0)\n'
+     '  b.expect_failure("update(0) ran out")\n  expect b.state == 9\n}\n', ("--max-update-steps", "7"), []),
+    # The memory is counted at the same places, with the same values: variables, operands, and what waits.
+    ('test "a" { [] + range(0, 12000) }\n', (*SMALL, "--max-steps", "5"), ["1:22 " + STEPS_OUT.format(5)]),
+    ('test "a" { [] + range(0, 12000) }\n', (*SMALL, "--max-steps", "6"), ['1:22 test "a" ' + MEMORY_OUT]),
+    ('test "a" { let x = [range(0, 21843)] }\ntest "b" { [range(0, 21843)] }\n', (*SMALL, "--max-steps", "5"), ['1:26 test "a" ' + MEMORY_OUT]),
+    ('test "a" { let r = range(0, 21844) var x = 0 x = x + 1 }\n', (*SMALL, "--max-steps", "7"), ["1:46 " + STEPS_OUT.format(7)]),
+    ('test "a" { let r = range(0, 21844) var x = 0 x = x + 1 }\n', (*SMALL, "--max-steps", "8"), ['1:46 test "a" ' + MEMORY_OUT]),
+    ('test "a" { let f = { let xs = range(0, 12000) x -> { let xs = 1 xs } } let y = range(0, 12000) expect f(0) == 1 }\n', SMALL, ['1:85 test "a" ' + MEMORY_OUT]),
+    ('test "a" { let f = { let xs = range(0, 12000) x -> { let xs = 1 xs } } let y = range(0, 12000) expect f(0) == 1 }\n', (), []),
+    # A list of four is 5 items, and nothing looks at the memory for it before the next call, constructor, `+` or statement.
+    ('test "a" { let r = range(0, 11000)\n expect r.reverse().count == 11000 }\n', SMALL, ['2:18 test "a" ' + MEMORY_OUT]),
+    ('fn f(xs: List<Int>) -> Int { xs.count }\ntest "a" { let r = range(0, 21842)\n f([1, 2, 3, 4]) }\n', SMALL, ['3:3 test "a" ' + MEMORY_OUT]),
+    ('test "a" { let r = range(0, 21842)\n some([1, 2, 3, 4])\n 1 }\n', SMALL, ['2:6 test "a" ' + MEMORY_OUT]),
+    ('test "a" { let r = range(0, 21842)\n match [1, 2, 3, 4] { _ -> 1 + 1 } }\n', SMALL, []),
+    ('test "a" { let r = range(0, 21842)\n if true { let a = [1, 2, 3, 4] }\n 1 }\n', SMALL, ['1:25 test "a" ' + MEMORY_OUT]),
+    # The memory just fits at the call, and not once `f` has made room for a variable that a lambda shares.
+    ('fn f(xs: List<Int>) -> Int {\n  var v = 1\n  let g = _ -> v\n  var v = 2\n  v\n}\ntest "a" { let r = range(0, 21839)\n f([1, 2, 3, 4]) }\n', SMALL, []),
+    # The `count` of a list is free, also when it's called.
+    ('test "a" {\n  let xs = range(0, 4094)\n  xs.count()\n}\n', ("--max-memory", "0"), ["3:11 4094 is not a function"]),
+    ('test "a" {\n  let xs = range(0, 4092)\n  xs.count(1 + 0)\n}\n', ("--max-memory", "0"), ["3:11 4092 is not a function"]),
+    # A look at the memory in the middle of a statement doesn't take its steps again.
+    (LOOKING, (*SMALL, "--max-steps", "240005"), []),
+    (LOOKING, (*SMALL, "--max-steps", "240004"), ["3:84 " + STEPS_OUT.format(240004)]),
+    # What a scope's shared variables held counts again when it ends.
+    (KEEPING.format(971), SMALL, []),
+    (KEEPING.format(972), SMALL, ['7:5 test "a" ' + MEMORY_OUT]),
+    # What `if` gives when nobody reads it, and what the methods find.
+    ('type R { map: Int, count: Int, get: Int }\ntest "a" {\n  let r = R { map: 1, count: 2, get: 3 }\n  expect [r.map, r.count, r.get] == [1, 2, 3]\n  expect { if false { 1 } } == { let x = 1 }\n'
+     '  expect { if false { 1 } } != 1\n  expect { if true { 1 } } == 1\n}\ntest "b" { let r = R { map: 1, count: 2, get: 3 } r.map(1) }\n', (), ["9:56 1 is not a function"]),
+    ('fn f(n: Int) -> Int { if n > 1 { return n } n + { return 5 } }\ntest "a" { expect [f(2), f(1)] == [2, 5] }\n', (), []),
+    ('fn f(n: Int) -> Int { if n > 0 { return if n > 1 { 2 } else { 1 } } 0 }\nfn nothing(n: Int) -> Int { n {} }\ntest "a" {\n  expect [f(2), f(1), f(0)] == [2, 1, 0]\n'
+     '  expect nothing(1) == { [1] let x = 1 }\n  expect { [1] let x = 1 } != [1]\n}\n', (), []),
+    ('test "a" {\n  var out = []\n  for i in [1, 2, 3] {\n    let xs = [i] + { if i == 2 { continue }\n [i] }\n    out = out.append(xs)\n  }\n  expect out == [[1, 1], [3, 3]]\n}\n', (), []),
+    # What `on:` gives goes to `send` without the labels of a call that it made.
+    ('enum Action { go, got(String) }\nfn update(s: Int, a: Action) -> Next<Int, Action> {\n  match a {\n    go -> s.then(http.get("/a", on: r -> {\n      let other = http.get("/b", on: got)\n      got(r)\n    }))\n    got(_) -> s + 1\n  }\n}\n'
+     'test "a" {\n  let a = start(0)\n  a.send(go)\n  a.expect_effect(http.get("/a"))\n  a.respond("x")\n  expect a.state == 1\n}\n', (), []),
+    # A method that is a value, called by another method. The failed update goes back to the method.
+    ('fn update(s: Int, a: Int) -> Int { s + 6 / a }\ntest "a" {\n  let a = start(0)\n  let sent = [1, 0, 2].map(a.send)\n  a.expect_failure("zero")\n  expect (sent.count, a.state) == (3, 9)\n'
+     '  expect [n -> n + 1, n -> 2 * n].map([1, 2].map) == [[2, 3], [2, 4]]\n  expect [n -> n > 1, n -> n > 2].map([1, 2].any) == [true, false]\n}\n', (), []),
+]
+# Swift's interpreter had no limit on operators in one expression.
+CHAIN = 100000

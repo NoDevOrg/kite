@@ -87,6 +87,7 @@ struct KStr {
 // the effects.
 struct KData {
   KObj head;
+  int inside;  // how many items its own block has room for
   union {
     const KRecord *record;
     const KCase *tag;
@@ -116,8 +117,13 @@ struct KFn {
 // A field, method or label name. Each program has one per spelling, so names compare by address.
 struct KName {
   const char *text;
-  int method;  // the runtime's number for a method with this name, filled in on first use
+  // Two numbers that the runtime fills in, both zero at first. The low 16 bits are k_name_method and the others
+  // k_name_place. It's one field, because the generated code gives one zero.
+  uint32_t numbers;
 };
+
+// The methods and the field that the functions here know. kite.c has the others.
+typedef enum { K_APPEND = 1, K_SET_ITEM = 2, K_DROP_LAST = 3, K_COUNT = 1000 } KMethodNumber;
 
 struct KCase {
   const char *name;
@@ -153,6 +159,16 @@ V k_app_update(void);
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Warray-bounds"
 #endif
+
+// The common case of an operation is in the header, so that the C compiler puts it into the generated code. A
+// function whose name ends in `_slow` has every case, also the common one, and all the traps. The C compiler may keep
+// them as calls: forcing them all inline makes the compiler's own C take GCC three times as long, for 3% more speed.
+#define K_LIKELY(condition) __builtin_expect(!!(condition), 1)
+
+// The number of the method or the built-in field with this name, or 0 until a call needs it. See KMethodNumber.
+static inline int k_name_method(const KName *name) { return name->numbers & 0xffff; }
+// Where a record had this field when it was last read. Another type may have it elsewhere.
+static inline int k_name_place(const KName *name) { return name->numbers >> 16; }
 
 static inline V k_unit(void) { return (V){.kind = K_UNIT}; }
 static inline V k_empty(void) { return (V){.kind = K_EMPTY}; }
@@ -191,7 +207,9 @@ static inline void k_set(V *slot, V v) {
 
 // Clears slots from `from` up to, not including, `to`.
 static inline void k_clear(V *t, int from, int to) {
-  for (int i = from; i < to; i++) k_drop(&t[i]);
+  for (int i = from; i < to; i++) {
+    if (t[i].kind >= K_STR) k_drop(&t[i]);
+  }
 }
 
 // Ends a block whose `n` locals start at `t` and whose result sits just above them.
@@ -237,23 +255,110 @@ bool k_try(V *s, int line, int col);
 
 // Operators.
 typedef enum { K_EQ, K_NE, K_LT, K_GT, K_LE, K_GE, K_ADD, K_SUB, K_MUL, K_DIV, K_REM } KOp;
-void k_binary(V *s, KOp op, int line, int col);
-void k_not(V *s, int line, int col);
+void k_binary_slow(V *s, KOp op, int line, int col);
+// Two Ints leave nothing to release, so the second slot keeps its Int. `op` is a constant in the generated code.
+static inline void k_binary(V *s, KOp op, int line, int col) {
+  if (K_LIKELY(s[0].kind == K_INT && s[1].kind == K_INT)) {
+    const int64_t x = s[0].i, y = s[1].i;
+    int64_t result;
+    switch (op) {
+    case K_EQ: s[0] = k_bool(x == y); return;
+    case K_NE: s[0] = k_bool(x != y); return;
+    case K_LT: s[0] = k_bool(x < y); return;
+    case K_GT: s[0] = k_bool(x > y); return;
+    case K_LE: s[0] = k_bool(x <= y); return;
+    case K_GE: s[0] = k_bool(x >= y); return;
+    case K_ADD:
+      if (__builtin_add_overflow(x, y, &result)) break;
+      s[0].i = result;
+      return;
+    case K_SUB:
+      if (__builtin_sub_overflow(x, y, &result)) break;
+      s[0].i = result;
+      return;
+    case K_MUL:
+      if (__builtin_mul_overflow(x, y, &result)) break;
+      s[0].i = result;
+      return;
+    // -1 is the divisor that can overflow.
+    case K_DIV:
+      if (y == 0 || y == -1) break;
+      s[0].i = x / y;
+      return;
+    case K_REM:
+      if (y == 0 || y == -1) break;
+      s[0].i = x % y;
+      return;
+    }
+  }
+  k_binary_slow(s, op, line, col);
+}
+
+_Noreturn void k_bad_not(int line, int col);
+_Noreturn void k_bad_operand(V v, const char *op, int line, int col);
+_Noreturn void k_bad_if(int line, int col);
+static inline void k_not(V *s, int line, int col) {
+  if (s[0].kind != K_BOOL) k_bad_not(line, col);
+  s[0].i = !s[0].i;
+}
 // Checks an operand of `&&` or `||` and returns it.
-bool k_operand(V v, const char *op, int line, int col);
-bool k_if(V v, int line, int col);
+static inline bool k_operand(V v, const char *op, int line, int col) {
+  if (v.kind != K_BOOL) k_bad_operand(v, op, line, col);
+  return v.i;
+}
+static inline bool k_if(V v, int line, int col) {
+  if (v.kind != K_BOOL) k_bad_if(line, col);
+  return v.i;
+}
 
 // Loops. `k_cap` consumes the cap. `k_while` says whether to run the body again.
-int64_t k_cap(V *s, int line, int col);
-bool k_while(V condition, int64_t done, int64_t cap, int line, int col);
+_Noreturn void k_bad_cap(int line, int col);
+_Noreturn void k_bad_while(V condition, int64_t cap, int line, int col);
+static inline int64_t k_cap(V *s, int line, int col) {
+  if (s[0].kind != K_INT || s[0].i < 0) k_bad_cap(line, col);
+  return s[0].i;
+}
+static inline bool k_while(V condition, int64_t done, int64_t cap, int line, int col) {
+  if (condition.kind != K_BOOL || (condition.i && done >= cap)) k_bad_while(condition, cap, line, col);
+  return condition.i;
+}
 
 // `for` loops over a list that stays in its slot. `k_next` copies item `i` if there is one.
-void k_for(V list, int line, int col);
-bool k_next(V list, int64_t i, V *item);
+_Noreturn void k_bad_for(V list, int line, int col);
+static inline void k_for(V list, int line, int col) {
+  if (list.kind != K_LIST) k_bad_for(list, line, col);
+}
+static inline bool k_next(V list, int64_t i, V *item) {
+  if (i >= list.data->count) return false;
+  *item = k_dup(list.data->items[i]);
+  return true;
+}
 
-// Indexing. `k_set_index` takes `n` indexes and then the value. `k_update` runs `x = x.name(...)`.
-void k_index(V *s, int line, int col);
-void k_set_index(V *variable, V *s, int n, int line, int col);
+// Indexing. `k_set_index` takes `n` indexes and then the value. `k_update` runs `x = x.name(...)`. What changes in
+// place needs the only reference to the list.
+void k_index_slow(V *s, int line, int col);
+static inline void k_index(V *s, int line, int col) {
+  if (K_LIKELY(s[0].kind == K_LIST && s[1].kind == K_INT && (uint64_t)s[1].i < (uint64_t)s[0].data->count)) {
+    const V item = k_dup(s[0].data->items[s[1].i]);
+    k_drop(&s[0]);
+    s[0] = item;
+    return;
+  }
+  k_index_slow(s, line, col);
+}
+
+void k_set_index_slow(V *variable, V *s, int n, int line, int col);
+static inline void k_set_index(V *variable, V *s, int n, int line, int col) {
+  if (K_LIKELY(n == 1 && variable->kind == K_LIST && s[0].kind == K_INT &&
+               (uint64_t)s[0].i < (uint64_t)variable->data->count && variable->data->head.refs == 1)) {
+    k_set(&variable->data->items[s[0].i], k_move(&s[1]));
+    return;
+  }
+  k_set_index_slow(variable, s, n, line, col);
+}
+
+// How many items one List, String, Dict or Set can hold. k_set_max_items sets it.
+extern int64_t k_max_items;
 void k_update(V *variable, KName *name, V *args, int argc, int line, int col);
 
 // Calls. The callee is in s[0], s[1] is for the runtime, and the arguments start at s[2].
@@ -262,8 +367,27 @@ void k_call(V *s, int argc, int line, int col);
 void k_call_labeled(V *s, int argc, KName *const *labels, int line, int col);
 // Looks up a callee written as `value.name`.
 void k_member(V *s, KName *name, int line, int col);
-// Reads a field, as in `value.name`.
-void k_field(V *s, KName *name, int line, int col);
+// Reads a field, as in `value.name`. A program has one KName for each spelling, so a field is at its last place if its
+// name is there.
+void k_field_slow(V *s, KName *name, int line, int col);
+static inline void k_field(V *s, KName *name, int line, int col) {
+  if (s[0].kind == K_RECORD) {
+    const KData *d = s[0].data;
+    const int place = k_name_place(name);
+    if (K_LIKELY(place < d->count && d->record->fields[place] == name)) {
+      const V value = k_dup(d->items[place]);
+      k_drop(&s[0]);
+      s[0] = value;
+      return;
+    }
+  } else if (s[0].kind == K_LIST && k_name_method(name) == K_COUNT) {
+    const V count = k_int(s[0].data->count);
+    k_drop(&s[0]);
+    s[0] = count;
+    return;
+  }
+  k_field_slow(s, name, line, col);
+}
 
 // Tests.
 void k_expect_equal(V *s, KStr *source, int line, int col);

@@ -576,7 +576,7 @@ def nesting(driver):
 
 
 # For compiler/interpreter.kite, which is too long to parse under the default budgets.
-LARGE_BUDGET = ("--max-steps", "100000000")
+LARGE_BUDGET = ("--max-steps", "100000000", "--max-memory", "2000")
 
 
 def interpreter(lexer, parser, wanted):

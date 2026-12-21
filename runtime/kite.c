@@ -38,6 +38,52 @@ static void *resize(void *p, size_t size) {
   return p;
 }
 
+// Small blocks that were given back, by their size in units of 16 bytes. A program makes and drops such a block for
+// almost every value, and taking one from here is faster than malloc: the interpreter runs the compiler's tests in 13%
+// less time. The address sanitizer needs to see each block, so there every one comes from malloc. At most
+// BLOCKS_KEPT of each size stay here, which is 4 MB in all. Only one thread at a time runs Kite code.
+#if defined(__SANITIZE_ADDRESS__)
+#define KEEPS_BLOCKS 0
+#elif defined(__has_feature)
+#if __has_feature(address_sanitizer)
+#define KEEPS_BLOCKS 0
+#endif
+#endif
+#ifndef KEEPS_BLOCKS
+#define KEEPS_BLOCKS 1
+#endif
+#define BLOCK_UNIT 16
+#define BLOCK_SIZES 12
+#define BLOCKS_KEPT 4096
+typedef struct Block {
+  struct Block *next;
+} Block;
+static Block *kept[BLOCK_SIZES];
+static int kept_count[BLOCK_SIZES];
+
+// Memory for an object. `give_block` has to get the same size.
+static inline void *take_block(size_t size) {
+  size_t units = (size + BLOCK_UNIT - 1) / BLOCK_UNIT;
+  if (!KEEPS_BLOCKS || units >= BLOCK_SIZES) return allocate(size);
+  Block *block = kept[units];
+  if (!block) return allocate(units * BLOCK_UNIT);
+  kept[units] = block->next;
+  kept_count[units]--;
+  return block;
+}
+
+static inline void give_block(void *p, size_t size) {
+  size_t units = (size + BLOCK_UNIT - 1) / BLOCK_UNIT;
+  if (!KEEPS_BLOCKS || units >= BLOCK_SIZES || kept_count[units] == BLOCKS_KEPT) {
+    free(p);
+    return;
+  }
+  Block *block = p;
+  block->next = kept[units];
+  kept[units] = block;
+  kept_count[units]++;
+}
+
 typedef struct {
   char *bytes;
   size_t size, capacity;
@@ -65,7 +111,7 @@ static void add_spaces(Buffer *b, int64_t n) {
 
 // A string whose bytes the caller fills in.
 static KStr *new_string(size_t size) {
-  KStr *s = allocate(sizeof *s + size);
+  KStr *s = take_block(sizeof *s + size);
   *s = (KStr){.head = {.refs = 1, .kind = K_STR}, .size = (int64_t)size, .bytes = (char *)(s + 1)};
   return s;
 }
@@ -86,11 +132,17 @@ struct KMethod {
 
 static V data_value(KData *d) { return (V){.kind = d->head.kind, .data = d}; }
 
+// How many items follow a KData in its own block. More than that, and a list that grows, have a block of their own.
+#define ITEMS_INSIDE 8
+static V *items_inside(KData *d) { return (V *)(d + 1); }
+
 // Items with room for `capacity` of them. The caller fills in `items` and `count`.
 static KData *new_data(KKind kind, int64_t capacity) {
-  KData *d = allocate(sizeof *d);
-  *d = (KData){.head = {.refs = 1, .kind = kind}, .capacity = capacity};
-  if (capacity) d->items = allocate((size_t)capacity * sizeof(V));
+  bool inside = capacity > 0 && capacity <= ITEMS_INSIDE;
+  KData *d = take_block(sizeof *d + (inside ? (size_t)capacity * sizeof(V) : 0));
+  *d = (KData){.head = {.refs = 1, .kind = kind}, .inside = inside ? (int)capacity : 0, .capacity = capacity};
+  if (inside) d->items = items_inside(d);
+  else if (capacity) d->items = allocate((size_t)capacity * sizeof(V));
   return d;
 }
 
@@ -98,7 +150,12 @@ static KData *new_data(KKind kind, int64_t capacity) {
 static void push(KData *d, V item) {
   if (d->count == d->capacity) {
     d->capacity = d->capacity * 2 + 4;
-    d->items = resize(d->items, (size_t)d->capacity * sizeof(V));
+    if (d->inside && d->items == items_inside(d)) {
+      d->items = allocate((size_t)d->capacity * sizeof(V));
+      memcpy(d->items, items_inside(d), (size_t)d->count * sizeof(V));
+    } else {
+      d->items = resize(d->items, (size_t)d->capacity * sizeof(V));
+    }
   }
   d->items[d->count++] = item;
 }
@@ -126,7 +183,7 @@ static V tuple_of(V a, V b) {
 }
 
 V k_new_cell(void) {
-  KCell *cell = allocate(sizeof *cell);
+  KCell *cell = take_block(sizeof *cell);
   *cell = (KCell){{{1}, K_CELL}, {.kind = K_EMPTY}};
   return (V){.kind = K_CELL, .cell = cell};
 }
@@ -157,7 +214,7 @@ static V variant_of(const KCase *c, V payload) {
 static V some(V v) { return variant_of(&kc_some, v); }
 
 void k_closure(V *s, KCode code, int params, int captures) {
-  KFn *f = allocate(sizeof *f + (size_t)captures * sizeof(V));
+  KFn *f = take_block(sizeof *f + (size_t)captures * sizeof(V));
   *f = (KFn){.head = {.refs = 1, .kind = K_FN}, .code = code, .params = params, .captures = captures};
   k_take(f->captured, s, captures);
   s[0] = k_fn(f);
@@ -172,9 +229,13 @@ static void free_dict(KDict *d);
 static void clear_app(KApp *app);
 
 static void free_object(KObj *obj) {
+  size_t size = 0;
   switch (obj->kind) {
   case K_DICT:
-  case K_SET: free_dict((KDict *)obj); break;
+  case K_SET:
+    free_dict((KDict *)obj);
+    free(obj);
+    return;
   case K_LIST:
   case K_TUPLE:
   case K_RECORD:
@@ -183,16 +244,31 @@ static void free_object(KObj *obj) {
   case K_NEXT: {
     KData *d = (KData *)obj;
     for (int64_t i = 0; i < d->count; i++) k_drop(&d->items[i]);
-    free(d->items);
+    if (!d->inside || d->items != items_inside(d)) free(d->items);
+    size = sizeof *d + (size_t)d->inside * sizeof(V);
     break;
   }
-  case K_METHOD: k_drop(&((KMethod *)obj)->receiver); break;
-  case K_CELL: k_drop(&((KCell *)obj)->value); break;
-  case K_APP: clear_app((KApp *)obj); break;
-  case K_FN: k_clear(((KFn *)obj)->captured, 0, ((KFn *)obj)->captures); break;
-  default: break;
+  case K_METHOD:
+    k_drop(&((KMethod *)obj)->receiver);
+    size = sizeof(KMethod);
+    break;
+  case K_CELL:
+    k_drop(&((KCell *)obj)->value);
+    size = sizeof(KCell);
+    break;
+  case K_APP:
+    clear_app((KApp *)obj);
+    free(obj);
+    return;
+  case K_FN: {
+    KFn *f = (KFn *)obj;
+    k_clear(f->captured, 0, f->captures);
+    size = sizeof *f + (size_t)f->captures * sizeof(V);
+    break;
   }
-  free(obj);
+  default: size = sizeof(KStr) + (size_t)((KStr *)obj)->size; break;
+  }
+  give_block(obj, size);
 }
 
 void k_release(KObj *obj) {
@@ -397,16 +473,16 @@ _Noreturn static void trap(int line, int col, const char *format, ...) {
   longjmp(*trap_target, 1);
 }
 
-static int64_t max_items = 1000000;
+int64_t k_max_items = 1000000;
 
 void k_set_max_items(int64_t items) {
-  if (items >= 0 && items <= 1000000000) max_items = items;
+  if (items >= 0 && items <= 1000000000) k_max_items = items;
 }
 
 static void check_size(int64_t count, const char *what, int line, int col) {
-  if (count <= max_items) return;
+  if (count <= k_max_items) return;
   trap(line, col, "%s would hold %d items; a value can hold at most %d (--max-items)", what, count,
-       max_items);
+       k_max_items);
 }
 
 // MARK: Dicts
@@ -652,7 +728,7 @@ static V add_lists(V *a, V *b, int line, int col) {
   return k_move(a);
 }
 
-void k_binary(V *s, KOp op, int line, int col) {
+void k_binary_slow(V *s, KOp op, int line, int col) {
   V a = s[0], b = s[1], result;
   if (op == K_EQ || op == K_NE) {
     result = k_bool(equal(a, b) == (op == K_EQ));
@@ -671,44 +747,24 @@ void k_binary(V *s, KOp op, int line, int col) {
   s[0] = result;
 }
 
-void k_not(V *s, int line, int col) {
-  if (s[0].kind != K_BOOL) trap(line, col, "'!' needs a Bool");
-  s[0].i = !s[0].i;
+_Noreturn void k_bad_not(int line, int col) { trap(line, col, "'!' needs a Bool"); }
+
+_Noreturn void k_bad_operand(V v, const char *op, int line, int col) {
+  trap(line, col, "'%s' needs Bool operands, got %v", op, v);
 }
 
-bool k_operand(V v, const char *op, int line, int col) {
-  if (v.kind != K_BOOL) trap(line, col, "'%s' needs Bool operands, got %v", op, v);
-  return v.i;
-}
+_Noreturn void k_bad_if(int line, int col) { trap(line, col, "if needs a Bool condition"); }
 
-bool k_if(V v, int line, int col) {
-  if (v.kind != K_BOOL) trap(line, col, "if needs a Bool condition");
-  return v.i;
-}
+_Noreturn void k_bad_cap(int line, int col) { trap(line, col, "a while loop's cap must be an Int of 0 or more"); }
 
-int64_t k_cap(V *s, int line, int col) {
-  if (s[0].kind != K_INT || s[0].i < 0) trap(line, col, "a while loop's cap must be an Int of 0 or more");
-  return k_move(&s[0]).i;
-}
-
-bool k_while(V condition, int64_t done, int64_t cap, int line, int col) {
+// The condition isn't a Bool, or the loop has had all its rounds.
+_Noreturn void k_bad_while(V condition, int64_t cap, int line, int col) {
   if (condition.kind != K_BOOL) trap(line, col, "while needs a Bool condition");
-  if (!condition.i) return false;
-  if (done >= cap) {
-    trap(line, col, "while loop at %d:%d hit its cap of %d iterations", (int64_t)line, (int64_t)col, cap);
-  }
-  return true;
+  trap(line, col, "while loop at %d:%d hit its cap of %d iterations", (int64_t)line, (int64_t)col, cap);
 }
 
-void k_for(V list, int line, int col) {
-  if (list.kind == K_LIST) return;
+_Noreturn void k_bad_for(V list, int line, int col) {
   trap(line, col, "for needs a List, got %v; use s.chars() for a String, d.entries() for a Dict and s.items() for a Set", list);
-}
-
-bool k_next(V list, int64_t i, V *item) {
-  if (i >= list.data->count) return false;
-  *item = k_dup(list.data->items[i]);
-  return true;
 }
 
 _Noreturn void k_no_match(V v, const char *what, int line, int col) {
@@ -737,7 +793,7 @@ static V *item_at(KData *list, int64_t i, int line, int col) {
   return &list->items[i];
 }
 
-void k_index(V *s, int line, int col) {
+void k_index_slow(V *s, int line, int col) {
   switch (s[0].kind) {
   case K_LIST: break;
   case K_STR: trap(line, col, "Strings can't be indexed; index their characters with s.chars()[i]");
@@ -749,7 +805,7 @@ void k_index(V *s, int line, int col) {
   k_set(&s[0], k_dup(*item_at(s[0].data, s[1].i, line, col)));
 }
 
-void k_set_index(V *variable, V *s, int n, int line, int col) {
+void k_set_index_slow(V *variable, V *s, int n, int line, int col) {
   V *target = variable;
   for (int k = 0; k < n; k++) {
     if (target->kind != K_LIST) {
@@ -795,7 +851,7 @@ static V run_range(const KBuiltin *self, const Call *c) {
   int64_t from = c->args[0].i, to = c->args[1].i, count;
   if (from >= to) return data_value(new_data(K_LIST, 0));
   if (__builtin_sub_overflow(to, from, &count)) count = INT64_MAX;
-  if (count > max_items) {
+  if (count > k_max_items) {
     char what[64];
     snprintf(what, sizeof what, "range(%lld, %lld)", (long long)from, (long long)to);
     check_size(count, what, c->line, c->col);
@@ -833,17 +889,23 @@ const KBuiltin k_dict = {"dict", run_dict}, k_empty_set = {"set", run_set};
   X(bytes) X(decode_utf8)
 
 #define ID(name) M_##name,
-typedef enum { M_unresolved, METHODS(ID) M_unknown } Method;
+// M_count is the field `count`, which isn't a method.
+typedef enum { M_unresolved, METHODS(ID) M_unknown, M_count = K_COUNT } Method;
 #define TEXT(name) #name,
 static const char *const method_names[] = {"", METHODS(TEXT)};
+_Static_assert((int)M_append == K_APPEND && (int)M_set == K_SET_ITEM && (int)M_drop_last == K_DROP_LAST && M_unknown < M_count,
+               "kite.h has other numbers for these methods");
 
+// The number for a name. It's a method only if it's below M_unknown.
 static Method method_of(KName *name) {
-  if (name->method == M_unresolved) {
-    int m = 1;
+  int m = k_name_method(name);
+  if (m == M_unresolved) {
+    m = 1;
     while (m < M_unknown && strcmp(method_names[m], name->text) != 0) m++;
-    name->method = m;
+    if (strcmp(name->text, "count") == 0) m = M_count;
+    name->numbers |= (uint32_t)m;
   }
-  return name->method;
+  return (Method)m;
 }
 
 static bool parse_int(const char *bytes, int64_t size, int64_t *result);
@@ -859,9 +921,10 @@ static bool read_field(V v, KName *name, V *out, int line, int col) {
     for (i = 0; i < type->count; i++) {
       if (type->fields[i] != name) continue;
       *out = k_dup(v.data->items[i]);
+      if (i <= UINT16_MAX) name->numbers = (uint32_t)i << 16 | (uint32_t)k_name_method(name);
       return true;
     }
-    if (method_of(name) != M_unknown) return false;
+    if (method_of(name) < M_unknown) return false;
     Buffer fields = {0};
     for (i = 0; i < type->count; i++) {
       if (i) add_text(&fields, ", ");
@@ -881,7 +944,7 @@ static bool read_field(V v, KName *name, V *out, int line, int col) {
     *out = k_dup(app_state(v.app));
     return true;
   }
-  bool count = strcmp(name->text, "count") == 0;
+  bool count = method_of(name) == M_count;
   if ((v.kind == K_DICT || v.kind == K_SET) && count) {
     *out = k_int(v.dict->count);
     return true;
@@ -899,17 +962,17 @@ static bool read_field(V v, KName *name, V *out, int line, int col) {
     *out = k_dup(v.data->items[i]);
     return true;
   }
-  if (method_of(name) == M_unknown) trap(line, col, "%v has no field '%s'", v, name->text);
+  if (method_of(name) >= M_unknown) trap(line, col, "%v has no field '%s'", v, name->text);
   return false;
 }
 
-void k_field(V *s, KName *name, int line, int col) {
+void k_field_slow(V *s, KName *name, int line, int col) {
   V value;
   if (read_field(s[0], name, &value, line, col)) {
     k_set(&s[0], value);
     return;
   }
-  KMethod *bound = allocate(sizeof *bound);
+  KMethod *bound = take_block(sizeof *bound);
   *bound = (KMethod){{{1}, K_METHOD}, s[0], name};
   s[0] = (V){.kind = K_METHOD, .method = bound};
 }
@@ -1103,6 +1166,17 @@ static void change(V *target, Method m, const Call *c) {
 }
 
 void k_update(V *variable, KName *name, V *args, int argc, int line, int col) {
+  if (K_LIKELY(variable->kind == K_LIST && variable->data->head.refs == 1)) {
+    KData *list = variable->data;
+    if (argc == 1 && k_name_method(name) == K_APPEND && list->count < list->capacity && list->count < k_max_items) {
+      list->items[list->count++] = k_move(&args[0]);
+      return;
+    }
+    if (argc == 0 && k_name_method(name) == K_DROP_LAST) {
+      if (list->count) k_drop(&list->items[--list->count]);
+      return;
+    }
+  }
   Call c = {.name = name->text, .args = args, .argc = argc, .line = line, .col = col};
   change(variable, method_of(name), &c);
   k_clear(args, 0, argc);
@@ -1697,6 +1771,14 @@ static void call_function(V *s, int argc, bool labeled, int line, int col) {
   k_set(&s[0], result);
 }
 
+static void construct(V *s, int argc) {
+  KData *d = new_data(K_VARIANT, argc);
+  d->tag = s[0].tag;
+  for (int i = 0; i < argc; i++) d->items[i] = k_move(&s[2 + i]);
+  d->count = argc;
+  s[0] = data_value(d);
+}
+
 // Calls s[0] with `argc` positional arguments and then `labeled` labeled ones.
 static void call(V *s, int argc, KName *const *labels, int labeled, int line, int col) {
   V *args = s + 2;
@@ -1715,9 +1797,7 @@ static void call(V *s, int argc, KName *const *labels, int labeled, int line, in
     if (labeled || argc != tag->arity) {
       trap(line, col, "%s takes %d value(s)", tag->name, (int64_t)tag->arity);
     }
-    build(args, K_VARIANT, argc);
-    args[0].data->tag = tag;
-    s[0] = k_move(&args[0]);
+    construct(s, argc);
   } else if (s[0].kind == K_BUILTIN) {
     Call c = {s[0].builtin->name, args, argc, labels, labeled, line, col};
     s[0] = s[0].builtin->run(s[0].builtin, &c);
@@ -1727,7 +1807,11 @@ static void call(V *s, int argc, KName *const *labels, int labeled, int line, in
   k_clear(args, 0, argc + labeled);
 }
 
-void k_call(V *s, int argc, int line, int col) { call(s, argc, NULL, 0, line, col); }
+void k_call(V *s, int argc, int line, int col) {
+  // `some.then(x)` is a call of a method, which k_member has left in the second slot.
+  if (s[0].kind == K_CONSTRUCTOR && s[1].kind != K_MEMBER && s[0].tag->arity == argc) construct(s, argc);
+  else call(s, argc, NULL, 0, line, col);
+}
 
 void k_call_labeled(V *s, int argc, KName *const *labels, int line, int col) {
   V values[argc];
@@ -1866,7 +1950,7 @@ void k_expect_equal(V *s, KStr *source, int line, int col) {
 
 void k_expect_op(V *s, KOp op, int op_line, int op_col, KStr *source, int line, int col) {
   V pair[2] = {k_dup(s[0]), k_dup(s[1])};
-  k_binary(pair, op, op_line, op_col);
+  k_binary_slow(pair, op, op_line, op_col);
   if (!pair[0].i) {
     trap(line, col, "expect %k failed: it is false\n  left:  %v\n  right: %v", source, s[0], s[1]);
   }

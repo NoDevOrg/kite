@@ -27,11 +27,20 @@ jobs:
         run: |
           PREFIX="$RUNNER_TEMP/kite" ./install.sh
           "$RUNNER_TEMP/kite/bin/kite" test examples/todos.kite --quiet
+
+  macos-seed:
+    name: macOS seed and other systems
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v2
       - run: cc --version
       - run: ./seed-check.sh
+      - run: ./cross-check.sh
 
   # The compiler that is written in Kite is checked in parts, which bootstrap-check.sh runs side by side.
-  # A job that gets several parts builds the drivers once for all of them. Each job takes about 8 to 10 minutes.
+  # A job that gets several parts builds the drivers once for all of them. Each job should take under 5 minutes.
   macos-compiler:
     name: macOS compiler, ${{ matrix.name }}
     runs-on: macos-26
@@ -40,14 +49,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: lexer to test host, typed
-            parts: lexer parser checker emitter interpreter host typed typed-sanitized
-          - name: interpreter files, interpreter and test host with sanitizers
-            parts: interpreter-files-1 interpreter-files-2 interpreter-files-3 interpreter-files-4 interpreter-sanitized host-sanitized
-          - name: lexer, parser and checker with sanitizers, record 2
-            parts: lexer-sanitized parser-sanitized checker-sanitized record-sanitized-2
-          - name: emitter with sanitizers, record 1
-            parts: emitter-sanitized record-sanitized-1
+          - name: lexer, parser, checker, emitter, interpreter, typed
+            parts: lexer parser checker emitter interpreter typed
+          - name: test host, interpreter files
+            parts: host interpreter-files-1 interpreter-files-2 interpreter-files-3 interpreter-files-4
+          - name: lexer, parser and interpreter with sanitizers
+            parts: lexer-sanitized parser-sanitized interpreter-sanitized
+          - name: checker and test host with sanitizers, record 2
+            parts: checker-sanitized host-sanitized record-sanitized-2
+          - name: emitter and typed with sanitizers, record 1
+            parts: emitter-sanitized typed-sanitized record-sanitized-1
     steps:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v2
@@ -72,7 +83,19 @@ jobs:
           PREFIX="$RUNNER_TEMP/kite" ./install.sh
           "$RUNNER_TEMP/kite/bin/kite" test examples/todos.kite --quiet
 
-  # The same parts again, in three jobs of 6 to 8 minutes. The Linux machines get through them faster than the macOS ones.
+  linux-cross:
+    name: Linux, other systems
+    runs-on: ubuntu-latest
+    container: debian:13
+    timeout-minutes: 20
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git ca-certificates curl xz-utils
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v2
+      - run: tools/no-swift.sh
+      - run: ./cross-check.sh
+
+  # The same parts again, in four jobs. The Linux machines get through them faster than the macOS ones.
   linux-compiler:
     name: Linux compiler, ${{ matrix.name }}
     runs-on: ubuntu-latest
@@ -82,12 +105,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: sanitized emitter, interpreter and test host, interpreter files 3 and 4
-            parts: emitter-sanitized interpreter-sanitized host-sanitized interpreter-files-3 interpreter-files-4
-          - name: record, checker, typed and other sanitized parts
-            parts: record-sanitized-1 record-sanitized-2 lexer-sanitized parser-sanitized checker-sanitized checker typed typed-sanitized
-          - name: lexer to test host, interpreter files 1 and 2
-            parts: lexer parser emitter interpreter interpreter-files-1 interpreter-files-2 host
+          - name: sanitized emitter, interpreter and test host
+            parts: emitter-sanitized interpreter-sanitized host-sanitized
+          - name: record and other sanitized parts
+            parts: record-sanitized-1 record-sanitized-2 lexer-sanitized parser-sanitized checker-sanitized typed-sanitized
+          - name: lexer to typed
+            parts: lexer parser checker emitter interpreter typed
+          - name: test host, interpreter files
+            parts: host interpreter-files-1 interpreter-files-2 interpreter-files-3 interpreter-files-4
     steps:
       - run: apt-get update && apt-get install -y --no-install-recommends git ca-certificates curl xz-utils clang libclang-rt-dev libc6-dev python3
       - uses: actions/checkout@v4
@@ -96,42 +121,44 @@ jobs:
       - run: clang --version
       - run: ./check.sh ${{ matrix.parts }}
 
-  # Builds kite from the committed C with GCC and with Clang, and nothing else: no mise until the last steps. Those call
-  # what the typed compiler prints from Node, after both seed checks, and check two parts of the compiler in Kite.
+  # Builds kite from the committed C, with GCC in one job and with Clang in the other, and nothing else: no mise until the
+  # last steps. Those call what the typed compiler prints from Node, and check two parts of the compiler in Kite.
   linux-seed:
-    name: Linux seed, no Swift
+    name: Linux seed, no Swift, ${{ matrix.cc }}
     runs-on: ubuntu-latest
     container: debian:13
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        cc: [gcc, clang]
+    env:
+      CC: ${{ matrix.cc }}
     steps:
       - run: apt-get update && apt-get install -y --no-install-recommends git ca-certificates gcc clang libclang-rt-dev libc6-dev python3
       - uses: actions/checkout@v4
-      - run: gcc --version
+      - run: $CC --version
       - run: ./seed-check.sh --no-swift
-        env:
-          CC: gcc
-      - run: clang --version
-      - run: ./seed-check.sh --no-swift
-        env:
-          CC: clang
       - run: apt-get install -y --no-install-recommends curl ca-certificates xz-utils
       - uses: jdx/mise-action@v2
       - run: tools/no-swift.sh
       - run: ./build.sh build/kite && KITE=build/kite ./typed-check.sh
-        env:
-          CC: gcc
-      - run: ./build.sh build/kite && KITE=build/kite ./typed-check.sh
-        env:
-          CC: clang
-      - run: ./bootstrap-check.sh lexer typed
+      - if: matrix.cc == 'clang'
+        run: ./bootstrap-check.sh lexer typed
 
-  # The release archives, built twice, compared and run where they can run. They have jobs of their own, because the
-  # ten builds take three minutes. release.yml runs the same check on the other kinds of machine.
+  # The release archives, built twice, compared and run where they can run. The ten builds take six minutes on one
+  # machine, so two share the targets. release.yml runs the same check on the other kinds of machine.
   dist-linux:
-    name: Archives on Linux
+    name: Archives on Linux, ${{ matrix.targets }}
     runs-on: ubuntu-latest
     container: debian:13
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        targets: [linux-x86_64 linux-arm64 macos-arm64, macos-x86_64 wasm]
+    env:
+      TARGETS: ${{ matrix.targets }}
     steps:
       - run: apt-get update && apt-get install -y --no-install-recommends git ca-certificates curl xz-utils
       - uses: actions/checkout@v4
@@ -140,9 +167,15 @@ jobs:
       - run: ./dist-check.sh
 
   dist-macos:
-    name: Archives on macOS
+    name: Archives on macOS, ${{ matrix.targets }}
     runs-on: macos-26
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        targets: [macos-arm64 linux-x86_64 linux-arm64, macos-x86_64 wasm]
+    env:
+      TARGETS: ${{ matrix.targets }}
     steps:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v2

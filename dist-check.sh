@@ -6,7 +6,8 @@
 #
 # With no folder it builds the archives twice with dist.sh, the second time from a copy of the sources in another
 # folder, and compares them. With a folder it checks the archives that dist.sh wrote there, as the release
-# workflow does on each kind of machine.
+# workflow does on each kind of machine. TARGETS has the targets to check, separated by spaces, and is all five
+# unless you set it.
 #
 # The binary for this machine and kite.wasm have to run: `kite check examples/todos.kite`, `kite test
 # examples/effects.kite`, and `kite emit-program` of the compiler must print seed/compiler.c byte for byte, as
@@ -30,7 +31,12 @@ case "$(uname -sm)" in
   "Darwin arm64") host=macos-arm64 ;;
   *) fail "no archive is for $(uname -sm)" ;;
 esac
-targets="macos-arm64 macos-x86_64 linux-arm64 linux-x86_64 wasm"
+all="macos-arm64 macos-x86_64 linux-arm64 linux-x86_64 wasm"
+targets=$(printf '%s\n' ${TARGETS:-$all} | sort -u)
+for t in $targets; do
+  case " $all " in *" $t "*) ;; *) fail "there is no target '$t'" ;; esac
+done
+export TARGETS="$targets"
 
 if [ -z "$folder" ]; then
   # A fixed version and time, so that nothing but the sources and the paths can make two builds differ.

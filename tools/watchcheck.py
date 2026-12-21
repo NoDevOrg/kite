@@ -17,8 +17,8 @@ SUM = 'test "sum" { expect 1 + 1 }\n'
 SUM_REPORT = (
     "FAIL  sum  ({path}:1:14)\n      expect 1 + 1 has nothing to compare with. Its value is\n        2\n"
     "      add == and the value you expect, or run kite test --record to write this one into the file\n0 passed, 1 failed\n")
-# Takes a good part of a second, so that a change can come while it runs.
-LONG = 'test "long" { var i = 0\n  while i < 1000000, max 1000000 { i = i + 1 } }\n'
+# Takes a second or more, so that a change can come while it runs, and fewer steps than a test may take.
+LONG = 'test "long" {\n  for _ in range(0, 600) { range(0, 5000).map(x -> x).sort() }\n}\n'
 
 
 def passing(name):
