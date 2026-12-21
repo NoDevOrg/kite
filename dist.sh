@@ -6,6 +6,7 @@
 # The folder is dist/ unless you name another one. It gets one .tar.gz per target and SHA256SUMS:
 #   kite-<version>-macos-arm64, -macos-x86_64, -linux-arm64 and -linux-x86_64 (static, with musl) hold `kite`,
 #   kite-<version>-wasm holds kite.wasm and kite.mjs, which runs it with Node's WASI.
+# TARGETS has the targets to build, separated by spaces, and is all five unless you set it.
 # Every archive also holds the LICENSE. VERSION names the archives and is `git describe` unless you set it.
 # SOURCE_DATE_EPOCH sets the time of the files in the archives and is the time of the last commit unless you
 # set it. The same sources, version and time give the same archives, byte for byte. It needs GNU tar. On
@@ -57,11 +58,17 @@ build() {
 }
 
 jobs=()
-build macos-arm64 aarch64-macos & jobs+=($!)
-build macos-x86_64 x86_64-macos & jobs+=($!)
-build linux-arm64 aarch64-linux-musl & jobs+=($!)
-build linux-x86_64 x86_64-linux-musl & jobs+=($!)
-build wasm wasm32-wasi "-mexception-handling -mllvm -wasm-enable-sjlj" & jobs+=($!)
+for name in ${TARGETS:-macos-arm64 macos-x86_64 linux-arm64 linux-x86_64 wasm}; do
+  case "$name" in
+    macos-arm64) build "$name" aarch64-macos & ;;
+    macos-x86_64) build "$name" x86_64-macos & ;;
+    linux-arm64) build "$name" aarch64-linux-musl & ;;
+    linux-x86_64) build "$name" x86_64-linux-musl & ;;
+    wasm) build "$name" wasm32-wasi "-mexception-handling -mllvm -wasm-enable-sjlj" & ;;
+    *) fail "there is no target '$name'" ;;
+  esac
+  jobs+=($!)
+done
 status=0
 for job in "${jobs[@]}"; do wait "$job" || status=1; done
 if [ "$status" != 0 ]; then

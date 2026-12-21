@@ -9,7 +9,8 @@
 # usage: ./bootstrap-check.sh [<part>|<part>-sanitized|interpreter-files-{1,2,3,4}|record-sanitized-{1,2}]...
 #
 # <part> is lexer, parser, checker, emitter, interpreter, typed or host. `host` is the interpreter on app cores, --record
-# and watch. It runs what it is given, or everything. Every run starts with the steps that they share.
+# and watch. It runs what it is given, or everything. Every run starts with the steps that they share. `interpreter` also
+# has the compiler's own tests, and `emitter` builds the driver with the strict flags.
 # Two comparisons are long, so they are split. `interpreter-files-1` to `-4` compare whole files, each with its
 # share of the sets of flags. `record-sanitized-1` and `-2` have what `host-sanitized` leaves out, --record
 # with the sanitizers, each on its share of the files.
@@ -110,8 +111,13 @@ if wants emitter; then
 fi
 start build calls -DKITE_NO_MAIN calls.gen.c calls.c
 start sanitize calls.sanitized -DKITE_NO_MAIN calls.gen.c calls.c
-start build tests compiler.gen.c
-start build driver -DKITE_NO_MAIN compiler.gen.c "$root/compiler/main.c"
+if wants interpreter; then start build tests compiler.gen.c; fi
+# The kite from the seed is a driver built from the same C, if the seed isn't stale. A build takes most of a minute in CI.
+if ! wants emitter && cmp -s "$root/seed/compiler.c" compiler.gen.c; then
+  cp "$kite" driver
+else
+  start build driver -DKITE_NO_MAIN compiler.gen.c "$root/compiler/main.c"
+fi
 drivers=(./driver)
 # This build takes longer than the others together, so only the runs that use it make it. Recording doesn't use it,
 # because the sanitizers change no output.
@@ -143,15 +149,17 @@ called 7 env ASAN_OPTIONS="detect_leaks=$leaks" ./calls.sanitized
 called 35 env ASAN_OPTIONS=detect_leaks=0 ./calls.sanitized --traps
 echo "bootstrap-check: 51 calls from C return, fail or trap as they should, also with the sanitizers"
 
-# The compiler's own tests, in the interpreter and compiled.
-tests=62
 untimed() { grep -v '^  "milliseconds" : ' "$1"; }
-"$interpreter" test compiler.kite --json > interpreted.json || { cat interpreted.json >&2; fail "a test fails in the interpreter"; }
-./tests --json > compiled.json || { cat compiled.json >&2; fail "a test fails when compiled"; }
-diff <(untimed interpreted.json) <(untimed compiled.json) || fail "the two reports differ"
-jq -e --argjson n "$tests" '.passed == $n and .failed == 0 and .snapshots_written == 0' compiled.json >/dev/null ||
-  fail "compiler/ should have $tests tests"
-echo "bootstrap-check: $tests tests in compiler/ pass in the interpreter and compiled"
+if wants interpreter; then
+  # The compiler's own tests, in the interpreter and compiled.
+  tests=62
+  "$interpreter" test compiler.kite --json > interpreted.json || { cat interpreted.json >&2; fail "a test fails in the interpreter"; }
+  ./tests --json > compiled.json || { cat compiled.json >&2; fail "a test fails when compiled"; }
+  diff <(untimed interpreted.json) <(untimed compiled.json) || fail "the two reports differ"
+  jq -e --argjson n "$tests" '.passed == $n and .failed == 0 and .snapshots_written == 0' compiled.json >/dev/null ||
+    fail "compiler/ should have $tests tests"
+  echo "bootstrap-check: $tests tests in compiler/ pass in the interpreter and compiled"
+fi
 
 # The compiled parts against their pins and the reference. The number of .kite files that git tracks keeps an empty
 # list from passing. Change it when you add or remove a file.
