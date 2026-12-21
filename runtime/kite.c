@@ -1165,7 +1165,18 @@ static void change(V *target, Method m, const Call *c) {
   }
 }
 
-void k_update_slow(V *variable, KName *name, V *args, int argc, int line, int col) {
+void k_update(V *variable, KName *name, V *args, int argc, int line, int col) {
+  if (K_LIKELY(variable->kind == K_LIST && variable->data->head.refs == 1)) {
+    KData *list = variable->data;
+    if (argc == 1 && k_name_method(name) == K_APPEND && list->count < list->capacity && list->count < k_max_items) {
+      list->items[list->count++] = k_move(&args[0]);
+      return;
+    }
+    if (argc == 0 && k_name_method(name) == K_DROP_LAST) {
+      if (list->count) k_drop(&list->items[--list->count]);
+      return;
+    }
+  }
   Call c = {.name = name->text, .args = args, .argc = argc, .line = line, .col = col};
   change(variable, method_of(name), &c);
   k_clear(args, 0, argc);
@@ -1760,7 +1771,7 @@ static void call_function(V *s, int argc, bool labeled, int line, int col) {
   k_set(&s[0], result);
 }
 
-void k_construct(V *s, int argc) {
+static void construct(V *s, int argc) {
   KData *d = new_data(K_VARIANT, argc);
   d->tag = s[0].tag;
   for (int i = 0; i < argc; i++) d->items[i] = k_move(&s[2 + i]);
@@ -1786,7 +1797,7 @@ static void call(V *s, int argc, KName *const *labels, int labeled, int line, in
     if (labeled || argc != tag->arity) {
       trap(line, col, "%s takes %d value(s)", tag->name, (int64_t)tag->arity);
     }
-    k_construct(s, argc);
+    construct(s, argc);
   } else if (s[0].kind == K_BUILTIN) {
     Call c = {s[0].builtin->name, args, argc, labels, labeled, line, col};
     s[0] = s[0].builtin->run(s[0].builtin, &c);
@@ -1796,7 +1807,11 @@ static void call(V *s, int argc, KName *const *labels, int labeled, int line, in
   k_clear(args, 0, argc + labeled);
 }
 
-void k_call_slow(V *s, int argc, int line, int col) { call(s, argc, NULL, 0, line, col); }
+void k_call(V *s, int argc, int line, int col) {
+  // `some.then(x)` is a call of a method, which k_member has left in the second slot.
+  if (s[0].kind == K_CONSTRUCTOR && s[1].kind != K_MEMBER && s[0].tag->arity == argc) construct(s, argc);
+  else call(s, argc, NULL, 0, line, col);
+}
 
 void k_call_labeled(V *s, int argc, KName *const *labels, int line, int col) {
   V values[argc];

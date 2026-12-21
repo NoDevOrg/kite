@@ -359,31 +359,10 @@ static inline void k_set_index(V *variable, V *s, int n, int line, int col) {
 
 // How many items one List, String, Dict or Set can hold. k_set_max_items sets it.
 extern int64_t k_max_items;
-void k_update_slow(V *variable, KName *name, V *args, int argc, int line, int col);
-static inline void k_update(V *variable, KName *name, V *args, int argc, int line, int col) {
-  if (K_LIKELY(variable->kind == K_LIST && variable->data->head.refs == 1)) {
-    KData *list = variable->data;
-    if (argc == 1 && k_name_method(name) == K_APPEND && list->count < list->capacity && list->count < k_max_items) {
-      list->items[list->count++] = k_move(&args[0]);
-      return;
-    }
-    if (argc == 0 && k_name_method(name) == K_DROP_LAST) {
-      if (list->count) k_drop(&list->items[--list->count]);
-      return;
-    }
-  }
-  k_update_slow(variable, name, args, argc, line, col);
-}
+void k_update(V *variable, KName *name, V *args, int argc, int line, int col);
 
 // Calls. The callee is in s[0], s[1] is for the runtime, and the arguments start at s[2].
-void k_call_slow(V *s, int argc, int line, int col);
-// Builds what a constructor makes of `argc` values, which has to be as many as it takes.
-void k_construct(V *s, int argc);
-static inline void k_call(V *s, int argc, int line, int col) {
-  // `some.then(x)` is a call of a method, which k_member has left in the second slot.
-  if (s[0].kind == K_CONSTRUCTOR && s[1].kind != K_MEMBER && s[0].tag->arity == argc) k_construct(s, argc);
-  else k_call_slow(s, argc, line, col);
-}
+void k_call(V *s, int argc, int line, int col);
 // `labels` has one entry per argument, NULL for a positional one.
 void k_call_labeled(V *s, int argc, KName *const *labels, int line, int col);
 // Looks up a callee written as `value.name`.

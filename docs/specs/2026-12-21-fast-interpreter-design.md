@@ -38,7 +38,7 @@ So a faster runtime helps every one of these operations, and doesn't change how 
 ## Decisions
 
 1. **No change to the emitter in this change (user).** The runtime comes first, then the interpreter. The last section has the case for the emitter.
-2. **The common case of an operation is a `static inline` function in `runtime/kite.h` (my call).** It covers two Ints in `+ - * / %` and the comparisons, a field of a record, `count` of a list, an index in range, `append`, `drop_last` and `xs[i] = v` on a list with one reference, and a case with a payload. Everything else goes to the function in `kite.c`, which still has every case and every trap. The C compiler chooses what it inlines. Forcing it took GCC 92 seconds for the seed instead of 32, and gained 3%.
+2. **The common case of an operation is a `static inline` function in `runtime/kite.h` (my call).** It covers two Ints in `+ - * / %` and the comparisons, a field of a record, `count` of a list, an index in range, and `xs[i] = v` on a list with one reference. `append`, `drop_last` and a case with a payload have a short way at the start of their functions in `kite.c`. Everything else goes to the function in `kite.c`, which still has every case and every trap. The C compiler chooses what it inlines. Forcing it took GCC 92 seconds for the seed instead of 32, and gained 3%.
 3. **A field remembers its place (my call).** A program has one `KName` for each spelling. It holds the index at which a record last had the field, and the inline path compares the name at that index before it uses it. So a wrong place costs a search and never gives a wrong value.
 4. **One block for a small value (my call).** Up to eight items are in the block of the value itself. A block that is given back is kept for the next value of its size, up to 4,096 blocks of each size. Builds with the address sanitizer don't keep blocks, so that it still sees every use after free.
 5. **The interpreter compiles each function to a list of operations before the tests run (my call).** This replaces decision 5 of the [interpreter's design](2026-12-19-kite-interpreter-design.md), "nothing is compiled to another form". It is what removes the waste: where a variable is, what an operator or a method is, and where a value goes are all known before the program runs. See "The operations".
@@ -114,22 +114,23 @@ Linux arm64, 20 cores, the median of three runs, in ms. The same five files in e
 
 | `kite test`, built with GCC 13 | `main` | with the new runtime | with both |
 |---|---|---|---|
-| the loop, 3,000,000 rounds | 10,594 | 7,421 | 1,249 |
-| lists and dictionaries | 1,934 | 1,300 | 571 |
-| strings | 949 | 643 | 392 |
-| an app core with thousands of updates | 3,059 | 2,008 | 863 |
-| the compiler's 62 tests | 2,073 | 1,375 | 527 |
+| the loop, 3,000,000 rounds | 10,594 | 7,126 | 1,171 |
+| lists and dictionaries | 1,934 | 1,283 | 558 |
+| strings | 949 | 627 | 374 |
+| an app core with thousands of updates | 3,059 | 2,014 | 840 |
+| the compiler's 62 tests | 2,073 | 1,374 | 513 |
 
 | built with Clang 21 | `main` | with the new runtime | with both |
 |---|---|---|---|
-| the loop | 11,948 | 6,205 | 975 |
-| lists and dictionaries | 2,121 | 1,153 | 519 |
-| strings | 952 | 579 | 366 |
-| an app core | 3,427 | 1,810 | 743 |
-| the compiler's 62 tests | 2,198 | 1,246 | 505 |
+| the loop | 11,948 | 6,906 | 966 |
+| lists and dictionaries | 2,121 | 1,239 | 528 |
+| strings | 952 | 637 | 359 |
+| an app core | 3,427 | 1,946 | 758 |
+| the compiler's 62 tests | 2,198 | 1,314 | 503 |
 
 Both targets are met. The Swift interpreter took 2,665 ms for the loop.
 
+- **Compile time.** The code in the header makes the seed slower to compile: 14 seconds instead of 9 with Clang, and 29 instead of 23 with GCC. `k_update` and `k_call` were in the header at first. As plain functions in `kite.c` they are as fast for the interpreter and save Clang 4 seconds. Taking `k_binary` or `k_index` out as well would save 2 to 3 seconds each, but the loop would take 7% to 20% longer.
 - **The pins.** All of them match, and none was recorded again. `seed/compiler.c` is new because `compiler/interpreter.kite` is. For the same reason `seed-check.sh` has another number of errors, 529 instead of 525: checked alone, `interpreter.kite` uses four more names of the other parts.
 - **One budget in three checks.** `interpreter.kite` grew from 137 KB to 183 KB, and lexing it in `kite test` takes more than the default 10,000,000 steps. `lexcheck.py` gives that file more, as `parsecheck.py` and `diagcheck.py` already did. All three also give it more memory, which takes them from 133 seconds to 51.
 - **What is still slow.** `xs.slice(a, b)` counts the whole of `xs` as built, not only the part that it gives. So a lexer in Kite that cuts tokens out of a list of 183,000 bytes makes the interpreter count its memory every few tokens, 1,990 times for that file, and takes 23 seconds under the default memory limit. It took 38. Counting only the part would change where a test runs out of memory, so it isn't in this change.
